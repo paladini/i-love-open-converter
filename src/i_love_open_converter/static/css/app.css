@@ -1348,6 +1348,61 @@ h1 span {
   font-variant-numeric: tabular-nums;
 }
 
+.result-summary {
+  --saved: 0%;
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--active-border);
+  border-radius: var(--radius-md);
+  background: var(--active-soft);
+}
+
+.result-summary[hidden] {
+  display: none;
+}
+
+.result-ring {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint-ink) var(--saved), var(--line-strong) 0);
+}
+
+.result-ring::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.result-summary[data-kind="none"] .result-ring {
+  background: var(--line-strong);
+}
+
+.result-summary-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-summary-text strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.result-summary-text span {
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
 .download-button {
   display: inline-flex;
   align-items: center;
