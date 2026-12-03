@@ -51,6 +51,9 @@ const messages = {
     selectFile: "Escolha uma imagem antes de converter.", uploadError: "Não foi possível enviar o arquivo. Tente novamente.",
     invalidFile: "O arquivo não é válido ou está protegido por senha.", unsupportedFormat: "Formato não suportado. Use os formatos indicados pela ferramenta.",
     sizeComparison: "Original: {before} · Resultado: {after}",
+    summarySaved: "{percent}% menor", summarySavedTiny: "Menos de 1% menor", summaryNoGain: "Sem redução de tamanho",
+    summaryNoGainHint: "Este arquivo já estava otimizado. Se preferir, mantenha o original.",
+    summaryDetail: "{before} → {after} (economia de {saved})",
     fileTooLarge: "O arquivo excede o limite configurado.", requestTooLarge: "O envio excede o limite total.",
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
@@ -110,6 +113,9 @@ const messages = {
     selectFile: "Choose an image before converting.", uploadError: "The file could not be uploaded. Try again.",
     invalidFile: "This file is invalid or protected by a password.", unsupportedFormat: "Unsupported format. Use a format listed for this tool.",
     sizeComparison: "Original: {before} · Result: {after}",
+    summarySaved: "{percent}% smaller", summarySavedTiny: "Less than 1% smaller", summaryNoGain: "No size reduction",
+    summaryNoGainHint: "This file was already optimized. You may prefer to keep the original.",
+    summaryDetail: "{before} → {after} ({saved} saved)",
     fileTooLarge: "The file is over the configured size limit.", requestTooLarge: "The upload is over the total size limit.",
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
@@ -141,6 +147,9 @@ const jobStatusText = document.querySelector("#job-status-text");
 const jobSpinner = document.querySelector("#job-spinner");
 const jobResult = document.querySelector("#job-result");
 const resultName = document.querySelector("#result-name");
+const resultSummary = document.querySelector("#result-summary");
+const resultSummaryHeadline = document.querySelector("#result-summary-headline");
+const resultSummaryDetail = document.querySelector("#result-summary-detail");
 const downloadButton = document.querySelector("#download-button");
 const resetButton = document.querySelector("#reset-button");
 const submitButton = document.querySelector("#submit-button");
@@ -817,14 +826,44 @@ cropAspectButtons.forEach((button) => {
   });
 });
 
+function summarizeSizes(before, after) {
+  if (!Number.isFinite(before) || !Number.isFinite(after) || before <= 0 || after < 0) return null;
+  if (after >= before) return { kind: "none", percent: 0, saved: 0 };
+  const ratio = (before - after) / before;
+  return {
+    kind: ratio < 0.01 ? "tiny" : "saved",
+    percent: Math.round(ratio * 100),
+    saved: before - after,
+  };
+}
+
+function renderResultSummary(payload) {
+  const file = payload.files?.[0];
+  const summary = ["image.compress", "pdf.compress"].includes(currentOperation)
+    ? summarizeSizes(payload.input_size_bytes, file?.size_bytes)
+    : null;
+  resultSummary.hidden = !summary;
+  if (!summary) return;
+  const headline = {
+    saved: t("summarySaved").replace("{percent}", summary.percent),
+    tiny: t("summarySavedTiny"),
+    none: t("summaryNoGain"),
+  }[summary.kind];
+  resultSummary.dataset.kind = summary.kind;
+  resultSummary.style.setProperty("--saved", `${summary.kind === "saved" ? summary.percent : 0}%`);
+  resultSummaryHeadline.textContent = headline;
+  resultSummaryDetail.textContent = summary.kind === "none"
+    ? `${formatBytes(payload.input_size_bytes)} → ${formatBytes(file.size_bytes)} · ${t("summaryNoGainHint")}`
+    : t("summaryDetail")
+        .replace("{before}", formatBytes(payload.input_size_bytes))
+        .replace("{after}", formatBytes(file.size_bytes))
+        .replace("{saved}", formatBytes(summary.saved));
+}
+
 function renderResult(payload) {
   const file = payload.files?.[0];
   resultName.textContent = file?.name || "";
-  if (["image.compress", "pdf.compress"].includes(currentOperation)) {
-    resultName.textContent += ` — ${t("sizeComparison")
-      .replace("{before}", formatBytes(payload.input_size_bytes))
-      .replace("{after}", formatBytes(file?.size_bytes || 0))}`;
-  }
+  renderResultSummary(payload);
   downloadButton.href = payload.download_url;
 }
 

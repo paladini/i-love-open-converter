@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Added
+
+- **Compression result summary:** after Compress PDF and Compress image, the result shows a ring with the percentage saved plus original → new sizes (localized EN/PT-BR). When a file cannot be reduced it says so honestly instead of showing a misleading number. Fixes #73.
+
 ## [1.2.0] - 2026-11-26
 
 ### Added
