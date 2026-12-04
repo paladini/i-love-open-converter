@@ -2,7 +2,7 @@
 
 This changelog records user-facing changes included in each release.
 
-## [Unreleased]
+## [1.3.0] - 2026-12-04
 
 ### Added
 
