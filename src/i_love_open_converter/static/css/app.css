@@ -833,6 +833,24 @@ h1 span {
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: 0 2px 6px rgba(20, 24, 44, 0.04);
+  transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.selected-file-list li.is-draggable {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.selected-file-list li.is-dragging {
+  cursor: grabbing;
+  opacity: 0.55;
+  transform: scale(0.97);
+}
+
+.selected-file-list li.is-drop-target {
+  border-color: var(--active-accent);
+  box-shadow: 0 0 0 2px var(--active-soft);
 }
 
 .file-card-preview {

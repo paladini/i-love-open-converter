@@ -566,6 +566,66 @@ function createSheetPlaceholder(file) {
   return sheet;
 }
 
+function bindFileCardDrag(item, fromIndex) {
+  item.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("button")) return;
+    if (event.pointerType === "mouse") event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let dragging = false;
+    let targetIndex = fromIndex;
+    const cards = Array.from(selectedName.querySelectorAll("li[data-file-index]"));
+
+    const clearDropMarks = () => {
+      cards.forEach((card) => card.classList.remove("is-drop-target"));
+    };
+
+    const findTargetIndex = (clientX, clientY) => {
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+          return Number(card.dataset.fileIndex);
+        }
+      }
+      return targetIndex;
+    };
+
+    const onMove = (moveEvent) => {
+      if (!dragging) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) return;
+        dragging = true;
+        item.classList.add("is-dragging");
+      }
+      const nextTarget = findTargetIndex(moveEvent.clientX, moveEvent.clientY);
+      if (nextTarget !== targetIndex) {
+        targetIndex = nextTarget;
+      }
+      clearDropMarks();
+      if (targetIndex !== fromIndex) {
+        cards[targetIndex]?.classList.add("is-drop-target");
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      item.classList.remove("is-dragging");
+      clearDropMarks();
+      if (dragging && targetIndex !== fromIndex) {
+        const next = [...currentFiles];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(targetIndex, 0, moved);
+        showFiles(next);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  });
+}
+
 function showFiles(files) {
   resetCompare();
   const incoming = Array.from(files || []);
@@ -611,6 +671,9 @@ function showFiles(files) {
         previewObjectUrls.push(url);
         thumb.src = url;
         thumb.alt = "";
+        thumb.draggable = false;
+        thumb.loading = "lazy";
+        thumb.decoding = "async";
         thumb.width = 120;
         thumb.height = 96;
         thumb.addEventListener("error", () => {
@@ -626,14 +689,22 @@ function showFiles(files) {
       const name = document.createElement("span");
       name.textContent = file.name;
       name.title = file.name;
+      const reorderable = ["pdf.merge", "image.to_pdf"].includes(currentOperation);
       const sizeSub = document.createElement("small");
       sizeSub.className = "file-card-sub";
-      sizeSub.textContent = formatBytes(file.size || 0);
+      sizeSub.textContent = reorderable && currentFiles.length > 1
+        ? `#${index + 1} · ${formatBytes(file.size || 0)}`
+        : formatBytes(file.size || 0);
       meta.append(name, sizeSub);
 
       item.append(previewBox, meta);
 
-      if (currentOperation === "pdf.merge") {
+      if (reorderable) {
+        item.dataset.fileIndex = String(index);
+        if (currentFiles.length > 1) {
+          item.classList.add("is-draggable");
+          bindFileCardDrag(item, index);
+        }
         const controls = document.createElement("div");
         controls.className = "file-card-controls";
         for (const [direction, key, delta] of [["up", "moveUp", -1], ["down", "moveDown", 1]]) {
