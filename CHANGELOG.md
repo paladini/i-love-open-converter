@@ -6,6 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- **Shared visual region editor (`region-editor.js`):** extracted the interactive `<canvas>` region-drawing module from `image.blur_regions` and reused it in `/tools/pdf-redact` so users can draw redaction rectangles directly on PDF pages alongside the percentage fallback. Fixes #71.
 - **Visual watermark placement (`image.watermark` and `/tools/pdf-watermark`):** live preview with pointer/touch dragging, keyboard arrow nudging, a 3×3 snap-point grid synced with the position selector, and a size scale slider (`0.4×–2.0×`) backed by normalized `x`, `y`, and `scale` API options. Fixes #70.
 - **PDF page thumbnails grid & per-page rotation:** Split PDF (`pdf.split`) and Rotate PDF (`pdf.rotate`) now render a lazy-loaded grid of page thumbnails (`POST /api/pdf/thumbnails`, 12 pages per window via `IntersectionObserver`). Users can click/Shift+click cards to select page ranges or rotate individual pages with `↺`/`↻` buttons (`rotations` option), synced with the numeric controls. Fixes #67.
 - **Drag-and-drop file reordering:** Merge PDF (`pdf.merge`) and Images to PDF (`image.to_pdf`) now support pointer/touch drag-and-drop reordering of file cards alongside keyboard-accessible move up/down buttons, order badges (`#1`, `#2`, …), and lazy-loaded thumbnails. Fixes #68.

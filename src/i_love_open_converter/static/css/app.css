@@ -3277,6 +3277,16 @@ fieldset.option-grid legend {
   accent-color: var(--active-accent);
 }
 
+.redact-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  z-index: 2;
+}
+
 .crop-aspect-field {
   display: grid;
   gap: 8px;
