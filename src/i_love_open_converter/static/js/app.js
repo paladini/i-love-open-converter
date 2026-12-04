@@ -175,6 +175,7 @@ const compareAfter = document.querySelector("#compare-after");
 const compareRange = document.querySelector("#compare-range");
 const compareCaption = document.querySelector("#compare-caption");
 const downloadButton = document.querySelector("#download-button");
+const nextToolsBar = document.querySelector("#next-tools-bar");
 const resetButton = document.querySelector("#reset-button");
 const submitButton = document.querySelector("#submit-button");
 const blurRegionEditor = document.querySelector("#blur-region-editor");
@@ -1308,6 +1309,19 @@ function renderResult(payload) {
   renderResultSummary(payload);
   void renderCompare(payload);
   downloadButton.href = payload.download_url;
+  if (window.ToolChaining) {
+    window.ToolChaining.renderNextTools({
+      container: nextToolsBar,
+      downloadUrl: payload.download_url,
+      filename: file?.name || "",
+      currentTool: currentOperation,
+      lang: currentLanguage,
+      onSelectHomeTool: (nextTool, nextFile) => {
+        selectTool(nextTool, true);
+        showFiles([nextFile]);
+      },
+    });
+  }
 }
 
 async function pollJob(statusUrl) {
@@ -1547,6 +1561,8 @@ resetButton.addEventListener("click", () => {
   jobSpinner.hidden = false;
   submitButton.disabled = false;
   clearError();
+  if (nextToolsBar) { nextToolsBar.hidden = true; nextToolsBar.replaceChildren(); }
+  if (window.ToolChaining) void window.ToolChaining.clearHandoff();
   updateFormatTarget();
   dropZone.scrollIntoView({ behavior: "smooth", block: "center" });
 });
@@ -1554,3 +1570,8 @@ resetButton.addEventListener("click", () => {
 const requestedTool = new URLSearchParams(window.location.search).get("tool");
 selectTool(requestedTool && operationTitles[requestedTool] ? requestedTool : currentOperation);
 applyLanguage(currentLanguage);
+if (window.ToolChaining) {
+  void window.ToolChaining.consumeHandoff().then((handoffFile) => {
+    if (handoffFile) showFiles([handoffFile]);
+  });
+}

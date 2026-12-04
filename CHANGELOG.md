@@ -6,6 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- **Continue with another tool chaining (`tool-chaining.js`):** after a job succeeds with a single PDF or image output, the result card offers context-aware next tools (Compress, Rotate, Split, Watermark, Protect for PDF; Resize, Crop, Compress, Watermark, Images to PDF for images). Clicking one loads the result directly into the target tool via client-side `IndexedDB` hand-off without extra server storage. Fixes #74.
 - **Shared visual region editor (`region-editor.js`):** extracted the interactive `<canvas>` region-drawing module from `image.blur_regions` and reused it in `/tools/pdf-redact` so users can draw redaction rectangles directly on PDF pages alongside the percentage fallback. Fixes #71.
 - **Visual watermark placement (`image.watermark` and `/tools/pdf-watermark`):** live preview with pointer/touch dragging, keyboard arrow nudging, a 3×3 snap-point grid synced with the position selector, and a size scale slider (`0.4×–2.0×`) backed by normalized `x`, `y`, and `scale` API options. Fixes #70.
 - **PDF page thumbnails grid & per-page rotation:** Split PDF (`pdf.split`) and Rotate PDF (`pdf.rotate`) now render a lazy-loaded grid of page thumbnails (`POST /api/pdf/thumbnails`, 12 pages per window via `IntersectionObserver`). Users can click/Shift+click cards to select page ranges or rotate individual pages with `↺`/`↻` buttons (`rotations` option), synced with the numeric controls. Fixes #67.

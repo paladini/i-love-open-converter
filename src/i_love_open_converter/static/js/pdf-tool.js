@@ -238,3 +238,8 @@ form.addEventListener("submit", async (event) => {
     document.querySelector("#submit-button").disabled = false;
   }
 });
+if (window.ToolChaining) {
+  void window.ToolChaining.consumeHandoff().then((handoffFile) => {
+    if (handoffFile) window.ToolChaining.populateFileInput(pdfInput, handoffFile);
+  });
+}
