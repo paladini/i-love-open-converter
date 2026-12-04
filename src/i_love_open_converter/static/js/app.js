@@ -187,9 +187,13 @@ const imageCropPreview = document.querySelector("#image-crop-preview");
 const cropAspectButtons = Array.from(document.querySelectorAll("[data-option='crop-aspect'] .crop-aspect-btn"));
 const cropInputs = ["crop-left", "crop-top", "crop-width", "crop-height"].map((id) => document.querySelector(`#${id}`));
 const pdfThumbnailPanel = document.querySelector("#pdf-thumbnail-grid");
+const watermarkPreviewPanel = document.querySelector("#watermark-preview-panel");
 const rangesInput = document.querySelector("#ranges");
 let pdfThumbGrid = null;
 let pdfPageRotations = {};
+let imageWatermarkPreview = null;
+let watermarkBgUrl = null;
+let watermarkOverlayUrl = null;
 const resizeWidthInput = document.querySelector("#width");
 const resizeHeightInput = document.querySelector("#height");
 const resizePercentInput = document.querySelector("#resize-percent");
@@ -287,6 +291,7 @@ function applyLanguage(language) {
   if (currentResultPayload && !jobResult.hidden) renderResult(currentResultPayload);
   if (blurPreviewBitmap) renderBlurRegions();
   if (pdfThumbGrid) pdfThumbGrid.setLanguage(currentLanguage);
+  if (imageWatermarkPreview) imageWatermarkPreview.setLanguage(currentLanguage);
   if (operationTitles[currentOperation]) {
     const title = t(operationTitles[currentOperation]);
     document.querySelector("#converter-title").textContent = title;
@@ -631,6 +636,42 @@ function bindFileCardDrag(item, fromIndex) {
   });
 }
 
+function refreshImageWatermarkPreview() {
+  if (imageWatermarkPreview) {
+    imageWatermarkPreview.destroy();
+    imageWatermarkPreview = null;
+  }
+  if (watermarkBgUrl) {
+    URL.revokeObjectURL(watermarkBgUrl);
+    watermarkBgUrl = null;
+  }
+  if (
+    currentOperation !== "image.watermark"
+    || !currentFiles.length
+    || !canRenderImagePreview(currentFiles[0])
+    || typeof window.createWatermarkPreview !== "function"
+  ) return;
+  watermarkBgUrl = URL.createObjectURL(currentFiles[0]);
+  imageWatermarkPreview = window.createWatermarkPreview({
+    container: watermarkPreviewPanel,
+    positionSelect: document.querySelector("#watermark-position"),
+    lang: currentLanguage,
+  });
+  imageWatermarkPreview.setBackgroundUrl(watermarkBgUrl);
+  syncImageWatermarkOverlay();
+}
+
+function syncImageWatermarkOverlay() {
+  if (!imageWatermarkPreview) return;
+  imageWatermarkPreview.setWatermark({
+    kind: watermarkKind.value,
+    text: watermarkText.value,
+    imageUrl: watermarkOverlayUrl,
+    opacity: Number(document.querySelector("#watermark-opacity").value) / 100,
+    color: "#ffffff",
+  });
+}
+
 function refreshPdfThumbnailGrid() {
   if (pdfThumbGrid) {
     pdfThumbGrid.destroy();
@@ -766,6 +807,7 @@ function showFiles(files) {
   }
   if (currentOperation === "image.resize") void loadResizeNaturalSize();
   refreshPdfThumbnailGrid();
+  refreshImageWatermarkPreview();
   clearError();
 }
 
@@ -1345,12 +1387,23 @@ if (addMoreButton) {
     fileInput.click();
   });
 }
-watermarkKind.addEventListener("change", syncWatermarkControls);
+watermarkKind.addEventListener("change", () => {
+  syncWatermarkControls();
+  syncImageWatermarkOverlay();
+});
+watermarkText.addEventListener("input", syncImageWatermarkOverlay);
 watermarkImage.addEventListener("change", () => {
   document.querySelector("#watermark-file-name").textContent = watermarkImage.files[0]?.name || "";
+  if (watermarkOverlayUrl) {
+    URL.revokeObjectURL(watermarkOverlayUrl);
+    watermarkOverlayUrl = null;
+  }
+  if (watermarkImage.files[0]) watermarkOverlayUrl = URL.createObjectURL(watermarkImage.files[0]);
+  syncImageWatermarkOverlay();
 });
 document.querySelector("#watermark-opacity").addEventListener("input", (event) => {
   document.querySelector("#watermark-opacity-value").textContent = `${event.target.value}%`;
+  syncImageWatermarkOverlay();
 });
 document.querySelector("#remove-file").addEventListener("click", () => {
   fileInput.value = "";
@@ -1451,6 +1504,14 @@ form.addEventListener("submit", async (event) => {
     options.position = document.querySelector("#watermark-position").value;
     options.opacity = document.querySelector("#watermark-opacity").value;
     if (options.kind === "text") options.text = watermarkText.value;
+    if (imageWatermarkPreview) {
+      const placement = imageWatermarkPreview.getPlacement();
+      if (placement.customMoved) {
+        options.x = placement.x;
+        options.y = placement.y;
+      }
+      if (placement.scale !== 1) options.scale = placement.scale;
+    }
   }
   if (currentOperation === "image.rotate") options.degrees = document.querySelector("#degrees").value;
   if (currentOperation === "pdf.rotate") {

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import mimetypes
 import os
 import re
@@ -276,6 +277,60 @@ async def parse_limited_upload_form(request: Request, settings: Settings):
                 "error": {"code": "invalid_options", "message": "O formulário enviado é inválido."}
             },
         ) from exc
+
+
+def _parse_watermark_placement(parsed_options: dict[str, Any]) -> dict[str, float]:
+    """Validate optional normalized watermark coordinates (x, y) and scale."""
+    extra: dict[str, float] = {}
+    has_x = parsed_options.get("x") is not None
+    has_y = parsed_options.get("y") is not None
+    if has_x != has_y:
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+        )
+    if has_x and has_y:
+        for axis in ("x", "y"):
+            raw = parsed_options[axis]
+            if isinstance(raw, bool):
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+                )
+            try:
+                value = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+                ) from exc
+            if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+                )
+            extra[axis] = value
+    if parsed_options.get("scale") is not None:
+        raw_scale = parsed_options["scale"]
+        if isinstance(raw_scale, bool):
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Escala inválida."}},
+            )
+        try:
+            scale = float(raw_scale)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Escala inválida."}},
+            ) from exc
+        if not math.isfinite(scale) or not 0.2 <= scale <= 2.5:
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Escala inválida."}},
+            )
+        extra["scale"] = scale
+    return extra
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -892,7 +947,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     detail={"error": {"code": "invalid_options", "message": "Opacidade inválida."}},
                 )
             validated_options.update(
-                kind=image_watermark_kind, position=position, opacity=int(opacity)
+                kind=image_watermark_kind,
+                position=position,
+                opacity=int(opacity),
+                **_parse_watermark_placement(parsed_options),
             )
             if image_watermark_kind == "text":
                 text = parsed_options.get("text")
@@ -1346,7 +1404,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Opacidade inválida."}},
                 )
-            validated_options.update(kind=watermark_kind, position=position, opacity=opacity)
+            validated_options.update(
+                kind=watermark_kind,
+                position=position,
+                opacity=opacity,
+                **_parse_watermark_placement(parsed_options),
+            )
             if watermark_kind == "text":
                 text = parsed_options.get("text")
                 font = parsed_options.get("font", "helv")

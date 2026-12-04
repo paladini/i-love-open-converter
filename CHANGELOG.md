@@ -6,6 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- **Visual watermark placement (`image.watermark` and `/tools/pdf-watermark`):** live preview with pointer/touch dragging, keyboard arrow nudging, a 3×3 snap-point grid synced with the position selector, and a size scale slider (`0.4×–2.0×`) backed by normalized `x`, `y`, and `scale` API options. Fixes #70.
 - **PDF page thumbnails grid & per-page rotation:** Split PDF (`pdf.split`) and Rotate PDF (`pdf.rotate`) now render a lazy-loaded grid of page thumbnails (`POST /api/pdf/thumbnails`, 12 pages per window via `IntersectionObserver`). Users can click/Shift+click cards to select page ranges or rotate individual pages with `↺`/`↻` buttons (`rotations` option), synced with the numeric controls. Fixes #67.
 - **Drag-and-drop file reordering:** Merge PDF (`pdf.merge`) and Images to PDF (`image.to_pdf`) now support pointer/touch drag-and-drop reordering of file cards alongside keyboard-accessible move up/down buttons, order badges (`#1`, `#2`, …), and lazy-loaded thumbnails. Fixes #68.
 - **Resize by percentage, aspect-ratio lock & presets:** `image.resize` now supports switching between **By pixels** and **By percentage** (`1–1000%`, subject to the 40 MP output limit), an aspect-ratio lock toggle (`keep_aspect`), quick size/percentage presets (`25%`, `50%`, `75%`, `150%`, `200%`, `1080p`, `720p`, `1080×1080`, `480px`), and live estimated output dimensions with pre-submit 40 MP validation. Fixes #72.

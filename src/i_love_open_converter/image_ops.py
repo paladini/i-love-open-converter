@@ -294,17 +294,32 @@ def _apply_editor(image: Image.Image, options: dict[str, Any]) -> Image.Image:
     return edited
 
 
+def _watermark_offset_or_coords(
+    canvas_size: tuple[int, int], mark_size: tuple[int, int], options: dict[str, Any]
+) -> tuple[int, int]:
+    if "x" in options and "y" in options:
+        cx = float(options["x"]) * canvas_size[0]
+        cy = float(options["y"]) * canvas_size[1]
+        left = round(cx - mark_size[0] / 2)
+        top = round(cy - mark_size[1] / 2)
+        return (
+            max(0, min(max(0, canvas_size[0] - mark_size[0]), left)),
+            max(0, min(max(0, canvas_size[1] - mark_size[1]), top)),
+        )
+    return _watermark_offset(canvas_size, mark_size, str(options["position"]))
+
+
 def _apply_image_watermark(
     image: Image.Image, options: dict[str, Any], watermark_path: Path | None
 ) -> Image.Image:
     base = image.convert("RGBA")
     opacity = int(options["opacity"])
-    position = str(options["position"])
+    mark_scale = float(options.get("scale", 1.0))
     if options["kind"] == "text":
         text = str(options["text"])
         inset = max(4, round(min(base.size) * 0.02))
         available_width = max(1, base.width - 2 * inset)
-        font_size = max(12, round(min(base.size) * 0.05))
+        font_size = max(12, round(min(base.size) * 0.05 * mark_scale))
         font = ImageFont.load_default(size=font_size)
         measure = ImageDraw.Draw(base)
         bounds = measure.textbbox((0, 0), text, font=font, stroke_width=2)
@@ -313,7 +328,7 @@ def _apply_image_watermark(
             font = ImageFont.load_default(size=font_size)
             bounds = measure.textbbox((0, 0), text, font=font, stroke_width=2)
         mark_size = (bounds[2] - bounds[0], bounds[3] - bounds[1])
-        x, y = _watermark_offset(base.size, mark_size, position)
+        x, y = _watermark_offset_or_coords(base.size, mark_size, options)
         mark = Image.new("RGBA", base.size, (0, 0, 0, 0))
         ImageDraw.Draw(mark).text(
             (x - bounds[0], y - bounds[1]),
@@ -336,7 +351,7 @@ def _apply_image_watermark(
             raise UnsupportedImageError
         mark = ImageOps.exif_transpose(opened_mark).convert("RGBA")
     try:
-        max_side = max(1, int(min(base.size) * 0.25))
+        max_side = max(1, int(min(base.size) * 0.25 * mark_scale))
         scale = min(1.0, max_side / max(mark.size))
         if scale < 1.0:
             resized = mark.resize(
@@ -350,7 +365,7 @@ def _apply_image_watermark(
         alpha.close()
         mark.putalpha(adjusted_alpha)
         adjusted_alpha.close()
-        x, y = _watermark_offset(base.size, mark.size, position)
+        x, y = _watermark_offset_or_coords(base.size, mark.size, options)
         base.alpha_composite(mark, (x, y))
         return base
     except Exception:
