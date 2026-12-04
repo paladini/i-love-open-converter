@@ -395,7 +395,6 @@ function selectTool(operation, userInitiated = false) {
   document.querySelector('[data-option="resize-percent-presets"]').hidden = !isResizePercent;
   if (operation === "image.resize") void loadResizeNaturalSize();
   else resizeDimensionsEl.hidden = true;
-  refreshPdfThumbnailGrid();
   document.querySelector('[data-option="crop-aspect"]').hidden = operation !== "image.crop";
   for (const name of ["crop-left", "crop-top", "crop-width", "crop-height"]) {
     const label = document.querySelector(`[data-option="${name}"]`);

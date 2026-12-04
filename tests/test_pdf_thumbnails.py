@@ -123,8 +123,13 @@ def test_pdf_thumbnails_grid_select_and_per_page_rotate_ui(serve_app, settings):
                 [{"name": "sample.pdf", "mimeType": "application/pdf", "buffer": raw_pdf}]
             )
             expect(cards).to_have_count(3)
-            cards.nth(0).locator(".pdf-thumb-rot button").nth(1).click()  # +90
-            cards.nth(2).locator(".pdf-thumb-rot button").nth(0).click()  # +270
+            rot_btn_1 = cards.nth(0).locator(".pdf-thumb-rot button").nth(1)
+            rot_btn_1.scroll_into_view_if_needed()
+            expect(rot_btn_1).to_be_visible()
+            rot_btn_1.click()  # +90
+            rot_btn_3 = cards.nth(2).locator(".pdf-thumb-rot button").nth(0)
+            rot_btn_3.scroll_into_view_if_needed()
+            rot_btn_3.click()  # +270
             expect(cards.nth(0).locator(".pdf-thumb-deg")).to_have_text("90°")
             expect(cards.nth(2).locator(".pdf-thumb-deg")).to_have_text("270°")
             page.locator("#submit-button").click()

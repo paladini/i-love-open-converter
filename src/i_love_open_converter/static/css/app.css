@@ -3082,6 +3082,7 @@ fieldset.option-grid legend {
   position: relative;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 100%;
   height: 128px;
   overflow: hidden;
@@ -3123,6 +3124,7 @@ fieldset.option-grid legend {
 
 .pdf-thumb-footer {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
