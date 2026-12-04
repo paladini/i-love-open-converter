@@ -6,6 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- **Before/after comparison slider:** after Resize, Compress or Upscale of a single image, the result shows a draggable before/after slider (mouse, touch, or the keyboard-accessible range input) with dimensions and file sizes for both versions. It is skipped for batches and when the output aspect ratio differs, where an overlay would be misleading. Runs entirely in the browser with no new dependency. Fixes #69.
 - **Compression result summary:** after Compress PDF and Compress image, the result shows a ring with the percentage saved plus original → new sizes (localized EN/PT-BR). When a file cannot be reduced it says so honestly instead of showing a misleading number. Fixes #73.
 
 ## [1.2.0] - 2026-11-26

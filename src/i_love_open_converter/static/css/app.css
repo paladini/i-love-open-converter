@@ -1403,6 +1403,90 @@ h1 span {
   overflow-wrap: anywhere;
 }
 
+.compare {
+  display: grid;
+  flex-basis: 100%;
+  gap: 8px;
+  margin: 0;
+}
+
+.compare[hidden] {
+  display: none;
+}
+
+.compare-stage {
+  --position: 50%;
+  position: relative;
+  width: 100%;
+  max-height: 60vh;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background:
+    conic-gradient(var(--surface-subtle) 25%, var(--surface) 0 50%, var(--surface-subtle) 0 75%, var(--surface) 0)
+    0 0 / 16px 16px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.compare-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.compare-stage #compare-before {
+  clip-path: inset(0 calc(100% - var(--position)) 0 0);
+}
+
+.compare-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--position);
+  width: 2px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px rgba(20, 24, 44, 0.25);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.compare-tag {
+  position: absolute;
+  top: 8px;
+  padding: 3px 9px;
+  color: var(--surface);
+  border-radius: 999px;
+  background: rgba(20, 24, 44, 0.72);
+  font-size: 11.5px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.compare-tag-before {
+  left: 8px;
+}
+
+.compare-tag-after {
+  right: 8px;
+}
+
+.compare-range {
+  width: 100%;
+  accent-color: var(--active-accent);
+}
+
+.compare figcaption {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .download-button {
   display: inline-flex;
   align-items: center;

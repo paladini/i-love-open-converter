@@ -287,7 +287,7 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-translate.html", "direction"): {"pdf.translate"},
 }
 
-NON_OPTION_FORM_CONTROLS = {"language", "url", "page-input"}
+NON_OPTION_FORM_CONTROLS = {"language", "url", "page-input", "compare-range"}
 
 RASTER_INPUTS = ("JPEG", "PNG", "static GIF", "WebP", "BMP", "TIFF")
 GENERIC_RASTER_OUTPUTS = ("JPEG", "PNG", "WebP", "static GIF")
