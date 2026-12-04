@@ -97,7 +97,58 @@ document.querySelector("#back-button").addEventListener("click", () => {
   optionsStep.hidden = true;
   clearInterval(timer);
 });
+let pdfWmPreview = null;
+let pdfWmBgUrl = null;
+let pdfWmOverlayUrl = null;
+
+async function initPdfWatermarkPreview() {
+  const panel = document.querySelector("#pdf-watermark-preview");
+  const file = pdfInput.files[0];
+  if (!isWatermark || !panel || !file || typeof window.createWatermarkPreview !== "function") return;
+  if (pdfWmPreview) { pdfWmPreview.destroy(); pdfWmPreview = null; }
+  if (pdfWmBgUrl) { URL.revokeObjectURL(pdfWmBgUrl); pdfWmBgUrl = null; }
+  pdfWmPreview = window.createWatermarkPreview({
+    container: panel,
+    positionSelect: document.querySelector("#position"),
+    lang,
+  });
+  const syncPdfWm = () => {
+    if (!pdfWmPreview) return;
+    pdfWmPreview.setWatermark({
+      kind,
+      text: document.querySelector("#watermark-text").value,
+      imageUrl: pdfWmOverlayUrl,
+      opacity: Number(document.querySelector("#opacity").value),
+      color: document.querySelector("#color").value,
+    });
+  };
+  syncPdfWm();
+  try {
+    const body = new FormData();
+    body.append("files", file);
+    body.append("page", "1");
+    const res = await fetch("/api/pdf/preview", { method: "POST", body });
+    if (res.ok && pdfWmPreview) {
+      const blob = await res.blob();
+      pdfWmBgUrl = URL.createObjectURL(blob);
+      pdfWmPreview.setBackgroundUrl(pdfWmBgUrl);
+    }
+  } catch { /* fallback without preview bg */ }
+}
+
 if (isWatermark) {
+  const syncOverlay = () => {
+    if (!pdfWmPreview) return;
+    pdfWmPreview.setWatermark({
+      kind,
+      text: document.querySelector("#watermark-text").value,
+      imageUrl: pdfWmOverlayUrl,
+      opacity: Number(document.querySelector("#opacity").value),
+      color: document.querySelector("#color").value,
+    });
+  };
+  document.querySelector("#watermark-text").addEventListener("input", syncOverlay);
+  document.querySelector("#color").addEventListener("input", syncOverlay);
   document.querySelectorAll(".mode-button").forEach((button) => button.addEventListener("click", () => {
     kind = button.dataset.kind;
     document.querySelectorAll(".mode-button").forEach((item) => item.classList.toggle("active", item === button));
@@ -106,22 +157,39 @@ if (isWatermark) {
     document.querySelector("#image-picked").hidden = !imageInput.files.length || kind !== "image";
     document.querySelector("#watermark-text").required = kind === "text";
     document.querySelector("#watermark-image").required = kind === "image";
+    syncOverlay();
   }));
   imageInput.addEventListener("change", () => {
     const image = imageInput.files[0];
     document.querySelector("#image-picked").hidden = !image;
     document.querySelector("#image-picked-name").textContent = image ? image.name : "";
+    if (pdfWmOverlayUrl) { URL.revokeObjectURL(pdfWmOverlayUrl); pdfWmOverlayUrl = null; }
+    if (image) pdfWmOverlayUrl = URL.createObjectURL(image);
+    syncOverlay();
   });
   document.querySelector("#remove-watermark-image").addEventListener("click", () => {
     imageInput.value = "";
     document.querySelector("#image-picked").hidden = true;
+    if (pdfWmOverlayUrl) { URL.revokeObjectURL(pdfWmOverlayUrl); pdfWmOverlayUrl = null; }
+    syncOverlay();
   });
-  document.querySelector("#opacity").addEventListener("input", (event) => document.querySelector("#opacity-value").value = `${Math.round(Number(event.target.value) * 100)}%`);
+  document.querySelector("#opacity").addEventListener("input", (event) => {
+    document.querySelector("#opacity-value").value = `${Math.round(Number(event.target.value) * 100)}%`;
+    syncOverlay();
+  });
+  document.querySelector("#continue-button").addEventListener("click", () => {
+    void initPdfWatermarkPreview();
+  });
 }
 function makeOptions() {
   if (isWatermark) {
     const options = { kind, position: document.querySelector("#position").value, opacity: Number(document.querySelector("#opacity").value) };
     if (kind === "text") Object.assign(options, {text:document.querySelector("#watermark-text").value,font:document.querySelector("#font").value,font_size:Number(document.querySelector("#font-size").value),color:document.querySelector("#color").value});
+    if (pdfWmPreview) {
+      const placement = pdfWmPreview.getPlacement();
+      if (placement.customMoved) { options.x = placement.x; options.y = placement.y; }
+      if (placement.scale !== 1) options.scale = placement.scale;
+    }
     return options;
   }
   return {position:document.querySelector("#position").value,format:document.querySelector("#number-format").value,start:Number(document.querySelector("#start").value),font:document.querySelector("#font").value,font_size:Number(document.querySelector("#font-size").value),color:document.querySelector("#color").value,language:lang};

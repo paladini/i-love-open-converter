@@ -3151,6 +3151,132 @@ fieldset.option-grid legend {
   cursor: pointer;
 }
 
+.wm-preview-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.wm-preview-panel[hidden] {
+  display: none;
+}
+
+.wm-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.wm-stage {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  max-height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  user-select: none;
+}
+
+.wm-stage[hidden] {
+  display: none;
+}
+
+.wm-bg {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.wm-overlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+  padding: 4px 8px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.wm-overlay:active {
+  cursor: grabbing;
+}
+
+.wm-overlay-text {
+  font-weight: 800;
+  font-size: 16px;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.wm-overlay-img {
+  display: block;
+  max-width: 96px;
+  max-height: 72px;
+  pointer-events: none;
+}
+
+.wm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wm-snap-wrap,
+.wm-scale-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wm-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.wm-snap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 18px);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.wm-snap-dot {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  cursor: pointer;
+}
+
+.wm-snap-dot.active {
+  border-color: var(--active-accent);
+  background: var(--active-accent);
+}
+
+.wm-scale-input {
+  width: 96px;
+  accent-color: var(--active-accent);
+}
+
 .crop-aspect-field {
   display: grid;
   gap: 8px;

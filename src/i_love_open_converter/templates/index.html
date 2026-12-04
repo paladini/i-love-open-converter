@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='/css/app.css') }}">
     <script defer src="{{ url_for('static', path='/vendor/cropper.min.js') }}"></script>
     <script defer src="{{ url_for('static', path='/js/pdf-thumbnails.js') }}"></script>
+    <script defer src="{{ url_for('static', path='/js/watermark-preview.js') }}"></script>
     <script defer src="{{ url_for('static', path='/js/app.js') }}?v=5"></script>
   </head>
   <body>
@@ -189,6 +190,7 @@
               <p class="upscale-dimensions" id="upscale-dimensions" data-option="upscale-dimensions" aria-live="polite" hidden></p>
               <p class="upscale-dimensions" id="resize-dimensions" data-option="resize-dimensions" aria-live="polite" hidden></p>
               <div class="pdf-thumb-panel" id="pdf-thumbnail-grid" hidden></div>
+              <div class="wm-preview-panel" id="watermark-preview-panel" hidden></div>
               <p class="upscale-note" data-option="remove-background-note" hidden data-i18n="removeBackgroundNote">O modelo funciona localmente. O resultado depende da imagem e pode não remover todas as bordas com perfeição.</p>
               <p class="upscale-note" data-option="blur-faces-note" hidden data-i18n="blurFacesNote">A detecção pode não encontrar todos os rostos. Placas e outros objetos não são detectados; revise a imagem antes de compartilhar.</p>
               <p class="upscale-note" data-option="blur-plates-note" hidden data-i18n="blurPlatesNote">A detecção automática pode não encontrar todas as placas. Revise a imagem antes de compartilhar.</p>

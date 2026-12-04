@@ -914,15 +914,38 @@ def _anchor_rect(
     ]
 
 
+def _coords_rect(
+    page: pymupdf.Page, nx: float, ny: float, width: float, height: float
+) -> pymupdf.Rect:
+    rect = page.rect
+    cx = rect.x0 + nx * rect.width
+    cy = rect.y0 + ny * rect.height
+    x0 = max(rect.x0, min(rect.x1 - width, cx - width / 2))
+    y0 = max(rect.y0, min(rect.y1 - height, cy - height / 2))
+    return pymupdf.Rect(x0, y0, x0 + width, y0 + height)
+
+
 def _apply_text_watermark(document, options: dict[str, Any]) -> None:
     color = _rgb_color(str(options["color"]))
-    font_size = int(options["font_size"])
+    mark_scale = float(options.get("scale", 1.0))
+    font_size = max(6, round(int(options["font_size"]) * mark_scale))
+    has_coords = "x" in options and "y" in options
     for page in document:
-        box_width = page.rect.width * 0.9
-        box_height = page.rect.height * 0.7
-        box, alignment = _anchor_rect(
-            page, str(options["position"]), box_width, box_height, margin=24
-        )
+        if has_coords:
+            box_width = min(
+                page.rect.width * 0.9, max(120.0, len(str(options["text"])) * font_size * 0.9)
+            )
+            box_height = min(page.rect.height * 0.7, max(40.0, font_size * 3.0))
+            box = _coords_rect(
+                page, float(options["x"]), float(options["y"]), box_width, box_height
+            )
+            alignment = pymupdf.TEXT_ALIGN_CENTER
+        else:
+            box_width = page.rect.width * 0.9
+            box_height = page.rect.height * 0.7
+            box, alignment = _anchor_rect(
+                page, str(options["position"]), box_width, box_height, margin=24
+            )
         written = page.insert_textbox(
             box,
             str(options["text"]),
@@ -956,16 +979,21 @@ def _apply_image_watermark(
     options: dict[str, Any],
 ) -> None:
     first_page = document[0]
+    mark_scale = float(options.get("scale", 1.0))
     max_size = (
-        max(1, round(first_page.rect.width * 0.24)),
-        max(1, round(first_page.rect.height * 0.2)),
+        max(1, round(first_page.rect.width * 0.24 * mark_scale)),
+        max(1, round(first_page.rect.height * 0.2 * mark_scale)),
     )
     image_path = output_dir / "watermark.png"
     image_size = _prepare_watermark_image(
         image_source, image_path, max_size, float(options["opacity"])
     )
+    has_coords = "x" in options and "y" in options
     for page in document:
-        box, _ = _anchor_rect(page, str(options["position"]), *image_size, margin=24)
+        if has_coords:
+            box = _coords_rect(page, float(options["x"]), float(options["y"]), *image_size)
+        else:
+            box, _ = _anchor_rect(page, str(options["position"]), *image_size, margin=24)
         page.insert_image(box, filename=str(image_path), keep_proportion=True, overlay=True)
 
 
