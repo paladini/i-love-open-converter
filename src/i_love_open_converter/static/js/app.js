@@ -186,6 +186,10 @@ const imageCropEditor = document.querySelector("#image-crop-editor");
 const imageCropPreview = document.querySelector("#image-crop-preview");
 const cropAspectButtons = Array.from(document.querySelectorAll("[data-option='crop-aspect'] .crop-aspect-btn"));
 const cropInputs = ["crop-left", "crop-top", "crop-width", "crop-height"].map((id) => document.querySelector(`#${id}`));
+const pdfThumbnailPanel = document.querySelector("#pdf-thumbnail-grid");
+const rangesInput = document.querySelector("#ranges");
+let pdfThumbGrid = null;
+let pdfPageRotations = {};
 const resizeWidthInput = document.querySelector("#width");
 const resizeHeightInput = document.querySelector("#height");
 const resizePercentInput = document.querySelector("#resize-percent");
@@ -282,6 +286,7 @@ function applyLanguage(language) {
   else if (currentStatusKey) jobStatusText.textContent = t(currentStatusKey);
   if (currentResultPayload && !jobResult.hidden) renderResult(currentResultPayload);
   if (blurPreviewBitmap) renderBlurRegions();
+  if (pdfThumbGrid) pdfThumbGrid.setLanguage(currentLanguage);
   if (operationTitles[currentOperation]) {
     const title = t(operationTitles[currentOperation]);
     document.querySelector("#converter-title").textContent = title;
@@ -626,6 +631,38 @@ function bindFileCardDrag(item, fromIndex) {
   });
 }
 
+function refreshPdfThumbnailGrid() {
+  if (pdfThumbGrid) {
+    pdfThumbGrid.destroy();
+    pdfThumbGrid = null;
+  }
+  pdfPageRotations = {};
+  if (
+    !["pdf.split", "pdf.rotate"].includes(currentOperation)
+    || currentFiles.length !== 1
+    || typeof window.createPdfThumbnailGrid !== "function"
+  ) return;
+  pdfThumbGrid = window.createPdfThumbnailGrid({
+    container: pdfThumbnailPanel,
+    file: currentFiles[0],
+    mode: currentOperation === "pdf.split" ? "select" : "rotate",
+    initialRanges: rangesInput ? rangesInput.value : "",
+    lang: currentLanguage,
+    onRangesChange: (value) => {
+      if (rangesInput) rangesInput.value = value;
+    },
+    onRotationsChange: (map) => {
+      pdfPageRotations = map;
+    },
+  });
+}
+
+if (rangesInput) {
+  rangesInput.addEventListener("input", () => {
+    if (pdfThumbGrid) pdfThumbGrid.syncFromRanges(rangesInput.value);
+  });
+}
+
 function showFiles(files) {
   resetCompare();
   const incoming = Array.from(files || []);
@@ -728,6 +765,7 @@ function showFiles(files) {
     selectedSize.textContent = `${currentFiles.length} · ${formatBytes(totalSize)}`;
   }
   if (currentOperation === "image.resize") void loadResizeNaturalSize();
+  refreshPdfThumbnailGrid();
   clearError();
 }
 
@@ -1415,7 +1453,10 @@ form.addEventListener("submit", async (event) => {
     if (options.kind === "text") options.text = watermarkText.value;
   }
   if (currentOperation === "image.rotate") options.degrees = document.querySelector("#degrees").value;
-  if (currentOperation === "pdf.rotate") options.degrees = document.querySelector("#degrees").value;
+  if (currentOperation === "pdf.rotate") {
+    if (Object.keys(pdfPageRotations).length > 0) options.rotations = pdfPageRotations;
+    else options.degrees = document.querySelector("#degrees").value;
+  }
   if (currentOperation === "pdf.split") options.ranges = document.querySelector("#ranges").value;
   if (currentOperation === "image.editor") {
     options.text = document.querySelector("#editor-text").value;
