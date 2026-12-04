@@ -1493,9 +1493,17 @@ def process_pdf(
             return [destination], "application/pdf"
 
         if operation == "pdf.rotate":
-            degrees = int(options["degrees"])
-            for page in document:
-                page.set_rotation((page.rotation + degrees) % 360)
+            rotations = options.get("rotations")
+            if rotations:
+                for page_key, angle in rotations.items():
+                    page_idx = int(page_key) - 1
+                    if 0 <= page_idx < len(document):
+                        page = document[page_idx]
+                        page.set_rotation((page.rotation + int(angle)) % 360)
+            else:
+                degrees = int(options["degrees"])
+                for page in document:
+                    page.set_rotation((page.rotation + degrees) % 360)
             destination = output_dir / "rotated.pdf"
             document.save(destination, garbage=3, deflate=True, use_objstms=True)
             return [destination], "application/pdf"

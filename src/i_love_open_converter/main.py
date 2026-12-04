@@ -538,6 +538,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await form.close()
 
+    @app.post("/api/pdf/thumbnails")
+    async def pdf_thumbnails(request: Request) -> dict[str, Any]:
+        form = await parse_limited_upload_form(request, settings)
+        try:
+            files = form.getlist("files")
+            start_value = form.get("start", "1")
+            count_value = form.get("count", "12")
+            if (
+                len(files) != 1
+                or not isinstance(files[0], UploadFile)
+                or not isinstance(start_value, str)
+                or not isinstance(count_value, str)
+                or not start_value.isascii()
+                or not start_value.isdecimal()
+                or not count_value.isascii()
+                or not count_value.isdecimal()
+                or len(start_value) > 9
+                or len(count_value) > 4
+                or int(start_value) < 1
+                or not 1 <= int(count_value) <= 24
+            ):
+                raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            start = int(start_value)
+            window = int(count_value)
+            with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
+                path = Path(directory) / "input.pdf"
+                with path.open("wb") as target:
+                    shutil.copyfileobj(files[0].file, target)
+                try:
+                    total = inspect_pdf(path)
+                    if start > total:
+                        raise HTTPException(
+                            status_code=422, detail={"error": {"code": "invalid_options"}}
+                        )
+                    end = min(total, start + window - 1)
+                    thumbnails = []
+                    with pymupdf.open(path) as document:
+                        for page_number in range(start, end + 1):
+                            page = document[page_number - 1]
+                            scale = min(1.0, 200 / max(page.rect.width, page.rect.height))
+                            pixmap = page.get_pixmap(
+                                matrix=pymupdf.Matrix(scale, scale), alpha=False
+                            )
+                            encoded = base64.b64encode(
+                                pixmap.tobytes("jpeg", jpg_quality=72)
+                            ).decode("ascii")
+                            thumbnails.append(
+                                {"page": page_number, "src": f"data:image/jpeg;base64,{encoded}"}
+                            )
+                except InvalidPdfError as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_file"}}
+                    ) from exc
+                except (RuntimeError, ValueError, ZeroDivisionError) as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_file"}}
+                    ) from exc
+            return {"page_count": total, "start": start, "thumbnails": thumbnails}
+        finally:
+            await form.close()
+
     @app.post("/api/pdf/fields")
     async def pdf_fields(request: Request):
         form = await parse_limited_upload_form(request, settings)
@@ -1574,13 +1635,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             validated_options.update(captions)
         if operation == "pdf.rotate":
-            degrees = parsed_options.get("degrees")
-            if isinstance(degrees, bool) or str(degrees) not in {"90", "180", "270"}:
-                raise HTTPException(
-                    status_code=422,
-                    detail={"error": {"code": "invalid_options", "message": "Ângulo inválido."}},
-                )
-            validated_options["degrees"] = int(degrees)
+            rotations = parsed_options.get("rotations")
+            if rotations is not None:
+                if not isinstance(rotations, dict) or not rotations or len(files) > 1:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Ângulo inválido."}
+                        },
+                    )
+                clean_rotations: dict[str, int] = {}
+                for page_key, angle in rotations.items():
+                    if (
+                        not isinstance(page_key, str)
+                        or not page_key.isdigit()
+                        or int(page_key) < 1
+                        or isinstance(angle, bool)
+                        or str(angle) not in {"90", "180", "270"}
+                    ):
+                        raise HTTPException(
+                            status_code=422,
+                            detail={
+                                "error": {"code": "invalid_options", "message": "Ângulo inválido."}
+                            },
+                        )
+                    clean_rotations[str(int(page_key))] = int(angle)
+                validated_options["rotations"] = clean_rotations
+            else:
+                degrees = parsed_options.get("degrees")
+                if isinstance(degrees, bool) or str(degrees) not in {"90", "180", "270"}:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Ângulo inválido."}
+                        },
+                    )
+                validated_options["degrees"] = int(degrees)
         if operation == "pdf.split":
             ranges = parsed_options.get("ranges")
             if not isinstance(ranges, str) or not ranges.strip():
@@ -1893,6 +1983,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 }
                             },
                         ) from exc
+                    if operation == "pdf.rotate" and "rotations" in validated_options:
+                        if any(int(p) > page_count for p in validated_options["rotations"]):
+                            raise HTTPException(
+                                status_code=422,
+                                detail={
+                                    "error": {
+                                        "code": "invalid_options",
+                                        "message": "Páginas inválidas para este PDF.",
+                                    }
+                                },
+                            )
                     if operation == "pdf.split":
                         try:
                             validate_page_ranges(validated_options["ranges"], page_count)
