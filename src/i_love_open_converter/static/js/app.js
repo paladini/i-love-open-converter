@@ -54,6 +54,8 @@ const messages = {
     summarySaved: "{percent}% menor", summarySavedTiny: "Menos de 1% menor", summaryNoGain: "Sem redução de tamanho",
     summaryNoGainHint: "Este arquivo já estava otimizado. Se preferir, mantenha o original.",
     summaryDetail: "{before} → {after} (economia de {saved})",
+    compareLabel: "Comparar antes e depois", compareBeforeTag: "Antes", compareAfterTag: "Depois",
+    compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "O arquivo excede o limite configurado.", requestTooLarge: "O envio excede o limite total.",
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
@@ -116,6 +118,8 @@ const messages = {
     summarySaved: "{percent}% smaller", summarySavedTiny: "Less than 1% smaller", summaryNoGain: "No size reduction",
     summaryNoGainHint: "This file was already optimized. You may prefer to keep the original.",
     summaryDetail: "{before} → {after} ({saved} saved)",
+    compareLabel: "Compare before and after", compareBeforeTag: "Before", compareAfterTag: "After",
+    compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "The file is over the configured size limit.", requestTooLarge: "The upload is over the total size limit.",
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
@@ -150,6 +154,12 @@ const resultName = document.querySelector("#result-name");
 const resultSummary = document.querySelector("#result-summary");
 const resultSummaryHeadline = document.querySelector("#result-summary-headline");
 const resultSummaryDetail = document.querySelector("#result-summary-detail");
+const compare = document.querySelector("#compare");
+const compareStage = document.querySelector("#compare-stage");
+const compareBefore = document.querySelector("#compare-before");
+const compareAfter = document.querySelector("#compare-after");
+const compareRange = document.querySelector("#compare-range");
+const compareCaption = document.querySelector("#compare-caption");
 const downloadButton = document.querySelector("#download-button");
 const resetButton = document.querySelector("#reset-button");
 const submitButton = document.querySelector("#submit-button");
@@ -522,6 +532,7 @@ function createSheetPlaceholder(file) {
 }
 
 function showFiles(files) {
+  resetCompare();
   const incoming = Array.from(files || []);
   if (currentOperation === "image.editor" && incoming.length > 1) {
     formError.textContent = t("editorOneImage");
@@ -860,10 +871,111 @@ function renderResultSummary(payload) {
         .replace("{saved}", formatBytes(summary.saved));
 }
 
+const compareOperations = ["image.resize", "image.compress", "image.upscale"];
+const compareImageTypes = /\.(png|jpe?g|webp|gif|bmp)$/i;
+let compareBeforeUrl = null;
+let compareRequest = 0;
+let compareInfo = null;
+
+function resetCompare() {
+  compareRequest += 1;
+  compareInfo = null;
+  compare.hidden = true;
+  compareBefore.removeAttribute("src");
+  compareAfter.removeAttribute("src");
+  if (compareBeforeUrl) {
+    URL.revokeObjectURL(compareBeforeUrl);
+    compareBeforeUrl = null;
+  }
+}
+
+function setComparePosition(value) {
+  const position = Math.min(100, Math.max(0, Number(value) || 0));
+  compareStage.style.setProperty("--position", `${position}%`);
+  compareRange.value = String(position);
+}
+
+function updateCompareCaption() {
+  if (!compareInfo) return;
+  compareCaption.textContent = t("compareCaption")
+    .replace("{bw}", compareInfo.before.width).replace("{bh}", compareInfo.before.height)
+    .replace("{bs}", formatBytes(compareInfo.before.size))
+    .replace("{aw}", compareInfo.after.width).replace("{ah}", compareInfo.after.height)
+    .replace("{as}", formatBytes(compareInfo.after.size));
+}
+
+function loadCompareImage(image, source) {
+  return new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = source;
+  });
+}
+
+async function renderCompare(payload) {
+  if (compareInfo && compareInfo.payload === payload) {
+    updateCompareCaption();
+    return;
+  }
+  resetCompare();
+  const file = payload.files?.[0];
+  const original = currentFiles[0];
+  if (
+    !compareOperations.includes(currentOperation) || currentFiles.length !== 1 || !original
+    || !canRenderImagePreview(original) || !compareImageTypes.test(file?.name || "")
+  ) return;
+  const request = compareRequest;
+  const beforeUrl = URL.createObjectURL(original);
+  try {
+    await Promise.all([
+      loadCompareImage(compareBefore, beforeUrl),
+      loadCompareImage(compareAfter, payload.download_url),
+    ]);
+  } catch {
+    URL.revokeObjectURL(beforeUrl);
+    if (request === compareRequest) resetCompare();
+    return;
+  }
+  const sameAspect = Math.abs(
+    (compareBefore.naturalWidth / compareBefore.naturalHeight)
+      / (compareAfter.naturalWidth / compareAfter.naturalHeight) - 1,
+  ) <= 0.02;
+  if (request !== compareRequest || !sameAspect) {
+    URL.revokeObjectURL(beforeUrl);
+    if (request === compareRequest) resetCompare();
+    return;
+  }
+  compareBeforeUrl = beforeUrl;
+  compareInfo = {
+    payload,
+    before: { width: compareBefore.naturalWidth, height: compareBefore.naturalHeight, size: original.size },
+    after: { width: compareAfter.naturalWidth, height: compareAfter.naturalHeight, size: file.size_bytes },
+  };
+  compareStage.style.aspectRatio = `${compareAfter.naturalWidth} / ${compareAfter.naturalHeight}`;
+  setComparePosition(50);
+  updateCompareCaption();
+  compare.hidden = false;
+}
+
+compareRange.addEventListener("input", () => setComparePosition(compareRange.value));
+compareStage.addEventListener("pointerdown", (event) => {
+  const move = (moveEvent) => {
+    const box = compareStage.getBoundingClientRect();
+    if (box.width > 0) setComparePosition(((moveEvent.clientX - box.left) / box.width) * 100);
+  };
+  compareStage.setPointerCapture(event.pointerId);
+  move(event);
+  compareStage.addEventListener("pointermove", move);
+  const stop = () => compareStage.removeEventListener("pointermove", move);
+  compareStage.addEventListener("pointerup", stop, { once: true });
+  compareStage.addEventListener("pointercancel", stop, { once: true });
+});
+
 function renderResult(payload) {
   const file = payload.files?.[0];
   resultName.textContent = file?.name || "";
   renderResultSummary(payload);
+  void renderCompare(payload);
   downloadButton.href = payload.download_url;
 }
 
