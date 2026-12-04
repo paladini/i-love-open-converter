@@ -36,7 +36,14 @@ const messages = {
     imageDropTitle: "Solte suas imagens aqui", pdfDropTitle: "Solte seus PDFs aqui",
     pdfConvertButton: "Processar PDF", imageToPdfButton: "Criar PDF",
     comingSoon: "Em breve", soon: "Em breve", selectedTool: "FERRAMENTA SELECIONADA",
-    widthLabel: "Largura (px)", heightLabel: "Altura (px)", qualityLabel: "Qualidade", degreesLabel: "Rotação",
+    widthLabel: "Largura (px)", heightLabel: "Altura (px)",
+    resizeModeLabel: "Modo de redimensionamento", resizeByPixels: "Por pixels", resizeByPercent: "Por porcentagem",
+    resizePercentLabel: "Escala (%)", resizePresetsLabel: "Atalhos", resizeLockRatio: "Manter proporção",
+    resizePresetSquare: "1:1 (1080×1080)", resizePresetThumb: "Miniatura (480px)",
+    resizeDimensions: "Saída estimada: {width} × {height} px ({megapixels} MP).",
+    resizePercentBatch: "Cada imagem será redimensionada para {percent}% do tamanho original.",
+    resizeTooLarge: "A saída estimada passa do limite de 40 MP. Reduza as dimensões ou a porcentagem.",
+    qualityLabel: "Qualidade", degreesLabel: "Rotação",
     dropTitle: "Solte sua imagem aqui", dropOr: "ou", browse: "escolha um arquivo",
     fileTypes: "JPG, PNG, GIF estático, WEBP, BMP, TIFF · até {maxFileMb} MB", jpgFileTypes: "JPG · até {maxFileMb} MB", outputLabel: "Converter para",
     pdfFileTypes: "PDF · até {maxFileMb} MB",
@@ -100,7 +107,14 @@ const messages = {
     imageDropTitle: "Drop your images here", pdfDropTitle: "Drop your PDFs here",
     pdfConvertButton: "Process PDF", imageToPdfButton: "Create PDF",
     comingSoon: "Coming soon", soon: "Soon", selectedTool: "SELECTED TOOL",
-    widthLabel: "Width (px)", heightLabel: "Height (px)", qualityLabel: "Quality", degreesLabel: "Rotation",
+    widthLabel: "Width (px)", heightLabel: "Height (px)",
+    resizeModeLabel: "Resize mode", resizeByPixels: "By pixels", resizeByPercent: "By percentage",
+    resizePercentLabel: "Scale (%)", resizePresetsLabel: "Presets", resizeLockRatio: "Lock aspect ratio",
+    resizePresetSquare: "1:1 (1080×1080)", resizePresetThumb: "Thumbnail (480px)",
+    resizeDimensions: "Estimated output: {width} × {height} px ({megapixels} MP).",
+    resizePercentBatch: "Each image will be scaled to {percent}% of its original size.",
+    resizeTooLarge: "Estimated output exceeds the 40 MP limit. Reduce dimensions or percentage.",
+    qualityLabel: "Quality", degreesLabel: "Rotation",
     dropTitle: "Drop your image here", dropOr: "or", browse: "choose a file",
     fileTypes: "JPG, PNG, static GIF, WEBP, BMP, TIFF · up to {maxFileMb} MB", jpgFileTypes: "JPG · up to {maxFileMb} MB", outputLabel: "Convert to",
     pdfFileTypes: "PDF · up to {maxFileMb} MB",
@@ -172,6 +186,18 @@ const imageCropEditor = document.querySelector("#image-crop-editor");
 const imageCropPreview = document.querySelector("#image-crop-preview");
 const cropAspectButtons = Array.from(document.querySelectorAll("[data-option='crop-aspect'] .crop-aspect-btn"));
 const cropInputs = ["crop-left", "crop-top", "crop-width", "crop-height"].map((id) => document.querySelector(`#${id}`));
+const resizeWidthInput = document.querySelector("#width");
+const resizeHeightInput = document.querySelector("#height");
+const resizePercentInput = document.querySelector("#resize-percent");
+const resizeLockRatio = document.querySelector("#resize-lock-ratio");
+const resizeDimensionsEl = document.querySelector("#resize-dimensions");
+const resizeModeButtons = Array.from(document.querySelectorAll("[data-resize-mode]"));
+const resizePercentPresetButtons = Array.from(document.querySelectorAll("[data-resize-percent]"));
+const resizePixelPresetButtons = Array.from(document.querySelectorAll("[data-resize-width]"));
+const MAX_RESIZE_OUTPUT_PIXELS = 40_000_000;
+let resizeMode = "pixels";
+let resizeNaturalSize = null;
+let resizeSizeRequestId = 0;
 let blurRegions = [];
 let blurPreviewBitmap = null;
 let blurPointerStart = null;
@@ -353,8 +379,17 @@ function selectTool(operation, userInitiated = false) {
   document.querySelector("#converter-title").textContent = title;
   const submitKey = operation.startsWith("pdf.") ? "pdfConvertButton" : operation === "image.to_pdf" ? "imageToPdfButton" : operationTitles[operation];
   submitButton.querySelector("[data-i18n]").textContent = t(submitKey);
-  document.querySelector('[data-option="width"]').hidden = operation !== "image.resize";
-  document.querySelector('[data-option="height"]').hidden = operation !== "image.resize";
+  document.querySelector('[data-option="resize-mode"]').hidden = operation !== "image.resize";
+  const isResizePixels = operation === "image.resize" && resizeMode === "pixels";
+  const isResizePercent = operation === "image.resize" && resizeMode === "percent";
+  document.querySelector('[data-option="width"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="height"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="resize-lock-ratio"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="resize-pixel-presets"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="resize-percent"]').hidden = !isResizePercent;
+  document.querySelector('[data-option="resize-percent-presets"]').hidden = !isResizePercent;
+  if (operation === "image.resize") void loadResizeNaturalSize();
+  else resizeDimensionsEl.hidden = true;
   document.querySelector('[data-option="crop-aspect"]').hidden = operation !== "image.crop";
   for (const name of ["crop-left", "crop-top", "crop-width", "crop-height"]) {
     const label = document.querySelector(`[data-option="${name}"]`);
@@ -621,8 +656,175 @@ function showFiles(files) {
     const totalSize = currentFiles.reduce((sum, file) => sum + file.size, 0);
     selectedSize.textContent = `${currentFiles.length} · ${formatBytes(totalSize)}`;
   }
+  if (currentOperation === "image.resize") void loadResizeNaturalSize();
   clearError();
 }
+
+function estimatedResizeOutput() {
+  if (resizeMode === "percent") {
+    const pct = Number(resizePercentInput.value);
+    if (!Number.isFinite(pct) || pct < 1) return null;
+    if (!resizeNaturalSize) return { percent: pct };
+    return {
+      width: Math.max(1, Math.round((resizeNaturalSize.width * pct) / 100)),
+      height: Math.max(1, Math.round((resizeNaturalSize.height * pct) / 100)),
+    };
+  }
+  const w = Number(resizeWidthInput.value);
+  const h = Number(resizeHeightInput.value);
+  const hasW = resizeWidthInput.value !== "" && Number.isFinite(w) && w >= 1;
+  const hasH = resizeHeightInput.value !== "" && Number.isFinite(h) && h >= 1;
+  if (!hasW && !hasH) return null;
+  if (!resizeNaturalSize) {
+    return hasW && hasH ? { width: Math.round(w), height: Math.round(h) } : null;
+  }
+  if (!resizeLockRatio.checked && hasW && hasH) {
+    return { width: Math.round(w), height: Math.round(h) };
+  }
+  const targetW = hasW ? w : resizeNaturalSize.width;
+  const targetH = hasH ? h : resizeNaturalSize.height;
+  const scale = Math.min(targetW / resizeNaturalSize.width, targetH / resizeNaturalSize.height);
+  return {
+    width: Math.max(1, Math.round(resizeNaturalSize.width * scale)),
+    height: Math.max(1, Math.round(resizeNaturalSize.height * scale)),
+  };
+}
+
+function updateResizePreview() {
+  if (currentOperation !== "image.resize" || !currentFiles.length) {
+    resizeDimensionsEl.hidden = true;
+    return;
+  }
+  const est = estimatedResizeOutput();
+  if (!est) {
+    resizeDimensionsEl.hidden = true;
+    return;
+  }
+  if (est.percent !== undefined) {
+    resizeDimensionsEl.textContent = t("resizePercentBatch").replace("{percent}", est.percent);
+    resizeDimensionsEl.hidden = false;
+    return;
+  }
+  resizeDimensionsEl.textContent = t("resizeDimensions")
+    .replace("{width}", est.width.toLocaleString(currentLanguage))
+    .replace("{height}", est.height.toLocaleString(currentLanguage))
+    .replace("{megapixels}", ((est.width * est.height) / 1_000_000).toLocaleString(currentLanguage, { maximumFractionDigits: 2 }));
+  resizeDimensionsEl.hidden = false;
+}
+
+async function loadResizeNaturalSize() {
+  const requestId = ++resizeSizeRequestId;
+  resizeNaturalSize = null;
+  if (currentOperation !== "image.resize" || !currentFiles.length || !canRenderImagePreview(currentFiles[0])) {
+    updateResizePreview();
+    return;
+  }
+  try {
+    const bitmap = await createImageBitmap(currentFiles[0]);
+    if (requestId !== resizeSizeRequestId) {
+      bitmap.close();
+      return;
+    }
+    resizeNaturalSize = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    if (!resizeWidthInput.value && !resizeHeightInput.value) {
+      resizeWidthInput.placeholder = String(resizeNaturalSize.width);
+      resizeHeightInput.placeholder = String(resizeNaturalSize.height);
+    }
+    updateResizePreview();
+  } catch {
+    resizeNaturalSize = null;
+    updateResizePreview();
+  }
+}
+
+function setResizeMode(mode) {
+  resizeMode = mode === "percent" ? "percent" : "pixels";
+  resizeModeButtons.forEach((btn) => {
+    const active = btn.dataset.resizeMode === resizeMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  if (currentOperation === "image.resize") {
+    const isPixels = resizeMode === "pixels";
+    document.querySelector('[data-option="width"]').hidden = !isPixels;
+    document.querySelector('[data-option="height"]').hidden = !isPixels;
+    document.querySelector('[data-option="resize-lock-ratio"]').hidden = !isPixels;
+    document.querySelector('[data-option="resize-pixel-presets"]').hidden = !isPixels;
+    document.querySelector('[data-option="resize-percent"]').hidden = isPixels;
+    document.querySelector('[data-option="resize-percent-presets"]').hidden = isPixels;
+    updateResizePreview();
+  }
+}
+
+resizeModeButtons.forEach((btn) => {
+  btn.addEventListener("click", () => setResizeMode(btn.dataset.resizeMode));
+});
+
+resizeWidthInput.addEventListener("input", () => {
+  if (resizeLockRatio.checked && resizeNaturalSize && resizeWidthInput.value !== "") {
+    const w = Number(resizeWidthInput.value);
+    if (Number.isFinite(w) && w >= 1) {
+      resizeHeightInput.value = String(Math.max(1, Math.round((w * resizeNaturalSize.height) / resizeNaturalSize.width)));
+    }
+  }
+  updateResizePreview();
+});
+
+resizeHeightInput.addEventListener("input", () => {
+  if (resizeLockRatio.checked && resizeNaturalSize && resizeHeightInput.value !== "") {
+    const h = Number(resizeHeightInput.value);
+    if (Number.isFinite(h) && h >= 1) {
+      resizeWidthInput.value = String(Math.max(1, Math.round((h * resizeNaturalSize.width) / resizeNaturalSize.height)));
+    }
+  }
+  updateResizePreview();
+});
+
+resizeLockRatio.addEventListener("change", () => {
+  if (resizeLockRatio.checked && resizeNaturalSize && resizeWidthInput.value !== "") {
+    const w = Number(resizeWidthInput.value);
+    if (Number.isFinite(w) && w >= 1) {
+      resizeHeightInput.value = String(Math.max(1, Math.round((w * resizeNaturalSize.height) / resizeNaturalSize.width)));
+    }
+  }
+  updateResizePreview();
+});
+
+resizePercentInput.addEventListener("input", () => {
+  resizePercentPresetButtons.forEach((btn) => {
+    const active = btn.dataset.resizePercent === resizePercentInput.value;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  updateResizePreview();
+});
+
+resizePercentPresetButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    resizePercentInput.value = btn.dataset.resizePercent;
+    resizePercentPresetButtons.forEach((item) => {
+      const active = item === btn;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
+    updateResizePreview();
+  });
+});
+
+resizePixelPresetButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    resizeWidthInput.value = btn.dataset.resizeWidth || "";
+    resizeHeightInput.value = btn.dataset.resizeHeight || "";
+    if (!resizeHeightInput.value && resizeLockRatio.checked && resizeNaturalSize) {
+      const w = Number(resizeWidthInput.value);
+      if (Number.isFinite(w) && w >= 1) {
+        resizeHeightInput.value = String(Math.max(1, Math.round((w * resizeNaturalSize.height) / resizeNaturalSize.width)));
+      }
+    }
+    updateResizePreview();
+  });
+});
 
 let dimensionRequestId = 0;
 async function updateUpscaleDimensions() {
@@ -1079,6 +1281,14 @@ form.addEventListener("submit", async (event) => {
   if (currentOperation === "image.blur_regions" && !blurRegions.length) {
     formError.textContent = t("blurRegionRequired"); formError.hidden = false; return;
   }
+  if (currentOperation === "image.resize") {
+    const est = estimatedResizeOutput();
+    if (est && est.width && est.height && est.width * est.height > MAX_RESIZE_OUTPUT_PIXELS) {
+      formError.textContent = t("resizeTooLarge");
+      formError.hidden = false;
+      return;
+    }
+  }
   if (currentOperation === "image.editor" &&
       !document.querySelector("#editor-text").value.trim() &&
       document.querySelector("#editor-filter").value === "original" &&
@@ -1109,8 +1319,13 @@ form.addEventListener("submit", async (event) => {
   }
   if (currentOperation === "image.upscale") options.scale = document.querySelector("#upscale-scale").value;
   if (currentOperation === "image.resize") {
-    if (document.querySelector("#width").value) options.width = document.querySelector("#width").value;
-    if (document.querySelector("#height").value) options.height = document.querySelector("#height").value;
+    if (resizeMode === "percent") {
+      if (resizePercentInput.value) options.percent = resizePercentInput.value;
+    } else {
+      if (resizeWidthInput.value) options.width = resizeWidthInput.value;
+      if (resizeHeightInput.value) options.height = resizeHeightInput.value;
+      options.keep_aspect = resizeLockRatio.checked;
+    }
   }
   if (currentOperation === "image.crop") {
     options.left = document.querySelector("#crop-left").value;

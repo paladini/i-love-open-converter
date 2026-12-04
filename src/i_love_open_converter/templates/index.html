@@ -121,8 +121,36 @@
                 <label data-option="watermark-file" hidden><span data-i18n="watermarkFileLabel">Imagem da marca d'água (PNG, JPG ou WebP)</span><input id="watermark-image" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"><small id="watermark-file-name"></small></label>
                 <label data-option="watermark-position" hidden><span data-i18n="watermarkPositionLabel">Posição</span><select id="watermark-position"><option value="top_left" data-i18n="positionTopLeft">Superior esquerda</option><option value="top_center" data-i18n="positionTopCenter">Superior central</option><option value="top_right" data-i18n="positionTopRight">Superior direita</option><option value="center_left" data-i18n="positionCenterLeft">Centro esquerda</option><option value="center" data-i18n="positionCenter">Centro</option><option value="center_right" data-i18n="positionCenterRight">Centro direita</option><option value="bottom_left" data-i18n="positionBottomLeft">Inferior esquerda</option><option value="bottom_center" data-i18n="positionBottomCenter">Inferior central</option><option value="bottom_right" data-i18n="positionBottomRight">Inferior direita</option></select></label>
                 <label data-option="watermark-opacity" hidden><span data-i18n="watermarkOpacityLabel">Transparência (%)</span><input id="watermark-opacity" type="range" min="10" max="100" value="30"><output id="watermark-opacity-value">30%</output></label>
+                <div class="resize-mode-field" data-option="resize-mode" hidden>
+                  <span data-i18n="resizeModeLabel">Modo de redimensionamento</span>
+                  <div class="resize-mode-tabs" role="group" aria-label="Modo de redimensionamento" data-i18n-aria="resizeModeLabel">
+                    <button type="button" class="crop-aspect-btn active" data-resize-mode="pixels" aria-pressed="true" data-i18n="resizeByPixels">Por pixels</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-mode="percent" aria-pressed="false" data-i18n="resizeByPercent">Por porcentagem</button>
+                  </div>
+                </div>
+                <label data-option="resize-percent" hidden><span data-i18n="resizePercentLabel">Escala (%)</span><input id="resize-percent" type="number" min="1" max="1000" value="50" inputmode="numeric"></label>
+                <div class="resize-presets-field" data-option="resize-percent-presets" hidden>
+                  <span data-i18n="resizePresetsLabel">Atalhos</span>
+                  <div class="resize-presets" role="group" aria-label="Atalhos" data-i18n-aria="resizePresetsLabel">
+                    <button type="button" class="crop-aspect-btn" data-resize-percent="25">25%</button>
+                    <button type="button" class="crop-aspect-btn active" data-resize-percent="50" aria-pressed="true">50%</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-percent="75">75%</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-percent="150">150%</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-percent="200">200%</button>
+                  </div>
+                </div>
                 <label data-option="width"><span data-i18n="widthLabel">Largura (px)</span><input id="width" type="number" min="1" max="10000" inputmode="numeric"></label>
                 <label data-option="height"><span data-i18n="heightLabel">Altura (px)</span><input id="height" type="number" min="1" max="10000" inputmode="numeric"></label>
+                <label class="resize-lock-field" data-option="resize-lock-ratio" hidden><input id="resize-lock-ratio" type="checkbox" checked><span data-i18n="resizeLockRatio">Manter proporção</span></label>
+                <div class="resize-presets-field" data-option="resize-pixel-presets" hidden>
+                  <span data-i18n="resizePresetsLabel">Atalhos</span>
+                  <div class="resize-presets" role="group" aria-label="Atalhos" data-i18n-aria="resizePresetsLabel">
+                    <button type="button" class="crop-aspect-btn" data-resize-width="1920" data-resize-height="1080">1080p</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-width="1280" data-resize-height="720">720p</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-width="1080" data-resize-height="1080" data-i18n="resizePresetSquare">1:1 (1080×1080)</button>
+                    <button type="button" class="crop-aspect-btn" data-resize-width="480" data-resize-height="" data-i18n="resizePresetThumb">Miniatura (480px)</button>
+                  </div>
+                </div>
                 <div class="crop-aspect-field" data-option="crop-aspect" hidden>
                   <span data-i18n="cropAspectLabel">Proporção</span>
                   <div class="crop-aspect-presets" role="group" aria-label="Proporção do recorte" data-i18n-aria="cropAspectLabel">
@@ -158,6 +186,7 @@
               </div>
               <p class="upscale-note" data-option="upscale-limit" hidden data-i18n="upscaleLimit">Usamos interpolação Lanczos e nitidez leve. A ampliação não cria detalhes que não existem no original.</p>
               <p class="upscale-dimensions" id="upscale-dimensions" data-option="upscale-dimensions" aria-live="polite" hidden></p>
+              <p class="upscale-dimensions" id="resize-dimensions" data-option="resize-dimensions" aria-live="polite" hidden></p>
               <p class="upscale-note" data-option="remove-background-note" hidden data-i18n="removeBackgroundNote">O modelo funciona localmente. O resultado depende da imagem e pode não remover todas as bordas com perfeição.</p>
               <p class="upscale-note" data-option="blur-faces-note" hidden data-i18n="blurFacesNote">A detecção pode não encontrar todos os rostos. Placas e outros objetos não são detectados; revise a imagem antes de compartilhar.</p>
               <p class="upscale-note" data-option="blur-plates-note" hidden data-i18n="blurPlatesNote">A detecção automática pode não encontrar todas as placas. Revise a imagem antes de compartilhar.</p>
