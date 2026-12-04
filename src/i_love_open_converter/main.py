@@ -1434,28 +1434,73 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
         if operation == "image.resize":
-            for dimension in ("width", "height"):
-                raw = parsed_options.get(dimension)
-                if raw in (None, ""):
-                    continue
-                if isinstance(raw, bool) or not str(raw).isdigit() or not 1 <= int(raw) <= 10000:
-                    raise HTTPException(
-                        status_code=422,
-                        detail={
-                            "error": {"code": "invalid_options", "message": "Dimensões inválidas."}
-                        },
-                    )
-                validated_options[dimension] = int(raw)
-            if not any(key in validated_options for key in ("width", "height")):
+            raw_percent = parsed_options.get("percent")
+            has_percent = raw_percent not in (None, "")
+            has_dimensions = any(
+                parsed_options.get(dimension) not in (None, "") for dimension in ("width", "height")
+            )
+            if has_percent and has_dimensions:
                 raise HTTPException(
                     status_code=422,
                     detail={
                         "error": {
                             "code": "invalid_options",
-                            "message": "Informe largura ou altura.",
+                            "message": "Informe porcentagem ou dimensões, não ambos.",
                         }
                     },
                 )
+            if has_percent:
+                if (
+                    isinstance(raw_percent, bool)
+                    or not str(raw_percent).isdigit()
+                    or not 1 <= int(raw_percent) <= 1000
+                ):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Porcentagem inválida."}
+                        },
+                    )
+                validated_options["percent"] = int(raw_percent)
+            else:
+                for dimension in ("width", "height"):
+                    raw = parsed_options.get(dimension)
+                    if raw in (None, ""):
+                        continue
+                    if (
+                        isinstance(raw, bool)
+                        or not str(raw).isdigit()
+                        or not 1 <= int(raw) <= 10000
+                    ):
+                        raise HTTPException(
+                            status_code=422,
+                            detail={
+                                "error": {
+                                    "code": "invalid_options",
+                                    "message": "Dimensões inválidas.",
+                                }
+                            },
+                        )
+                    validated_options[dimension] = int(raw)
+                if not any(key in validated_options for key in ("width", "height")):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "invalid_options",
+                                "message": "Informe largura ou altura.",
+                            }
+                        },
+                    )
+                keep_aspect = parsed_options.get("keep_aspect", True)
+                if not isinstance(keep_aspect, bool):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Opções inválidas."}
+                        },
+                    )
+                validated_options["keep_aspect"] = keep_aspect
         if operation == "image.crop":
             try:
                 validated_options.update(validate_image_crop_options(parsed_options))

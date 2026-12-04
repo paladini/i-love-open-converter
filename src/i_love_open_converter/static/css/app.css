@@ -2961,6 +2961,42 @@ fieldset.option-grid legend {
   height: 12px;
 }
 
+.resize-mode-field,
+.resize-presets-field {
+  display: grid;
+  flex-basis: 100%;
+  gap: 8px;
+}
+
+.resize-mode-field > span,
+.resize-presets-field > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.resize-mode-tabs,
+.resize-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.resize-lock-field {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  flex-basis: 100% !important;
+  cursor: pointer;
+}
+
+.resize-lock-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--active-accent);
+}
+
 .crop-aspect-field {
   display: grid;
   gap: 8px;
