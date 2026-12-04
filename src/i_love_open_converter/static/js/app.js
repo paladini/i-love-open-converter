@@ -179,7 +179,6 @@ const resetButton = document.querySelector("#reset-button");
 const submitButton = document.querySelector("#submit-button");
 const blurRegionEditor = document.querySelector("#blur-region-editor");
 const blurRegionCanvas = document.querySelector("#blur-region-canvas");
-const blurRegionContext = blurRegionCanvas.getContext("2d");
 const blurRegionCount = document.querySelector("#blur-region-count");
 const blurRegionList = document.querySelector("#blur-region-list");
 const imageCropEditor = document.querySelector("#image-crop-editor");
@@ -208,8 +207,8 @@ let resizeNaturalSize = null;
 let resizeSizeRequestId = 0;
 let blurRegions = [];
 let blurPreviewBitmap = null;
-let blurPointerStart = null;
 let blurPreviewRequest = 0;
+let blurRegionController = null;
 let imageCropper = null;
 let imageCropUrl = null;
 let imageCropRequest = 0;
@@ -1035,21 +1034,7 @@ function apiErrorKey(code) {
 
 function renderBlurRegions() {
   if (!blurPreviewBitmap) return;
-  blurRegionContext.clearRect(0, 0, blurRegionCanvas.width, blurRegionCanvas.height);
-  blurRegionContext.drawImage(blurPreviewBitmap, 0, 0, blurRegionCanvas.width, blurRegionCanvas.height);
-  blurRegionContext.lineWidth = Math.max(2, blurRegionCanvas.width / 500);
-  blurRegions.forEach((region, index) => {
-    const x = region.x * blurRegionCanvas.width;
-    const y = region.y * blurRegionCanvas.height;
-    const width = region.width * blurRegionCanvas.width;
-    const height = region.height * blurRegionCanvas.height;
-    blurRegionContext.fillStyle = "rgba(36, 87, 255, .28)";
-    blurRegionContext.strokeStyle = "#2457ff";
-    blurRegionContext.fillRect(x, y, width, height);
-    blurRegionContext.strokeRect(x, y, width, height);
-    blurRegionContext.fillStyle = "#fff";
-    blurRegionContext.fillText(String(index + 1), x + 4, y + 16);
-  });
+  if (blurRegionController) blurRegionController.setRegions(blurRegions);
   blurRegionCount.textContent = t("blurRegionsSelected").replace("{count}", blurRegions.length);
   blurRegionList.replaceChildren();
   blurRegions.forEach((_, index) => {
@@ -1074,44 +1059,37 @@ async function loadBlurRegionPreview() {
   blurRegionEditor.hidden = currentOperation !== "image.blur_regions" || !currentFiles.length;
   blurRegionList.replaceChildren();
   if (blurRegionEditor.hidden) return;
+  if (!blurRegionController && typeof window.createRegionEditor === "function") {
+    blurRegionController = window.createRegionEditor({
+      canvas: blurRegionCanvas,
+      maxRegions: 20,
+      minSidePx: 4,
+      onChange: (next) => {
+        blurRegions = next;
+        clearError();
+        renderBlurRegions();
+      },
+      onTooSmall: () => {
+        formError.textContent = t("blurRegionTooSmall");
+        formError.hidden = false;
+      },
+      onLimit: () => {
+        formError.textContent = t("blurRegionLimit");
+        formError.hidden = false;
+      },
+    });
+  }
   try {
     const bitmap = await createImageBitmap(currentFiles[0]);
     if (request !== blurPreviewRequest || currentOperation !== "image.blur_regions") { bitmap.close(); return; }
     blurPreviewBitmap = bitmap;
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    blurRegionCanvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    blurRegionCanvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    if (blurRegionController) blurRegionController.setBitmap(bitmap, 1600);
     renderBlurRegions();
   } catch {
     if (request === blurPreviewRequest) { blurRegionEditor.hidden = true; formError.textContent = t("previewFailed"); formError.hidden = false; }
   }
 }
 
-function blurCanvasPoint(event) {
-  const rect = blurRegionCanvas.getBoundingClientRect();
-  return {
-    x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
-    y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
-  };
-}
-
-blurRegionCanvas.addEventListener("pointerdown", (event) => {
-  if (!blurPreviewBitmap || blurRegions.length >= 20) return;
-  blurRegionCanvas.setPointerCapture(event.pointerId);
-  blurPointerStart = blurCanvasPoint(event);
-});
-blurRegionCanvas.addEventListener("pointerup", (event) => {
-  if (!blurPointerStart || !blurPreviewBitmap) return;
-  const end = blurCanvasPoint(event);
-  const x = Math.min(blurPointerStart.x, end.x), y = Math.min(blurPointerStart.y, end.y);
-  const width = Math.abs(end.x - blurPointerStart.x), height = Math.abs(end.y - blurPointerStart.y);
-  blurPointerStart = null;
-  if (width * blurPreviewBitmap.width < 4 || height * blurPreviewBitmap.height < 4) {
-    formError.textContent = t("blurRegionTooSmall"); formError.hidden = false; return;
-  }
-  if (blurRegions.length >= 20) { formError.textContent = t("blurRegionLimit"); formError.hidden = false; return; }
-  blurRegions.push({ x, y, width, height }); clearError(); renderBlurRegions();
-});
 document.querySelector("#blur-region-clear").addEventListener("click", () => { blurRegions = []; renderBlurRegions(); });
 
 function destroyImageCropper() {
