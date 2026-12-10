@@ -2,6 +2,20 @@
 
 This changelog records user-facing changes included in each release.
 
+## [1.3.1] - 2026-12-10
+
+### Changed
+
+- Updated Python runtime, development, and container-build dependencies, including Uvicorn, PyMuPDF, OCRmyPDF, CTranslate2, PyTorch, Transformers, and uv. Updated veraPDF to 1.30.4.
+- Updated the Python and Java images used in intermediate build stages and refreshed the GitHub Actions used for builds and releases.
+- Install available Debian package updates in the final image and remove the system Python's unused pip. Publish matching multi-architecture images to Docker Hub from the verified GHCR image.
+- Updated pytest to a version that fixes CVE-2025-71176 in its Unix temporary-directory handling.
+
+### Known limitations
+
+- OpenCV remains at 4.14 because the 5.x headless package removes the Haar cascade classifier used for face and license-plate detection; upgrading requires a compatible solution for the `pdf2docx` dependency. See #52.
+- Debian 13 has not published a stable fix for CVE-2026-6653 in libxml2; Debian tracks it as a minor issue. Image scanning may report additional advisories for which Debian has not yet published fixes.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added
