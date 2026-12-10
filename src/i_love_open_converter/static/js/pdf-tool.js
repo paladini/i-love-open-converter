@@ -1,4 +1,5 @@
 const root = document.querySelector(".pdf-tool");
+window.__ilovepdfDropzoneReady = true;
 const tool = root.dataset.tool;
 const isWatermark = tool === "watermark";
 const form = document.querySelector("#pdf-tool-form");
@@ -20,7 +21,7 @@ const strings = {
   "pt-BR": {continue:"Continuar",upload:"Selecionar arquivo PDF",drag:"ou arraste o arquivo PDF até aqui",text:"Texto",image:"Imagem",change:"Trocar arquivo",submitWatermark:"Adicionar marca d’água",submitNumbers:"Numerar páginas",queued:"Na fila…",processing:"Processando seu PDF…",done:"Seu PDF está pronto.",download:"Baixar PDF",selectImage:"Selecione uma imagem para a marca d’água.",invalid:"Não foi possível processar o arquivo.",failed:"O processamento falhou. Confira o arquivo e tente novamente.",fileType:"PDF · até {size} MB",mode:"Tipo de marca d’água",imageName:"Imagem selecionada: {name}",language:"Idioma",local:"Seus arquivos são processados no servidor que você controla.",allTools:"Todas as ferramentas",pageFormat:"Página 1 de total", bottomCenter:"Inferior central",bottomLeft:"Inferior esquerdo",bottomRight:"Inferior direito",topLeft:"Superior esquerdo",topCenter:"Superior central",topRight:"Superior direito",center:"Centro",centerLeft:"Centro esquerdo",centerRight:"Centro direito",top:"Superior",bottom:"Inferior",left:"esquerdo",right:"direito",centerPos:"central",opacity:"Opacidade",position:"Posição",format:"Formato",start:"Número inicial",font:"Fonte",size:"Tamanho",color:"Cor",watermarkText:"Texto da marca d’água",watermarkImage:"Imagem da marca d’água (PNG, JPG ou WebP)"},
   en: {continue:"Continue",upload:"Select PDF file",drag:"or drop the PDF file here",text:"Text",image:"Image",change:"Change file",submitWatermark:"Add watermark",submitNumbers:"Add page numbers",queued:"Queued…",processing:"Processing your PDF…",done:"Your PDF is ready.",download:"Download PDF",selectImage:"Choose an image for the watermark.",invalid:"The file could not be processed.",failed:"Processing failed. Check the file and try again.",fileType:"PDF · up to {size} MB",mode:"Watermark type",imageName:"Selected image: {name}",language:"Language",local:"Your files are processed on the server you control.",allTools:"All tools",pageFormat:"Page 1 of total",bottomCenter:"Bottom center",bottomLeft:"Bottom left",bottomRight:"Bottom right",topLeft:"Top left",topCenter:"Top center",topRight:"Top right",center:"Center",centerLeft:"Center left",centerRight:"Center right",top:"Top",bottom:"Bottom",left:"left",right:"right",centerPos:"center",opacity:"Opacity",position:"Position",format:"Format",start:"Starting number",font:"Font",size:"Size",color:"Color",watermarkText:"Watermark text",watermarkImage:"Watermark image (PNG, JPG, or WebP)"},
 };
-let lang = localStorage.getItem("i-love-open-converter-language") === "en" ? "en" : "pt-BR";
+let lang = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
 function t(key) { return strings[lang][key] || key; }
 function localize() {
   document.documentElement.lang = lang;
@@ -96,7 +97,58 @@ document.querySelector("#back-button").addEventListener("click", () => {
   optionsStep.hidden = true;
   clearInterval(timer);
 });
+let pdfWmPreview = null;
+let pdfWmBgUrl = null;
+let pdfWmOverlayUrl = null;
+
+async function initPdfWatermarkPreview() {
+  const panel = document.querySelector("#pdf-watermark-preview");
+  const file = pdfInput.files[0];
+  if (!isWatermark || !panel || !file || typeof window.createWatermarkPreview !== "function") return;
+  if (pdfWmPreview) { pdfWmPreview.destroy(); pdfWmPreview = null; }
+  if (pdfWmBgUrl) { URL.revokeObjectURL(pdfWmBgUrl); pdfWmBgUrl = null; }
+  pdfWmPreview = window.createWatermarkPreview({
+    container: panel,
+    positionSelect: document.querySelector("#position"),
+    lang,
+  });
+  const syncPdfWm = () => {
+    if (!pdfWmPreview) return;
+    pdfWmPreview.setWatermark({
+      kind,
+      text: document.querySelector("#watermark-text").value,
+      imageUrl: pdfWmOverlayUrl,
+      opacity: Number(document.querySelector("#opacity").value),
+      color: document.querySelector("#color").value,
+    });
+  };
+  syncPdfWm();
+  try {
+    const body = new FormData();
+    body.append("files", file);
+    body.append("page", "1");
+    const res = await fetch("/api/pdf/preview", { method: "POST", body });
+    if (res.ok && pdfWmPreview) {
+      const blob = await res.blob();
+      pdfWmBgUrl = URL.createObjectURL(blob);
+      pdfWmPreview.setBackgroundUrl(pdfWmBgUrl);
+    }
+  } catch { /* fallback without preview bg */ }
+}
+
 if (isWatermark) {
+  const syncOverlay = () => {
+    if (!pdfWmPreview) return;
+    pdfWmPreview.setWatermark({
+      kind,
+      text: document.querySelector("#watermark-text").value,
+      imageUrl: pdfWmOverlayUrl,
+      opacity: Number(document.querySelector("#opacity").value),
+      color: document.querySelector("#color").value,
+    });
+  };
+  document.querySelector("#watermark-text").addEventListener("input", syncOverlay);
+  document.querySelector("#color").addEventListener("input", syncOverlay);
   document.querySelectorAll(".mode-button").forEach((button) => button.addEventListener("click", () => {
     kind = button.dataset.kind;
     document.querySelectorAll(".mode-button").forEach((item) => item.classList.toggle("active", item === button));
@@ -105,22 +157,39 @@ if (isWatermark) {
     document.querySelector("#image-picked").hidden = !imageInput.files.length || kind !== "image";
     document.querySelector("#watermark-text").required = kind === "text";
     document.querySelector("#watermark-image").required = kind === "image";
+    syncOverlay();
   }));
   imageInput.addEventListener("change", () => {
     const image = imageInput.files[0];
     document.querySelector("#image-picked").hidden = !image;
     document.querySelector("#image-picked-name").textContent = image ? image.name : "";
+    if (pdfWmOverlayUrl) { URL.revokeObjectURL(pdfWmOverlayUrl); pdfWmOverlayUrl = null; }
+    if (image) pdfWmOverlayUrl = URL.createObjectURL(image);
+    syncOverlay();
   });
   document.querySelector("#remove-watermark-image").addEventListener("click", () => {
     imageInput.value = "";
     document.querySelector("#image-picked").hidden = true;
+    if (pdfWmOverlayUrl) { URL.revokeObjectURL(pdfWmOverlayUrl); pdfWmOverlayUrl = null; }
+    syncOverlay();
   });
-  document.querySelector("#opacity").addEventListener("input", (event) => document.querySelector("#opacity-value").value = `${Math.round(Number(event.target.value) * 100)}%`);
+  document.querySelector("#opacity").addEventListener("input", (event) => {
+    document.querySelector("#opacity-value").value = `${Math.round(Number(event.target.value) * 100)}%`;
+    syncOverlay();
+  });
+  document.querySelector("#continue-button").addEventListener("click", () => {
+    void initPdfWatermarkPreview();
+  });
 }
 function makeOptions() {
   if (isWatermark) {
     const options = { kind, position: document.querySelector("#position").value, opacity: Number(document.querySelector("#opacity").value) };
     if (kind === "text") Object.assign(options, {text:document.querySelector("#watermark-text").value,font:document.querySelector("#font").value,font_size:Number(document.querySelector("#font-size").value),color:document.querySelector("#color").value});
+    if (pdfWmPreview) {
+      const placement = pdfWmPreview.getPlacement();
+      if (placement.customMoved) { options.x = placement.x; options.y = placement.y; }
+      if (placement.scale !== 1) options.scale = placement.scale;
+    }
     return options;
   }
   return {position:document.querySelector("#position").value,format:document.querySelector("#number-format").value,start:Number(document.querySelector("#start").value),font:document.querySelector("#font").value,font_size:Number(document.querySelector("#font-size").value),color:document.querySelector("#color").value,language:lang};
@@ -169,3 +238,8 @@ form.addEventListener("submit", async (event) => {
     document.querySelector("#submit-button").disabled = false;
   }
 });
+if (window.ToolChaining) {
+  void window.ToolChaining.consumeHandoff().then((handoffFile) => {
+    if (handoffFile) window.ToolChaining.populateFileInput(pdfInput, handoffFile);
+  });
+}

@@ -45,7 +45,7 @@ RUN curl -fsSL -o libheif.tar.gz https://github.com/strukturag/libheif/releases/
         -DWITH_GDK_PIXBUF=OFF \
         -DBUILD_TESTING=OFF \
         -DBUILD_DOCUMENTATION=OFF \
-    && cmake --build build --parallel 2 --target heif-info heif-dec heif-enc \
+    && cmake --build build --parallel 4 --target heif-info heif-dec heif-enc \
     && cmake --install build \
     && mkdir -p /usr/local/share/licenses/libheif \
     && cp COPYING /usr/local/share/licenses/libheif/COPYING \
@@ -77,35 +77,32 @@ RUN python -m pip install --no-cache-dir --disable-pip-version-check \
     && RAWPY_USE_SYSTEM_LIBRAW=1 python -m pip wheel --no-deps --no-build-isolation --wheel-dir /tmp/rawpy-wheel . \
     && ldd /usr/local/lib/libraw_r.so
 
-FROM python:3.14-slim
+FROM --platform=$BUILDPLATFORM python:3.13-slim AS summary-model-builder
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m pip install --no-cache-dir --disable-pip-version-check \
+    --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
+RUN python -m pip install --no-cache-dir --disable-pip-version-check \
+    "ctranslate2==4.9.0" "sentencepiece==0.2.3" "transformers==4.57.1"
+RUN ct2-transformers-converter \
+        --model google/flan-t5-small \
+        --revision 0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab \
+        --quantization int8 \
+        --output_dir /opt/local-summary-model \
+    && curl -fsSL --retry 3 \
+        -o /opt/local-summary-model/spiece.model \
+        https://huggingface.co/google/flan-t5-small/resolve/0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab/spiece.model
+
+FROM python:3.14-slim AS app-builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     ORT_DISABLE_TELEMETRY=1 \
-    UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends ghostscript fonts-urw-base35 fonts-dejavu-core libde265-0 libjpeg62-turbo libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 default-jre-headless libreoffice-writer libreoffice-calc libreoffice-impress tesseract-ocr tesseract-ocr-eng tesseract-ocr-por \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=verapdf-installer /opt/verapdf /opt/verapdf
-COPY --from=verapdf-installer /opt/u2net /opt/u2net
-COPY --from=heif-builder /usr/local/bin/heif-info /usr/local/bin/heif-dec /usr/local/bin/
-COPY --from=heif-builder /usr/local/lib/libheif.so* /usr/local/lib/
-COPY --from=heif-builder /usr/local/share/licenses/libheif /app/licenses/heif
-COPY --from=rawpy-builder /usr/local/lib/libraw_r.so* /usr/local/lib/
-COPY --from=rawpy-builder /tmp/rawpy-wheel /tmp/rawpy-wheel
-COPY --from=rawpy-builder /tmp/libraw-source/LICENSE.LGPL /app/licenses/libraw/LICENSE.LGPL
-COPY --from=rawpy-builder /tmp/libraw-source/LICENSE.CDDL /app/licenses/libraw/LICENSE.CDDL
-COPY --from=rawpy-builder /tmp/libraw-source/COPYRIGHT /app/licenses/libraw/COPYRIGHT
-COPY --from=rawpy-builder /tmp/rawpy-source/LICENSE /app/licenses/rawpy/LICENSE
-RUN ldconfig
-ENV VERAPDF_BIN=/opt/verapdf/verapdf \
-    U2NET_HOME=/opt/u2net
-
 COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /uvx /bin/
-
 COPY pyproject.toml uv.lock README.md README.pt-BR.md LICENSE THIRD_PARTY_NOTICES.md ./
 COPY licenses ./licenses
 COPY docker/install_translation_models.py /tmp/install_translation_models.py
@@ -115,12 +112,58 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 RUN uv sync --frozen --no-dev
+COPY --from=rawpy-builder /tmp/rawpy-wheel /tmp/rawpy-wheel
 RUN uv pip install --python /app/.venv/bin/python --reinstall-package rawpy --no-deps /tmp/rawpy-wheel/*.whl \
-    && rm -rf /tmp/rawpy-wheel \
-    && /app/.venv/bin/python -c "import rawpy; assert rawpy.libraw_version == (0, 22, 3); assert rawpy.libraw_version_compiled == (0, 22, 3); assert not rawpy.flags or not rawpy.flags['OPENMP']; assert not rawpy.flags or not rawpy.flags['DEMOSAIC_PACK_GPL2']; assert not rawpy.flags or not rawpy.flags['DEMOSAIC_PACK_GPL3']"
+    && rm -rf /tmp/rawpy-wheel
+
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ORT_DISABLE_TELEMETRY=1
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends ghostscript fonts-urw-base35 fonts-dejavu-core libde265-0 libjpeg62-turbo libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 default-jre-headless libreoffice-writer libreoffice-calc libreoffice-impress tesseract-ocr tesseract-ocr-eng tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=verapdf-installer /opt/verapdf /opt/verapdf
+COPY --from=verapdf-installer /opt/u2net /opt/u2net
+COPY --from=summary-model-builder /opt/local-summary-model /opt/local-summary-model
+COPY --from=heif-builder /usr/local/bin/heif-info /usr/local/bin/heif-dec /usr/local/bin/
+COPY --from=heif-builder /usr/local/lib/libheif.so* /usr/local/lib/
+COPY --from=heif-builder /usr/local/share/licenses/libheif /app/licenses/heif
+COPY --from=rawpy-builder /usr/local/lib/libraw_r.so* /usr/local/lib/
+COPY --from=rawpy-builder /tmp/rawpy-wheel /tmp/rawpy-wheel
+COPY --from=rawpy-builder /tmp/libraw-source/LICENSE.LGPL /app/licenses/libraw/LICENSE.LGPL
+COPY --from=rawpy-builder /tmp/libraw-source/LICENSE.CDDL /app/licenses/libraw/LICENSE.CDDL
+COPY --from=rawpy-builder /tmp/libraw-source/COPYRIGHT /app/licenses/libraw/COPYRIGHT
+COPY --from=rawpy-builder /tmp/rawpy-source/LICENSE /app/licenses/rawpy/LICENSE
+COPY --from=app-builder /app/.venv /app/.venv
+COPY --from=app-builder /app/src /app/src
+COPY --from=app-builder /opt/translation-models /opt/translation-models
+RUN ldconfig
+ENV VERAPDF_BIN=/opt/verapdf/verapdf \
+    U2NET_HOME=/opt/u2net \
+    LOCAL_SUMMARY_MODEL_DIR=/opt/local-summary-model \
+    TRANSLATION_MODEL_DIR=/opt/translation-models
+
+COPY licenses ./licenses
+RUN /app/.venv/bin/python -c "import rawpy; assert rawpy.libraw_version == (0, 22, 3); assert rawpy.libraw_version_compiled == (0, 22, 3); assert not rawpy.flags or not rawpy.flags['OPENMP']; assert not rawpy.flags or not rawpy.flags['DEMOSAIC_PACK_GPL2']; assert not rawpy.flags or not rawpy.flags['DEMOSAIC_PACK_GPL3']"
 COPY docker/ocr-smoke.py /tmp/ocr-smoke.py
 COPY docker/translation-smoke.py /tmp/translation-smoke.py
-RUN /app/.venv/bin/python /tmp/ocr-smoke.py && /app/.venv/bin/python /tmp/translation-smoke.py && rm /tmp/ocr-smoke.py /tmp/translation-smoke.py
+COPY docker/summary-smoke.py /tmp/summary-smoke.py
+COPY docker/html-to-pdf-smoke.py /tmp/html-to-pdf-smoke.py
+COPY docker/runtime-smoke.py /tmp/runtime-smoke.py
+COPY tests/fixtures/raw/Canon-EOS-D60.CRW tests/fixtures/heic/example.heic /app/smoke-fixtures/
+RUN --network=none /app/.venv/bin/python /tmp/ocr-smoke.py \
+    && /app/.venv/bin/python /tmp/translation-smoke.py \
+    && /app/.venv/bin/python /tmp/summary-smoke.py \
+    && OFFICE_NETWORK_ISOLATED=1 /app/.venv/bin/python /tmp/runtime-smoke.py \
+    && OFFICE_NETWORK_ISOLATED=1 /app/.venv/bin/python /tmp/html-to-pdf-smoke.py \
+    && rm /tmp/ocr-smoke.py /tmp/translation-smoke.py /tmp/summary-smoke.py \
+        /tmp/runtime-smoke.py /tmp/html-to-pdf-smoke.py /app/smoke-fixtures/Canon-EOS-D60.CRW \
+        /app/smoke-fixtures/example.heic \
+    && rmdir /app/smoke-fixtures
 
 EXPOSE 8080
 CMD ["/app/.venv/bin/uvicorn", "i_love_open_converter.main:app", "--host", "0.0.0.0", "--port", "8080"]
