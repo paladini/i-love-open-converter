@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import mimetypes
 import os
 import re
@@ -278,6 +279,60 @@ async def parse_limited_upload_form(request: Request, settings: Settings):
         ) from exc
 
 
+def _parse_watermark_placement(parsed_options: dict[str, Any]) -> dict[str, float]:
+    """Validate optional normalized watermark coordinates (x, y) and scale."""
+    extra: dict[str, float] = {}
+    has_x = parsed_options.get("x") is not None
+    has_y = parsed_options.get("y") is not None
+    if has_x != has_y:
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+        )
+    if has_x and has_y:
+        for axis in ("x", "y"):
+            raw = parsed_options[axis]
+            if isinstance(raw, bool):
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+                )
+            try:
+                value = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+                ) from exc
+            if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Posição inválida."}},
+                )
+            extra[axis] = value
+    if parsed_options.get("scale") is not None:
+        raw_scale = parsed_options["scale"]
+        if isinstance(raw_scale, bool):
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Escala inválida."}},
+            )
+        try:
+            scale = float(raw_scale)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Escala inválida."}},
+            ) from exc
+        if not math.isfinite(scale) or not 0.2 <= scale <= 2.5:
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Escala inválida."}},
+            )
+        extra["scale"] = scale
+    return extra
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -535,6 +590,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 media_type="image/png",
                 headers={"Cache-Control": "no-store"},
             )
+        finally:
+            await form.close()
+
+    @app.post("/api/pdf/thumbnails")
+    async def pdf_thumbnails(request: Request) -> dict[str, Any]:
+        form = await parse_limited_upload_form(request, settings)
+        try:
+            files = form.getlist("files")
+            start_value = form.get("start", "1")
+            count_value = form.get("count", "12")
+            if (
+                len(files) != 1
+                or not isinstance(files[0], UploadFile)
+                or not isinstance(start_value, str)
+                or not isinstance(count_value, str)
+                or not start_value.isascii()
+                or not start_value.isdecimal()
+                or not count_value.isascii()
+                or not count_value.isdecimal()
+                or len(start_value) > 9
+                or len(count_value) > 4
+                or int(start_value) < 1
+                or not 1 <= int(count_value) <= 24
+            ):
+                raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            start = int(start_value)
+            window = int(count_value)
+            with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
+                path = Path(directory) / "input.pdf"
+                with path.open("wb") as target:
+                    shutil.copyfileobj(files[0].file, target)
+                try:
+                    total = inspect_pdf(path)
+                    if start > total:
+                        raise HTTPException(
+                            status_code=422, detail={"error": {"code": "invalid_options"}}
+                        )
+                    end = min(total, start + window - 1)
+                    thumbnails = []
+                    with pymupdf.open(path) as document:
+                        for page_number in range(start, end + 1):
+                            page = document[page_number - 1]
+                            scale = min(1.0, 200 / max(page.rect.width, page.rect.height))
+                            pixmap = page.get_pixmap(
+                                matrix=pymupdf.Matrix(scale, scale), alpha=False
+                            )
+                            encoded = base64.b64encode(
+                                pixmap.tobytes("jpeg", jpg_quality=72)
+                            ).decode("ascii")
+                            thumbnails.append(
+                                {"page": page_number, "src": f"data:image/jpeg;base64,{encoded}"}
+                            )
+                except InvalidPdfError as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_file"}}
+                    ) from exc
+                except (RuntimeError, ValueError, ZeroDivisionError) as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_file"}}
+                    ) from exc
+            return {"page_count": total, "start": start, "thumbnails": thumbnails}
         finally:
             await form.close()
 
@@ -831,7 +947,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     detail={"error": {"code": "invalid_options", "message": "Opacidade inválida."}},
                 )
             validated_options.update(
-                kind=image_watermark_kind, position=position, opacity=int(opacity)
+                kind=image_watermark_kind,
+                position=position,
+                opacity=int(opacity),
+                **_parse_watermark_placement(parsed_options),
             )
             if image_watermark_kind == "text":
                 text = parsed_options.get("text")
@@ -1285,7 +1404,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Opacidade inválida."}},
                 )
-            validated_options.update(kind=watermark_kind, position=position, opacity=opacity)
+            validated_options.update(
+                kind=watermark_kind,
+                position=position,
+                opacity=opacity,
+                **_parse_watermark_placement(parsed_options),
+            )
             if watermark_kind == "text":
                 text = parsed_options.get("text")
                 font = parsed_options.get("font", "helv")
@@ -1434,28 +1558,73 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
         if operation == "image.resize":
-            for dimension in ("width", "height"):
-                raw = parsed_options.get(dimension)
-                if raw in (None, ""):
-                    continue
-                if isinstance(raw, bool) or not str(raw).isdigit() or not 1 <= int(raw) <= 10000:
-                    raise HTTPException(
-                        status_code=422,
-                        detail={
-                            "error": {"code": "invalid_options", "message": "Dimensões inválidas."}
-                        },
-                    )
-                validated_options[dimension] = int(raw)
-            if not any(key in validated_options for key in ("width", "height")):
+            raw_percent = parsed_options.get("percent")
+            has_percent = raw_percent not in (None, "")
+            has_dimensions = any(
+                parsed_options.get(dimension) not in (None, "") for dimension in ("width", "height")
+            )
+            if has_percent and has_dimensions:
                 raise HTTPException(
                     status_code=422,
                     detail={
                         "error": {
                             "code": "invalid_options",
-                            "message": "Informe largura ou altura.",
+                            "message": "Informe porcentagem ou dimensões, não ambos.",
                         }
                     },
                 )
+            if has_percent:
+                if (
+                    isinstance(raw_percent, bool)
+                    or not str(raw_percent).isdigit()
+                    or not 1 <= int(raw_percent) <= 1000
+                ):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Porcentagem inválida."}
+                        },
+                    )
+                validated_options["percent"] = int(raw_percent)
+            else:
+                for dimension in ("width", "height"):
+                    raw = parsed_options.get(dimension)
+                    if raw in (None, ""):
+                        continue
+                    if (
+                        isinstance(raw, bool)
+                        or not str(raw).isdigit()
+                        or not 1 <= int(raw) <= 10000
+                    ):
+                        raise HTTPException(
+                            status_code=422,
+                            detail={
+                                "error": {
+                                    "code": "invalid_options",
+                                    "message": "Dimensões inválidas.",
+                                }
+                            },
+                        )
+                    validated_options[dimension] = int(raw)
+                if not any(key in validated_options for key in ("width", "height")):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "invalid_options",
+                                "message": "Informe largura ou altura.",
+                            }
+                        },
+                    )
+                keep_aspect = parsed_options.get("keep_aspect", True)
+                if not isinstance(keep_aspect, bool):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Opções inválidas."}
+                        },
+                    )
+                validated_options["keep_aspect"] = keep_aspect
         if operation == "image.crop":
             try:
                 validated_options.update(validate_image_crop_options(parsed_options))
@@ -1529,13 +1698,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             validated_options.update(captions)
         if operation == "pdf.rotate":
-            degrees = parsed_options.get("degrees")
-            if isinstance(degrees, bool) or str(degrees) not in {"90", "180", "270"}:
-                raise HTTPException(
-                    status_code=422,
-                    detail={"error": {"code": "invalid_options", "message": "Ângulo inválido."}},
-                )
-            validated_options["degrees"] = int(degrees)
+            rotations = parsed_options.get("rotations")
+            if rotations is not None:
+                if not isinstance(rotations, dict) or not rotations or len(files) > 1:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Ângulo inválido."}
+                        },
+                    )
+                clean_rotations: dict[str, int] = {}
+                for page_key, angle in rotations.items():
+                    if (
+                        not isinstance(page_key, str)
+                        or not page_key.isdigit()
+                        or int(page_key) < 1
+                        or isinstance(angle, bool)
+                        or str(angle) not in {"90", "180", "270"}
+                    ):
+                        raise HTTPException(
+                            status_code=422,
+                            detail={
+                                "error": {"code": "invalid_options", "message": "Ângulo inválido."}
+                            },
+                        )
+                    clean_rotations[str(int(page_key))] = int(angle)
+                validated_options["rotations"] = clean_rotations
+            else:
+                degrees = parsed_options.get("degrees")
+                if isinstance(degrees, bool) or str(degrees) not in {"90", "180", "270"}:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {"code": "invalid_options", "message": "Ângulo inválido."}
+                        },
+                    )
+                validated_options["degrees"] = int(degrees)
         if operation == "pdf.split":
             ranges = parsed_options.get("ranges")
             if not isinstance(ranges, str) or not ranges.strip():
@@ -1848,6 +2046,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 }
                             },
                         ) from exc
+                    if operation == "pdf.rotate" and "rotations" in validated_options:
+                        if any(int(p) > page_count for p in validated_options["rotations"]):
+                            raise HTTPException(
+                                status_code=422,
+                                detail={
+                                    "error": {
+                                        "code": "invalid_options",
+                                        "message": "Páginas inválidas para este PDF.",
+                                    }
+                                },
+                            )
                     if operation == "pdf.split":
                         try:
                             validate_page_ranges(validated_options["ranges"], page_count)
