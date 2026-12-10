@@ -1,7 +1,8 @@
 const messages = {
   "pt-BR": {
-    localBadge: "100% local", languageLabel: "Idioma", brandHome: "I Love Open Converter — início",
-    removeFile: "Remover arquivos", moveUp: "Mover para cima", moveDown: "Mover para baixo", privacyLabel: "Privacidade e software livre", heroEyebrow: "SEUS ARQUIVOS, SUAS REGRAS",
+    localBadge: "100% local", languageLabel: "Idioma", brandHome: "I Love Open Converter — início", quickNavLabel: "Atalhos de ferramentas",
+    searchToolsLabel: "Buscar ferramenta", searchToolsPlaceholder: "Buscar ferramenta…", removeSingleFile: "Remover {name}",
+    removeFile: "Remover arquivos", addMoreFiles: "+ Adicionar", moveUp: "Mover para cima", moveDown: "Mover para baixo", privacyLabel: "Privacidade e software livre", heroEyebrow: "SEUS ARQUIVOS, SUAS REGRAS",
     heroTitle: 'Ferramentas online para PDFs e imagens.<br><span>Gratuitas e no seu servidor.</span>',
     heroDescription: "Ferramentas práticas para seus arquivos, executadas no seu próprio servidor. Sem anúncios. Sem enviar seus documentos para a nuvem.",
     metaOpen: "Open-source", metaPrivate: "Arquivos permanecem locais", metaFree: "Gratuito para self-host",
@@ -31,11 +32,18 @@ const messages = {
     splitTitle: "Dividir PDF", splitHint: "Escolha intervalos de páginas", rotatePdfTitle: "Girar PDF", rotatePdfHint: "Gire todas as páginas",
     compressPdfTitle: "Comprimir PDF", compressPdfHint: "Otimização local sem perdas", pdfCompressionProfileLabel: "Perfil de compressão", profileLossless: "Sem perdas", profileRecommended: "Recomendado", profileExtreme: "Extremo", mergeHint: "Una arquivos na ordem desejada",
     pdfToImageTitle: "PDF para JPG", pdfToImageHint: "Uma imagem por página", imageToPdfTitle: "JPG para PDF",
-    imageToPdfHint: "Uma página para cada imagem", cropImageTitle: "Recortar imagem", cropImageHint: "Defina uma área em pixels", cropLeftLabel: "Esquerda (px)", cropTopLabel: "Topo (px)", cropWidthLabel: "Largura do recorte (px)", cropHeightLabel: "Altura do recorte (px)", cropOutOfBounds: "O recorte precisa caber dentro de cada imagem.", watermarkImageTitle: "Marcar imagem", watermarkImageHint: "Texto ou imagem sobre suas fotos", watermarkModeLabel: "Tipo de marca d'água", watermarkTextMode: "Texto", watermarkOverlayMode: "Imagem", watermarkTextLabel: "Texto da marca d'água", watermarkFileLabel: "Imagem da marca d'água (PNG, JPG ou WebP)", watermarkPositionLabel: "Posição", watermarkOpacityLabel: "Transparência (%)", positionTopLeft: "Superior esquerda", positionTopCenter: "Superior central", positionTopRight: "Superior direita", positionCenterLeft: "Centro esquerda", positionCenter: "Centro", positionCenterRight: "Centro direita", positionBottomLeft: "Inferior esquerda", positionBottomCenter: "Inferior central", positionBottomRight: "Inferior direita", watermarkTitle: "Marca d’água", watermarkHint: "Texto ou imagem em cada página", pageNumbersTitle: "Números de página", pageNumbersHint: "Adicione números de página", rangesLabel: "Intervalos (ex.: 1-3,5)", memeTitle: "Criar meme", memeHint: "Adicione legendas à sua imagem", memeTopLabel: "Texto superior", memeBottomLabel: "Texto inferior", memeTextPlaceholder: "Digite sua legenda (até 300 caracteres)", memeButton: "Criar meme", upscaleTitle: "Melhorar imagem", upscaleHint: "Ampliação local em 2× ou 4×; saída de até 40 MP, sem IA.", upscaleScaleLabel: "Escala", upscaleLimit: "Usamos interpolação Lanczos e nitidez leve. A ampliação não cria detalhes que não existem no original.", upscaleDimensions: "Saída estimada: {width} × {height} px ({megapixels} MP).", removeBackgroundTitle: "Remover fundo", removeBackgroundHint: "Remoção local com IA; PNG transparente até 40 MP.", removeBackgroundNote: "O modelo funciona localmente. O resultado depende da imagem e pode não remover todas as bordas com perfeição.", blurFacesTitle: "Desfocar cara", blurFacesHint: "Desfoque frontal e de perfil local; até 40 MP.", blurFacesNote: "A detecção pode não encontrar todos os rostos. Revise a imagem antes de compartilhar.", noFacesDetected: "Nenhum rosto foi detectado. Revise a imagem e tente novamente.", blurPlatesTitle: "Desfocar placas", blurPlatesHint: "Detecção local até 40 MP; selecione uma imagem.", blurPlatesNote: "A detecção automática pode não encontrar todas as placas. Revise a imagem antes de compartilhar.", noPlatesDetected: "Nenhuma placa foi detectada. Confira a imagem ou selecione as regiões manualmente.", blurRegionsTitle: "Desfocar objetos", blurRegionsHint: "Marque regiões manualmente em uma imagem de até 40 MP.", blurRegionsNote: "Marque as áreas que deseja ocultar na prévia. Apenas as regiões selecionadas serão desfocadas.", blurRegionsLabel: "Seleção de regiões", blurRegionsPreviewLabel: "Prévia da imagem para seleção de regiões", blurRegionsInstructions: "Arraste sobre a imagem para marcar uma região. O máximo é 20 regiões.", blurRegionsClear: "Limpar regiões", blurRegionsSelected: "Regiões selecionadas: {count}/20", blurRegionRemove: "Remover região {index}", blurRegionTooSmall: "A região precisa ter pelo menos 4 pixels de largura e altura.", blurRegionLimit: "Você pode marcar até 20 regiões.", blurRegionRequired: "Marque pelo menos uma região na imagem.", previewFailed: "Não foi possível abrir a prévia desta imagem.",
+    imageToPdfHint: "Uma página para cada imagem", cropImageTitle: "Recortar imagem", cropImageHint: "Defina uma área em pixels", cropVisualLabel: "Área de recorte visual", cropVisualInstructions: "Arraste a caixa ou as alças para ajustar a área de recorte.", cropAspectLabel: "Proporção", cropAspectFree: "Livre", cropLeftLabel: "Esquerda (px)", cropTopLabel: "Topo (px)", cropWidthLabel: "Largura do recorte (px)", cropHeightLabel: "Altura do recorte (px)", cropOutOfBounds: "O recorte precisa caber dentro de cada imagem.", watermarkImageTitle: "Marcar imagem", watermarkImageHint: "Texto ou imagem sobre suas fotos", watermarkModeLabel: "Tipo de marca d'água", watermarkTextMode: "Texto", watermarkOverlayMode: "Imagem", watermarkTextLabel: "Texto da marca d'água", watermarkFileLabel: "Imagem da marca d'água (PNG, JPG ou WebP)", watermarkPositionLabel: "Posição", watermarkOpacityLabel: "Transparência (%)", positionTopLeft: "Superior esquerda", positionTopCenter: "Superior central", positionTopRight: "Superior direita", positionCenterLeft: "Centro esquerda", positionCenter: "Centro", positionCenterRight: "Centro direita", positionBottomLeft: "Inferior esquerda", positionBottomCenter: "Inferior central", positionBottomRight: "Inferior direita", watermarkTitle: "Marca d’água", watermarkHint: "Texto ou imagem em cada página", pageNumbersTitle: "Números de página", pageNumbersHint: "Adicione números de página", rangesLabel: "Intervalos (ex.: 1-3,5)", memeTitle: "Criar meme", memeHint: "Adicione legendas à sua imagem", memeTopLabel: "Texto superior", memeBottomLabel: "Texto inferior", memeTextPlaceholder: "Digite sua legenda (até 300 caracteres)", memeButton: "Criar meme", upscaleTitle: "Melhorar imagem", upscaleHint: "Ampliação local em 2× ou 4×; saída de até 40 MP, sem IA.", upscaleScaleLabel: "Escala", upscaleLimit: "Usamos interpolação Lanczos e nitidez leve. A ampliação não cria detalhes que não existem no original.", upscaleDimensions: "Saída estimada: {width} × {height} px ({megapixels} MP).", removeBackgroundTitle: "Remover fundo", removeBackgroundHint: "Remoção local com IA; PNG transparente até 40 MP.", removeBackgroundNote: "O modelo funciona localmente. O resultado depende da imagem e pode não remover todas as bordas com perfeição.", blurFacesTitle: "Desfocar cara", blurFacesHint: "Desfoque frontal e de perfil local; até 40 MP.", blurFacesNote: "A detecção pode não encontrar todos os rostos. Revise a imagem antes de compartilhar.", noFacesDetected: "Nenhum rosto foi detectado. Revise a imagem e tente novamente.", blurPlatesTitle: "Desfocar placas", blurPlatesHint: "Detecção local até 40 MP; selecione uma imagem.", blurPlatesNote: "A detecção automática pode não encontrar todas as placas. Revise a imagem antes de compartilhar.", noPlatesDetected: "Nenhuma placa foi detectada. Confira a imagem ou selecione as regiões manualmente.", blurRegionsTitle: "Desfocar objetos", blurRegionsHint: "Marque regiões manualmente em uma imagem de até 40 MP.", blurRegionsNote: "Marque as áreas que deseja ocultar na prévia. Apenas as regiões selecionadas serão desfocadas.", blurRegionsLabel: "Seleção de regiões", blurRegionsPreviewLabel: "Prévia da imagem para seleção de regiões", blurRegionsInstructions: "Arraste sobre a imagem para marcar uma região. O máximo é 20 regiões.", blurRegionsClear: "Limpar regiões", blurRegionsSelected: "Regiões selecionadas: {count}/20", blurRegionRemove: "Remover região {index}", blurRegionTooSmall: "A região precisa ter pelo menos 4 pixels de largura e altura.", blurRegionLimit: "Você pode marcar até 20 regiões.", blurRegionRequired: "Marque pelo menos uma região na imagem.", previewFailed: "Não foi possível abrir a prévia desta imagem.",
     imageDropTitle: "Solte suas imagens aqui", pdfDropTitle: "Solte seus PDFs aqui",
     pdfConvertButton: "Processar PDF", imageToPdfButton: "Criar PDF",
     comingSoon: "Em breve", soon: "Em breve", selectedTool: "FERRAMENTA SELECIONADA",
-    widthLabel: "Largura (px)", heightLabel: "Altura (px)", qualityLabel: "Qualidade", degreesLabel: "Rotação",
+    widthLabel: "Largura (px)", heightLabel: "Altura (px)",
+    resizeModeLabel: "Modo de redimensionamento", resizeByPixels: "Por pixels", resizeByPercent: "Por porcentagem",
+    resizePercentLabel: "Escala (%)", resizePresetsLabel: "Atalhos", resizeLockRatio: "Manter proporção",
+    resizePresetSquare: "1:1 (1080×1080)", resizePresetThumb: "Miniatura (480px)",
+    resizeDimensions: "Saída estimada: {width} × {height} px ({megapixels} MP).",
+    resizePercentBatch: "Cada imagem será redimensionada para {percent}% do tamanho original.",
+    resizeTooLarge: "A saída estimada passa do limite de 40 MP. Reduza as dimensões ou a porcentagem.",
+    qualityLabel: "Qualidade", degreesLabel: "Rotação",
     dropTitle: "Solte sua imagem aqui", dropOr: "ou", browse: "escolha um arquivo",
     fileTypes: "JPG, PNG, GIF estático, WEBP, BMP, TIFF · até {maxFileMb} MB", jpgFileTypes: "JPG · até {maxFileMb} MB", outputLabel: "Converter para",
     pdfFileTypes: "PDF · até {maxFileMb} MB",
@@ -50,14 +58,20 @@ const messages = {
     selectFile: "Escolha uma imagem antes de converter.", uploadError: "Não foi possível enviar o arquivo. Tente novamente.",
     invalidFile: "O arquivo não é válido ou está protegido por senha.", unsupportedFormat: "Formato não suportado. Use os formatos indicados pela ferramenta.",
     sizeComparison: "Original: {before} · Resultado: {after}",
+    summarySaved: "{percent}% menor", summarySavedTiny: "Menos de 1% menor", summaryNoGain: "Sem redução de tamanho",
+    summaryNoGainHint: "Este arquivo já estava otimizado. Se preferir, mantenha o original.",
+    summaryDetail: "{before} → {after} (economia de {saved})",
+    compareLabel: "Comparar antes e depois", compareBeforeTag: "Antes", compareAfterTag: "Depois",
+    compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "O arquivo excede o limite configurado.", requestTooLarge: "O envio excede o limite total.",
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
     conversionFailed: "A conversão falhou. Verifique o arquivo e tente novamente.",
   },
   en: {
-    localBadge: "100% local", languageLabel: "Language", brandHome: "I Love Open Converter — home",
-    removeFile: "Remove files", moveUp: "Move up", moveDown: "Move down", privacyLabel: "Privacy and open-source software", heroEyebrow: "YOUR FILES, YOUR RULES",
+    localBadge: "100% local", languageLabel: "Language", brandHome: "I Love Open Converter — home", quickNavLabel: "Tool shortcuts",
+    searchToolsLabel: "Search tools", searchToolsPlaceholder: "Search tools…", removeSingleFile: "Remove {name}",
+    removeFile: "Remove files", addMoreFiles: "+ Add more", moveUp: "Move up", moveDown: "Move down", privacyLabel: "Privacy and open-source software", heroEyebrow: "YOUR FILES, YOUR RULES",
     heroTitle: 'Online tools for PDF and images.<br><span>Free and on your server.</span>',
     heroDescription: "Practical tools for your files, running on your own server. No ads. No sending documents to the cloud.",
     metaOpen: "Open source", metaPrivate: "Files stay on your server", metaFree: "Free to self-host",
@@ -87,13 +101,20 @@ const messages = {
     splitTitle: "Split PDF", splitHint: "Choose page ranges", rotatePdfTitle: "Rotate PDF", rotatePdfHint: "Rotate every page",
     compressPdfTitle: "Compress PDF", compressPdfHint: "Local lossless optimization", pdfCompressionProfileLabel: "Compression profile", profileLossless: "Lossless", profileRecommended: "Recommended", profileExtreme: "Extreme", mergeHint: "Join files in the order shown",
     pdfToImageTitle: "PDF to JPG", pdfToImageHint: "One image per page", imageToPdfTitle: "JPG to PDF",
-    imageToPdfHint: "One page for each image", cropImageTitle: "Crop image", cropImageHint: "Set an area in pixels", cropLeftLabel: "Left (px)", cropTopLabel: "Top (px)", cropWidthLabel: "Crop width (px)", cropHeightLabel: "Crop height (px)", cropOutOfBounds: "The crop must fit within every image.", watermarkImageTitle: "Watermark image", watermarkImageHint: "Add text or a logo to your photos", watermarkModeLabel: "Watermark type", watermarkTextMode: "Text", watermarkOverlayMode: "Image", watermarkTextLabel: "Watermark text", watermarkFileLabel: "Watermark image (PNG, JPG, or WebP)", watermarkPositionLabel: "Position", watermarkOpacityLabel: "Opacity (%)", positionTopLeft: "Top left", positionTopCenter: "Top center", positionTopRight: "Top right", positionCenterLeft: "Center left", positionCenter: "Center", positionCenterRight: "Center right", positionBottomLeft: "Bottom left", positionBottomCenter: "Bottom center", positionBottomRight: "Bottom right", watermarkTitle: "Watermark", watermarkHint: "Text or image on every page", pageNumbersTitle: "Page numbers", pageNumbersHint: "Add page numbers", rangesLabel: "Page ranges (e.g. 1-3,5)", memeTitle: "Create meme", memeHint: "Add captions to your image", memeTopLabel: "Top text", memeBottomLabel: "Bottom text", memeTextPlaceholder: "Enter a caption (up to 300 characters)", memeButton: "Create meme", upscaleTitle: "Upscale image", upscaleHint: "Local 2× or 4× resize; output up to 40 MP, no AI.", upscaleScaleLabel: "Scale", upscaleLimit: "Uses Lanczos resampling and light sharpening. Upscaling cannot create details missing from the original.", upscaleDimensions: "Estimated output: {width} × {height} px ({megapixels} MP).",
+    imageToPdfHint: "One page for each image", cropImageTitle: "Crop image", cropImageHint: "Set an area in pixels", cropVisualLabel: "Visual crop area", cropVisualInstructions: "Drag the box or handles to adjust the crop area.", cropAspectLabel: "Aspect ratio", cropAspectFree: "Free", cropLeftLabel: "Left (px)", cropTopLabel: "Top (px)", cropWidthLabel: "Crop width (px)", cropHeightLabel: "Crop height (px)", cropOutOfBounds: "The crop must fit within every image.", watermarkImageTitle: "Watermark image", watermarkImageHint: "Add text or a logo to your photos", watermarkModeLabel: "Watermark type", watermarkTextMode: "Text", watermarkOverlayMode: "Image", watermarkTextLabel: "Watermark text", watermarkFileLabel: "Watermark image (PNG, JPG, or WebP)", watermarkPositionLabel: "Position", watermarkOpacityLabel: "Opacity (%)", positionTopLeft: "Top left", positionTopCenter: "Top center", positionTopRight: "Top right", positionCenterLeft: "Center left", positionCenter: "Center", positionCenterRight: "Center right", positionBottomLeft: "Bottom left", positionBottomCenter: "Bottom center", positionBottomRight: "Bottom right", watermarkTitle: "Watermark", watermarkHint: "Text or image on every page", pageNumbersTitle: "Page numbers", pageNumbersHint: "Add page numbers", rangesLabel: "Page ranges (e.g. 1-3,5)", memeTitle: "Create meme", memeHint: "Add captions to your image", memeTopLabel: "Top text", memeBottomLabel: "Bottom text", memeTextPlaceholder: "Enter a caption (up to 300 characters)", memeButton: "Create meme", upscaleTitle: "Upscale image", upscaleHint: "Local 2× or 4× resize; output up to 40 MP, no AI.", upscaleScaleLabel: "Scale", upscaleLimit: "Uses Lanczos resampling and light sharpening. Upscaling cannot create details missing from the original.", upscaleDimensions: "Estimated output: {width} × {height} px ({megapixels} MP).",
     removeBackgroundTitle: "Remove background", removeBackgroundHint: "Local AI removal; transparent PNG up to 40 MP.", removeBackgroundNote: "The model runs locally. Results depend on the image and may not remove every edge perfectly.",
     blurFacesTitle: "Blur faces", blurFacesHint: "Blur frontal and profile faces locally; up to 40 MP.", blurFacesNote: "Detection may miss faces. Review the image before sharing.", noFacesDetected: "No faces were detected. Review the image and try again.", blurPlatesTitle: "Blur license plates", blurPlatesHint: "Local detection up to 40 MP; choose one image.", blurPlatesNote: "Automatic detection may miss plates. Review the image before sharing.", noPlatesDetected: "No plate was detected. Check the image or select regions manually.", blurRegionsTitle: "Blur objects", blurRegionsHint: "Mark regions manually on one image up to 40 MP.", blurRegionsNote: "Mark the areas you want to hide on the preview. Only selected regions are blurred.", blurRegionsLabel: "Region selection", blurRegionsPreviewLabel: "Image preview for region selection", blurRegionsInstructions: "Drag over the image to mark a region. You can mark up to 20 regions.", blurRegionsClear: "Clear regions", blurRegionsSelected: "Selected regions: {count}/20", blurRegionRemove: "Remove region {index}", blurRegionTooSmall: "A region must be at least 4 pixels wide and high.", blurRegionLimit: "You can mark up to 20 regions.", blurRegionRequired: "Mark at least one region on the image.", previewFailed: "This image preview could not be opened.",
     imageDropTitle: "Drop your images here", pdfDropTitle: "Drop your PDFs here",
     pdfConvertButton: "Process PDF", imageToPdfButton: "Create PDF",
     comingSoon: "Coming soon", soon: "Soon", selectedTool: "SELECTED TOOL",
-    widthLabel: "Width (px)", heightLabel: "Height (px)", qualityLabel: "Quality", degreesLabel: "Rotation",
+    widthLabel: "Width (px)", heightLabel: "Height (px)",
+    resizeModeLabel: "Resize mode", resizeByPixels: "By pixels", resizeByPercent: "By percentage",
+    resizePercentLabel: "Scale (%)", resizePresetsLabel: "Presets", resizeLockRatio: "Lock aspect ratio",
+    resizePresetSquare: "1:1 (1080×1080)", resizePresetThumb: "Thumbnail (480px)",
+    resizeDimensions: "Estimated output: {width} × {height} px ({megapixels} MP).",
+    resizePercentBatch: "Each image will be scaled to {percent}% of its original size.",
+    resizeTooLarge: "Estimated output exceeds the 40 MP limit. Reduce dimensions or percentage.",
+    qualityLabel: "Quality", degreesLabel: "Rotation",
     dropTitle: "Drop your image here", dropOr: "or", browse: "choose a file",
     fileTypes: "JPG, PNG, static GIF, WEBP, BMP, TIFF · up to {maxFileMb} MB", jpgFileTypes: "JPG · up to {maxFileMb} MB", outputLabel: "Convert to",
     pdfFileTypes: "PDF · up to {maxFileMb} MB",
@@ -108,6 +129,11 @@ const messages = {
     selectFile: "Choose an image before converting.", uploadError: "The file could not be uploaded. Try again.",
     invalidFile: "This file is invalid or protected by a password.", unsupportedFormat: "Unsupported format. Use a format listed for this tool.",
     sizeComparison: "Original: {before} · Result: {after}",
+    summarySaved: "{percent}% smaller", summarySavedTiny: "Less than 1% smaller", summaryNoGain: "No size reduction",
+    summaryNoGainHint: "This file was already optimized. You may prefer to keep the original.",
+    summaryDetail: "{before} → {after} ({saved} saved)",
+    compareLabel: "Compare before and after", compareBeforeTag: "Before", compareAfterTag: "After",
+    compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "The file is over the configured size limit.", requestTooLarge: "The upload is over the total size limit.",
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
@@ -115,11 +141,16 @@ const messages = {
   },
 };
 
+const converterPanel = document.querySelector("#converter-panel");
+const converterHeadingIcon = document.querySelector("#converter-heading-icon");
+const activeDomainPill = document.querySelector("#active-domain-pill");
+const catalogSearchInput = document.querySelector("[data-catalog-search]");
 const form = document.querySelector("#convert-form");
 const fileInput = document.querySelector("#file-input");
 const selectedFile = document.querySelector("#selected-file");
 const selectedName = document.querySelector("#selected-file-name");
 const selectedSize = document.querySelector("#selected-file-size");
+const addMoreButton = document.querySelector("#add-more-files");
 const outputFormat = document.querySelector("#output-format");
 const watermarkKind = document.querySelector("#watermark-kind");
 const watermarkText = document.querySelector("#watermark-text");
@@ -134,18 +165,59 @@ const jobStatusText = document.querySelector("#job-status-text");
 const jobSpinner = document.querySelector("#job-spinner");
 const jobResult = document.querySelector("#job-result");
 const resultName = document.querySelector("#result-name");
+const resultSummary = document.querySelector("#result-summary");
+const resultSummaryHeadline = document.querySelector("#result-summary-headline");
+const resultSummaryDetail = document.querySelector("#result-summary-detail");
+const compare = document.querySelector("#compare");
+const compareStage = document.querySelector("#compare-stage");
+const compareBefore = document.querySelector("#compare-before");
+const compareAfter = document.querySelector("#compare-after");
+const compareRange = document.querySelector("#compare-range");
+const compareCaption = document.querySelector("#compare-caption");
 const downloadButton = document.querySelector("#download-button");
+const nextToolsBar = document.querySelector("#next-tools-bar");
 const resetButton = document.querySelector("#reset-button");
 const submitButton = document.querySelector("#submit-button");
 const blurRegionEditor = document.querySelector("#blur-region-editor");
 const blurRegionCanvas = document.querySelector("#blur-region-canvas");
-const blurRegionContext = blurRegionCanvas.getContext("2d");
 const blurRegionCount = document.querySelector("#blur-region-count");
 const blurRegionList = document.querySelector("#blur-region-list");
+const imageCropEditor = document.querySelector("#image-crop-editor");
+const imageCropPreview = document.querySelector("#image-crop-preview");
+const cropAspectButtons = Array.from(document.querySelectorAll("[data-option='crop-aspect'] .crop-aspect-btn"));
+const cropInputs = ["crop-left", "crop-top", "crop-width", "crop-height"].map((id) => document.querySelector(`#${id}`));
+const pdfThumbnailPanel = document.querySelector("#pdf-thumbnail-grid");
+const watermarkPreviewPanel = document.querySelector("#watermark-preview-panel");
+const rangesInput = document.querySelector("#ranges");
+let pdfThumbGrid = null;
+let pdfPageRotations = {};
+let imageWatermarkPreview = null;
+let watermarkBgUrl = null;
+let watermarkOverlayUrl = null;
+const resizeWidthInput = document.querySelector("#width");
+const resizeHeightInput = document.querySelector("#height");
+const resizePercentInput = document.querySelector("#resize-percent");
+const resizeLockRatio = document.querySelector("#resize-lock-ratio");
+const resizeDimensionsEl = document.querySelector("#resize-dimensions");
+const resizeModeButtons = Array.from(document.querySelectorAll("[data-resize-mode]"));
+const resizePercentPresetButtons = Array.from(document.querySelectorAll("[data-resize-percent]"));
+const resizePixelPresetButtons = Array.from(document.querySelectorAll("[data-resize-width]"));
+const MAX_RESIZE_OUTPUT_PIXELS = 40_000_000;
+let resizeMode = "pixels";
+let resizeNaturalSize = null;
+let resizeSizeRequestId = 0;
 let blurRegions = [];
 let blurPreviewBitmap = null;
-let blurPointerStart = null;
 let blurPreviewRequest = 0;
+let blurRegionController = null;
+let imageCropper = null;
+let imageCropUrl = null;
+let imageCropRequest = 0;
+let isSyncingImageCrop = false;
+let imageCropAspectRatio = NaN;
+let previewObjectUrls = [];
+let appendNextSelection = false;
+let activeCategory = "all";
 const languageSelect = document.querySelector("#language");
 let currentFiles = [];
 let currentOperation = "image.convert";
@@ -156,6 +228,21 @@ let currentErrorKey = null;
 let currentResultPayload = null;
 
 function t(key) { return messages[currentLanguage][key] || messages["pt-BR"][key] || key; }
+
+function updateDomainTheme(operation) {
+  const isPdfDomain = operation.startsWith("pdf.") || operation === "image.to_pdf";
+  if (converterPanel) {
+    converterPanel.dataset.domain = isPdfDomain ? "pdf" : "image";
+  }
+  if (activeDomainPill) {
+    activeDomainPill.dataset.i18n = isPdfDomain ? "pdfGroup" : "imageGroup";
+    activeDomainPill.textContent = t(isPdfDomain ? "pdfGroup" : "imageGroup");
+  }
+  const activeCardSvg = document.querySelector(`[data-tool="${operation}"] .tool-icon svg`);
+  if (converterHeadingIcon && activeCardSvg) {
+    converterHeadingIcon.replaceChildren(activeCardSvg.cloneNode(true));
+  }
+}
 
 function applyLanguage(language) {
   currentLanguage = language === "en" ? "en" : "pt-BR";
@@ -181,6 +268,7 @@ function applyLanguage(language) {
   document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
     element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
   });
+  updateDomainTheme(currentOperation);
   const isPdf = currentOperation.startsWith("pdf.");
   document.querySelector("#drop-title").textContent = t(isPdf ? "pdfDropTitle" : "imageDropTitle");
   const fileTypes = document.querySelector("#file-types");
@@ -202,6 +290,8 @@ function applyLanguage(language) {
   else if (currentStatusKey) jobStatusText.textContent = t(currentStatusKey);
   if (currentResultPayload && !jobResult.hidden) renderResult(currentResultPayload);
   if (blurPreviewBitmap) renderBlurRegions();
+  if (pdfThumbGrid) pdfThumbGrid.setLanguage(currentLanguage);
+  if (imageWatermarkPreview) imageWatermarkPreview.setLanguage(currentLanguage);
   if (operationTitles[currentOperation]) {
     const title = t(operationTitles[currentOperation]);
     document.querySelector("#converter-title").textContent = title;
@@ -210,6 +300,7 @@ function applyLanguage(language) {
     );
   }
   updateFormatTarget();
+  filterCatalog();
 }
 
 function updateFormatTarget() {
@@ -259,7 +350,8 @@ const operationTitles = {
   "pdf.compress": "compressPdfTitle", "pdf.to_image": "pdfToImageTitle", "image.to_pdf": "imageToPdfTitle",
 };
 
-function selectTool(operation) {
+function selectTool(operation, userInitiated = false) {
+  if (!operationTitles[operation]) operation = "image.convert";
   if (currentOperation !== operation) {
     clearInterval(pollTimer);
     jobStatus.hidden = true;
@@ -271,8 +363,11 @@ function selectTool(operation) {
     currentResultPayload = null;
   }
   currentOperation = operation;
+  updateDomainTheme(operation);
   blurRegionEditor.hidden = operation !== "image.blur_regions" || !currentFiles.length;
   if (operation === "image.blur_regions" && currentFiles.length) void loadBlurRegionPreview();
+  if (operation === "image.crop" && currentFiles.length) loadImageCropPreview();
+  else destroyImageCropper();
   syncOutputFormats(operation);
   syncWatermarkControls();
   if (operation === "image.meme") outputFormat.value = "JPEG";
@@ -294,8 +389,18 @@ function selectTool(operation) {
   document.querySelector("#converter-title").textContent = title;
   const submitKey = operation.startsWith("pdf.") ? "pdfConvertButton" : operation === "image.to_pdf" ? "imageToPdfButton" : operationTitles[operation];
   submitButton.querySelector("[data-i18n]").textContent = t(submitKey);
-  document.querySelector('[data-option="width"]').hidden = operation !== "image.resize";
-  document.querySelector('[data-option="height"]').hidden = operation !== "image.resize";
+  document.querySelector('[data-option="resize-mode"]').hidden = operation !== "image.resize";
+  const isResizePixels = operation === "image.resize" && resizeMode === "pixels";
+  const isResizePercent = operation === "image.resize" && resizeMode === "percent";
+  document.querySelector('[data-option="width"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="height"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="resize-lock-ratio"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="resize-pixel-presets"]').hidden = !isResizePixels;
+  document.querySelector('[data-option="resize-percent"]').hidden = !isResizePercent;
+  document.querySelector('[data-option="resize-percent-presets"]').hidden = !isResizePercent;
+  if (operation === "image.resize") void loadResizeNaturalSize();
+  else resizeDimensionsEl.hidden = true;
+  document.querySelector('[data-option="crop-aspect"]').hidden = operation !== "image.crop";
   for (const name of ["crop-left", "crop-top", "crop-width", "crop-height"]) {
     const label = document.querySelector(`[data-option="${name}"]`);
     label.hidden = operation !== "image.crop";
@@ -350,6 +455,12 @@ function selectTool(operation) {
   }
   showFiles([]);
   updateFormatTarget();
+  if (userInitiated && converterPanel) {
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set("tool", operation);
+    window.history.replaceState(null, "", nextUrl);
+    converterPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 }
 
 function syncWatermarkControls() {
@@ -380,25 +491,52 @@ const categoryOperations = {
   "img-create": ["image.meme", "image.upscale"],
   "img-security": ["image.blur_faces", "image.blur_plates", "image.blur_regions"],
 };
-document.querySelectorAll(".category-chip").forEach((chip) => chip.addEventListener("click", () => {
-  document.querySelectorAll(".category-chip").forEach((item) => item.classList.toggle("active", item === chip));
-  const category = chip.dataset.category;
+
+function filterCatalog() {
+  const query = (catalogSearchInput?.value || "").trim().toLowerCase();
   document.querySelectorAll(".tool-group").forEach((group) => {
     let shown = 0;
     group.querySelectorAll(".tool-card").forEach((card) => {
       const operation = card.dataset.tool || ((card.getAttribute("href") || "").includes("watermark") ? "pdf.watermark" : "pdf.page_numbers");
       const declared = card.dataset.catalogCategory;
-      const visible = category === "all" ||
-        (category === "images" && declared?.startsWith("img-")) ||
-        (declared ? declared === category : (categoryOperations[category] || []).includes(operation));
+      const matchesCategory = activeCategory === "all" ||
+        (activeCategory === "images" && declared?.startsWith("img-")) ||
+        (declared ? declared === activeCategory : (categoryOperations[activeCategory] || []).includes(operation));
+      const matchesSearch = !query || card.textContent.toLowerCase().includes(query);
+      const visible = matchesCategory && matchesSearch;
       card.hidden = !visible;
       if (visible) shown += 1;
     });
     group.hidden = shown === 0;
   });
-  document.querySelector("#empty-category").hidden = category === "all" ||
+  document.querySelector("#empty-category").hidden =
+    (activeCategory === "all" && !query) ||
     Boolean(document.querySelector(".tool-card:not([hidden])"));
+}
+
+document.querySelectorAll(".category-chip").forEach((chip) => chip.addEventListener("click", () => {
+  document.querySelectorAll(".category-chip").forEach((item) => item.classList.toggle("active", item === chip));
+  activeCategory = chip.dataset.category;
+  filterCatalog();
 }));
+if (catalogSearchInput) {
+  catalogSearchInput.addEventListener("input", filterCatalog);
+}
+document.querySelectorAll(".header-nav-link").forEach((link) => {
+  link.addEventListener("click", () => {
+    if (catalogSearchInput && catalogSearchInput.value) {
+      catalogSearchInput.value = "";
+    }
+    const domain = link.dataset.domainLink;
+    const targetCategory = domain === "image" ? "images" : "all";
+    const chip = document.querySelector(`.category-chip[data-category="${targetCategory}"]`);
+    if (chip) {
+      document.querySelectorAll(".category-chip").forEach((item) => item.classList.toggle("active", item === chip));
+      activeCategory = targetCategory;
+      filterCatalog();
+    }
+  });
+});
 document.querySelectorAll("[data-catalog-order]").forEach((card) => { card.style.order = card.dataset.catalogOrder; });
 
 function formatBytes(size) {
@@ -406,26 +544,247 @@ function formatBytes(size) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function revokePreviewUrls() {
+  previewObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+  previewObjectUrls = [];
+}
+
+function fileBadgeLabel(file) {
+  const ext = (file.name.split(".").pop() || "").toUpperCase();
+  if (ext && ext.length <= 5) return ext;
+  return currentOperation.startsWith("pdf.") ? "PDF" : "IMG";
+}
+
+function canRenderImagePreview(file) {
+  const mime = (file.type || "").toLowerCase();
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  return mime.startsWith("image/") && !["heic", "heif", "hif", "psd"].includes(ext)
+    || ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"].includes(ext);
+}
+
+function createSheetPlaceholder(file) {
+  const sheet = document.createElement("div");
+  sheet.className = "file-sheet-doc";
+  const badge = document.createElement("div");
+  badge.className = "file-card-badge";
+  badge.textContent = fileBadgeLabel(file);
+  const lines = document.createElement("div");
+  lines.className = "file-sheet-lines";
+  lines.setAttribute("aria-hidden", "true");
+  lines.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+  sheet.append(badge, lines);
+  return sheet;
+}
+
+function bindFileCardDrag(item, fromIndex) {
+  item.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("button")) return;
+    if (event.pointerType === "mouse") event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let dragging = false;
+    let targetIndex = fromIndex;
+    const cards = Array.from(selectedName.querySelectorAll("li[data-file-index]"));
+
+    const clearDropMarks = () => {
+      cards.forEach((card) => card.classList.remove("is-drop-target"));
+    };
+
+    const findTargetIndex = (clientX, clientY) => {
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+          return Number(card.dataset.fileIndex);
+        }
+      }
+      return targetIndex;
+    };
+
+    const onMove = (moveEvent) => {
+      if (!dragging) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) return;
+        dragging = true;
+        item.classList.add("is-dragging");
+      }
+      const nextTarget = findTargetIndex(moveEvent.clientX, moveEvent.clientY);
+      if (nextTarget !== targetIndex) {
+        targetIndex = nextTarget;
+      }
+      clearDropMarks();
+      if (targetIndex !== fromIndex) {
+        cards[targetIndex]?.classList.add("is-drop-target");
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      item.classList.remove("is-dragging");
+      clearDropMarks();
+      if (dragging && targetIndex !== fromIndex) {
+        const next = [...currentFiles];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(targetIndex, 0, moved);
+        showFiles(next);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  });
+}
+
+function refreshImageWatermarkPreview() {
+  if (imageWatermarkPreview) {
+    imageWatermarkPreview.destroy();
+    imageWatermarkPreview = null;
+  }
+  if (watermarkBgUrl) {
+    URL.revokeObjectURL(watermarkBgUrl);
+    watermarkBgUrl = null;
+  }
+  if (
+    currentOperation !== "image.watermark"
+    || !currentFiles.length
+    || !canRenderImagePreview(currentFiles[0])
+    || typeof window.createWatermarkPreview !== "function"
+  ) return;
+  watermarkBgUrl = URL.createObjectURL(currentFiles[0]);
+  imageWatermarkPreview = window.createWatermarkPreview({
+    container: watermarkPreviewPanel,
+    positionSelect: document.querySelector("#watermark-position"),
+    lang: currentLanguage,
+  });
+  imageWatermarkPreview.setBackgroundUrl(watermarkBgUrl);
+  syncImageWatermarkOverlay();
+}
+
+function syncImageWatermarkOverlay() {
+  if (!imageWatermarkPreview) return;
+  imageWatermarkPreview.setWatermark({
+    kind: watermarkKind.value,
+    text: watermarkText.value,
+    imageUrl: watermarkOverlayUrl,
+    opacity: Number(document.querySelector("#watermark-opacity").value) / 100,
+    color: "#ffffff",
+  });
+}
+
+function refreshPdfThumbnailGrid() {
+  if (pdfThumbGrid) {
+    pdfThumbGrid.destroy();
+    pdfThumbGrid = null;
+  }
+  pdfPageRotations = {};
+  if (
+    !["pdf.split", "pdf.rotate"].includes(currentOperation)
+    || currentFiles.length !== 1
+    || typeof window.createPdfThumbnailGrid !== "function"
+  ) return;
+  pdfThumbGrid = window.createPdfThumbnailGrid({
+    container: pdfThumbnailPanel,
+    file: currentFiles[0],
+    mode: currentOperation === "pdf.split" ? "select" : "rotate",
+    initialRanges: rangesInput ? rangesInput.value : "",
+    lang: currentLanguage,
+    onRangesChange: (value) => {
+      if (rangesInput) rangesInput.value = value;
+    },
+    onRotationsChange: (map) => {
+      pdfPageRotations = map;
+    },
+  });
+}
+
+if (rangesInput) {
+  rangesInput.addEventListener("input", () => {
+    if (pdfThumbGrid) pdfThumbGrid.syncFromRanges(rangesInput.value);
+  });
+}
+
 function showFiles(files) {
+  resetCompare();
   const incoming = Array.from(files || []);
   if (currentOperation === "image.editor" && incoming.length > 1) {
     formError.textContent = t("editorOneImage");
     formError.hidden = false;
     return;
   }
+  revokePreviewUrls();
   currentFiles = incoming;
   if (currentOperation === "image.blur_regions") void loadBlurRegionPreview();
+  if (currentOperation === "image.crop") loadImageCropPreview();
+  else destroyImageCropper();
   void updateUpscaleDimensions();
   selectedFile.hidden = currentFiles.length === 0;
   dropZone.hidden = currentFiles.length > 0;
+  if (addMoreButton) {
+    addMoreButton.hidden = !fileInput.multiple || currentFiles.length === 0;
+  }
   if (currentFiles.length) {
     selectedName.replaceChildren();
     currentFiles.forEach((file, index) => {
       const item = document.createElement("li");
+
+      const removeSingle = document.createElement("button");
+      removeSingle.type = "button";
+      removeSingle.className = "file-remove-item";
+      removeSingle.dataset.removeIndex = String(index);
+      removeSingle.textContent = "×";
+      removeSingle.setAttribute("aria-label", t("removeSingleFile").replace("{name}", file.name));
+      removeSingle.addEventListener("click", () => {
+        const next = currentFiles.filter((_, itemIndex) => itemIndex !== index);
+        if (!next.length) fileInput.value = "";
+        showFiles(next);
+      });
+      item.append(removeSingle);
+
+      const previewBox = document.createElement("div");
+      previewBox.className = "file-card-preview";
+      if (canRenderImagePreview(file) && file.size > 32) {
+        const thumb = document.createElement("img");
+        const url = URL.createObjectURL(file);
+        previewObjectUrls.push(url);
+        thumb.src = url;
+        thumb.alt = "";
+        thumb.draggable = false;
+        thumb.loading = "lazy";
+        thumb.decoding = "async";
+        thumb.width = 120;
+        thumb.height = 96;
+        thumb.addEventListener("error", () => {
+          previewBox.replaceChildren(createSheetPlaceholder(file));
+        });
+        previewBox.append(thumb);
+      } else {
+        previewBox.append(createSheetPlaceholder(file));
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "file-card-meta";
       const name = document.createElement("span");
       name.textContent = file.name;
-      item.append(name);
-      if (currentOperation === "pdf.merge") {
+      name.title = file.name;
+      const reorderable = ["pdf.merge", "image.to_pdf"].includes(currentOperation);
+      const sizeSub = document.createElement("small");
+      sizeSub.className = "file-card-sub";
+      sizeSub.textContent = reorderable && currentFiles.length > 1
+        ? `#${index + 1} · ${formatBytes(file.size || 0)}`
+        : formatBytes(file.size || 0);
+      meta.append(name, sizeSub);
+
+      item.append(previewBox, meta);
+
+      if (reorderable) {
+        item.dataset.fileIndex = String(index);
+        if (currentFiles.length > 1) {
+          item.classList.add("is-draggable");
+          bindFileCardDrag(item, index);
+        }
+        const controls = document.createElement("div");
+        controls.className = "file-card-controls";
         for (const [direction, key, delta] of [["up", "moveUp", -1], ["down", "moveDown", 1]]) {
           const button = document.createElement("button");
           button.type = "button";
@@ -437,16 +796,186 @@ function showFiles(files) {
             [next[index], next[index + delta]] = [next[index + delta], next[index]];
             showFiles(next);
           });
-          item.append(button);
+          controls.append(button);
         }
+        item.append(controls);
       }
       selectedName.append(item);
     });
     const totalSize = currentFiles.reduce((sum, file) => sum + file.size, 0);
     selectedSize.textContent = `${currentFiles.length} · ${formatBytes(totalSize)}`;
   }
+  if (currentOperation === "image.resize") void loadResizeNaturalSize();
+  refreshPdfThumbnailGrid();
+  refreshImageWatermarkPreview();
   clearError();
 }
+
+function estimatedResizeOutput() {
+  if (resizeMode === "percent") {
+    const pct = Number(resizePercentInput.value);
+    if (!Number.isFinite(pct) || pct < 1) return null;
+    if (!resizeNaturalSize) return { percent: pct };
+    return {
+      width: Math.max(1, Math.round((resizeNaturalSize.width * pct) / 100)),
+      height: Math.max(1, Math.round((resizeNaturalSize.height * pct) / 100)),
+    };
+  }
+  const w = Number(resizeWidthInput.value);
+  const h = Number(resizeHeightInput.value);
+  const hasW = resizeWidthInput.value !== "" && Number.isFinite(w) && w >= 1;
+  const hasH = resizeHeightInput.value !== "" && Number.isFinite(h) && h >= 1;
+  if (!hasW && !hasH) return null;
+  if (!resizeNaturalSize) {
+    return hasW && hasH ? { width: Math.round(w), height: Math.round(h) } : null;
+  }
+  if (!resizeLockRatio.checked && hasW && hasH) {
+    return { width: Math.round(w), height: Math.round(h) };
+  }
+  const targetW = hasW ? w : resizeNaturalSize.width;
+  const targetH = hasH ? h : resizeNaturalSize.height;
+  const scale = Math.min(targetW / resizeNaturalSize.width, targetH / resizeNaturalSize.height);
+  return {
+    width: Math.max(1, Math.round(resizeNaturalSize.width * scale)),
+    height: Math.max(1, Math.round(resizeNaturalSize.height * scale)),
+  };
+}
+
+function updateResizePreview() {
+  if (currentOperation !== "image.resize" || !currentFiles.length) {
+    resizeDimensionsEl.hidden = true;
+    return;
+  }
+  const est = estimatedResizeOutput();
+  if (!est) {
+    resizeDimensionsEl.hidden = true;
+    return;
+  }
+  if (est.percent !== undefined) {
+    resizeDimensionsEl.textContent = t("resizePercentBatch").replace("{percent}", est.percent);
+    resizeDimensionsEl.hidden = false;
+    return;
+  }
+  resizeDimensionsEl.textContent = t("resizeDimensions")
+    .replace("{width}", est.width.toLocaleString(currentLanguage))
+    .replace("{height}", est.height.toLocaleString(currentLanguage))
+    .replace("{megapixels}", ((est.width * est.height) / 1_000_000).toLocaleString(currentLanguage, { maximumFractionDigits: 2 }));
+  resizeDimensionsEl.hidden = false;
+}
+
+async function loadResizeNaturalSize() {
+  const requestId = ++resizeSizeRequestId;
+  resizeNaturalSize = null;
+  if (currentOperation !== "image.resize" || !currentFiles.length || !canRenderImagePreview(currentFiles[0])) {
+    updateResizePreview();
+    return;
+  }
+  try {
+    const bitmap = await createImageBitmap(currentFiles[0]);
+    if (requestId !== resizeSizeRequestId) {
+      bitmap.close();
+      return;
+    }
+    resizeNaturalSize = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    if (!resizeWidthInput.value && !resizeHeightInput.value) {
+      resizeWidthInput.placeholder = String(resizeNaturalSize.width);
+      resizeHeightInput.placeholder = String(resizeNaturalSize.height);
+    }
+    updateResizePreview();
+  } catch {
+    resizeNaturalSize = null;
+    updateResizePreview();
+  }
+}
+
+function setResizeMode(mode) {
+  resizeMode = mode === "percent" ? "percent" : "pixels";
+  resizeModeButtons.forEach((btn) => {
+    const active = btn.dataset.resizeMode === resizeMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  if (currentOperation === "image.resize") {
+    const isPixels = resizeMode === "pixels";
+    document.querySelector('[data-option="width"]').hidden = !isPixels;
+    document.querySelector('[data-option="height"]').hidden = !isPixels;
+    document.querySelector('[data-option="resize-lock-ratio"]').hidden = !isPixels;
+    document.querySelector('[data-option="resize-pixel-presets"]').hidden = !isPixels;
+    document.querySelector('[data-option="resize-percent"]').hidden = isPixels;
+    document.querySelector('[data-option="resize-percent-presets"]').hidden = isPixels;
+    updateResizePreview();
+  }
+}
+
+resizeModeButtons.forEach((btn) => {
+  btn.addEventListener("click", () => setResizeMode(btn.dataset.resizeMode));
+});
+
+resizeWidthInput.addEventListener("input", () => {
+  if (resizeLockRatio.checked && resizeNaturalSize && resizeWidthInput.value !== "") {
+    const w = Number(resizeWidthInput.value);
+    if (Number.isFinite(w) && w >= 1) {
+      resizeHeightInput.value = String(Math.max(1, Math.round((w * resizeNaturalSize.height) / resizeNaturalSize.width)));
+    }
+  }
+  updateResizePreview();
+});
+
+resizeHeightInput.addEventListener("input", () => {
+  if (resizeLockRatio.checked && resizeNaturalSize && resizeHeightInput.value !== "") {
+    const h = Number(resizeHeightInput.value);
+    if (Number.isFinite(h) && h >= 1) {
+      resizeWidthInput.value = String(Math.max(1, Math.round((h * resizeNaturalSize.width) / resizeNaturalSize.height)));
+    }
+  }
+  updateResizePreview();
+});
+
+resizeLockRatio.addEventListener("change", () => {
+  if (resizeLockRatio.checked && resizeNaturalSize && resizeWidthInput.value !== "") {
+    const w = Number(resizeWidthInput.value);
+    if (Number.isFinite(w) && w >= 1) {
+      resizeHeightInput.value = String(Math.max(1, Math.round((w * resizeNaturalSize.height) / resizeNaturalSize.width)));
+    }
+  }
+  updateResizePreview();
+});
+
+resizePercentInput.addEventListener("input", () => {
+  resizePercentPresetButtons.forEach((btn) => {
+    const active = btn.dataset.resizePercent === resizePercentInput.value;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  updateResizePreview();
+});
+
+resizePercentPresetButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    resizePercentInput.value = btn.dataset.resizePercent;
+    resizePercentPresetButtons.forEach((item) => {
+      const active = item === btn;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
+    updateResizePreview();
+  });
+});
+
+resizePixelPresetButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    resizeWidthInput.value = btn.dataset.resizeWidth || "";
+    resizeHeightInput.value = btn.dataset.resizeHeight || "";
+    if (!resizeHeightInput.value && resizeLockRatio.checked && resizeNaturalSize) {
+      const w = Number(resizeWidthInput.value);
+      if (Number.isFinite(w) && w >= 1) {
+        resizeHeightInput.value = String(Math.max(1, Math.round((w * resizeNaturalSize.height) / resizeNaturalSize.width)));
+      }
+    }
+    updateResizePreview();
+  });
+});
 
 let dimensionRequestId = 0;
 async function updateUpscaleDimensions() {
@@ -506,21 +1035,7 @@ function apiErrorKey(code) {
 
 function renderBlurRegions() {
   if (!blurPreviewBitmap) return;
-  blurRegionContext.clearRect(0, 0, blurRegionCanvas.width, blurRegionCanvas.height);
-  blurRegionContext.drawImage(blurPreviewBitmap, 0, 0, blurRegionCanvas.width, blurRegionCanvas.height);
-  blurRegionContext.lineWidth = Math.max(2, blurRegionCanvas.width / 500);
-  blurRegions.forEach((region, index) => {
-    const x = region.x * blurRegionCanvas.width;
-    const y = region.y * blurRegionCanvas.height;
-    const width = region.width * blurRegionCanvas.width;
-    const height = region.height * blurRegionCanvas.height;
-    blurRegionContext.fillStyle = "rgba(36, 87, 255, .28)";
-    blurRegionContext.strokeStyle = "#2457ff";
-    blurRegionContext.fillRect(x, y, width, height);
-    blurRegionContext.strokeRect(x, y, width, height);
-    blurRegionContext.fillStyle = "#fff";
-    blurRegionContext.fillText(String(index + 1), x + 4, y + 16);
-  });
+  if (blurRegionController) blurRegionController.setRegions(blurRegions);
   blurRegionCount.textContent = t("blurRegionsSelected").replace("{count}", blurRegions.length);
   blurRegionList.replaceChildren();
   blurRegions.forEach((_, index) => {
@@ -545,55 +1060,268 @@ async function loadBlurRegionPreview() {
   blurRegionEditor.hidden = currentOperation !== "image.blur_regions" || !currentFiles.length;
   blurRegionList.replaceChildren();
   if (blurRegionEditor.hidden) return;
+  if (!blurRegionController && typeof window.createRegionEditor === "function") {
+    blurRegionController = window.createRegionEditor({
+      canvas: blurRegionCanvas,
+      maxRegions: 20,
+      minSidePx: 4,
+      onChange: (next) => {
+        blurRegions = next;
+        clearError();
+        renderBlurRegions();
+      },
+      onTooSmall: () => {
+        formError.textContent = t("blurRegionTooSmall");
+        formError.hidden = false;
+      },
+      onLimit: () => {
+        formError.textContent = t("blurRegionLimit");
+        formError.hidden = false;
+      },
+    });
+  }
   try {
     const bitmap = await createImageBitmap(currentFiles[0]);
     if (request !== blurPreviewRequest || currentOperation !== "image.blur_regions") { bitmap.close(); return; }
     blurPreviewBitmap = bitmap;
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    blurRegionCanvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    blurRegionCanvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    if (blurRegionController) blurRegionController.setBitmap(bitmap, 1600);
     renderBlurRegions();
   } catch {
     if (request === blurPreviewRequest) { blurRegionEditor.hidden = true; formError.textContent = t("previewFailed"); formError.hidden = false; }
   }
 }
 
-function blurCanvasPoint(event) {
-  const rect = blurRegionCanvas.getBoundingClientRect();
+document.querySelector("#blur-region-clear").addEventListener("click", () => { blurRegions = []; renderBlurRegions(); });
+
+function destroyImageCropper() {
+  imageCropRequest += 1;
+  if (imageCropper) {
+    imageCropper.destroy();
+    imageCropper = null;
+  }
+  if (imageCropUrl) {
+    URL.revokeObjectURL(imageCropUrl);
+    imageCropUrl = null;
+  }
+  if (imageCropPreview) {
+    imageCropPreview.onload = null;
+    imageCropPreview.onerror = null;
+    imageCropPreview.removeAttribute("src");
+  }
+  if (imageCropEditor) imageCropEditor.hidden = true;
+}
+
+function loadImageCropPreview() {
+  destroyImageCropper();
+  if (currentOperation !== "image.crop" || !currentFiles.length || !canRenderImagePreview(currentFiles[0])) return;
+  const request = ++imageCropRequest;
+  imageCropEditor.hidden = false;
+  imageCropUrl = URL.createObjectURL(currentFiles[0]);
+  imageCropPreview.onload = () => {
+    if (request !== imageCropRequest || currentOperation !== "image.crop" || typeof Cropper !== "function") return;
+    imageCropper = new Cropper(imageCropPreview, {
+      viewMode: 1,
+      autoCropArea: 0.8,
+      responsive: true,
+      background: false,
+      guides: true,
+      movable: true,
+      zoomable: false,
+      scalable: false,
+      rotatable: false,
+      aspectRatio: imageCropAspectRatio,
+      crop(event) {
+        if (isSyncingImageCrop) return;
+        cropInputs[0].value = String(Math.max(0, Math.round(event.detail.x)));
+        cropInputs[1].value = String(Math.max(0, Math.round(event.detail.y)));
+        cropInputs[2].value = String(Math.max(1, Math.round(event.detail.width)));
+        cropInputs[3].value = String(Math.max(1, Math.round(event.detail.height)));
+      },
+    });
+  };
+  imageCropPreview.onerror = () => {
+    if (request === imageCropRequest) destroyImageCropper();
+  };
+  imageCropPreview.src = imageCropUrl;
+}
+
+cropInputs.forEach((input) => {
+  input.addEventListener("input", () => {
+    if (!imageCropper) return;
+    const [left, top, width, height] = cropInputs.map((el) => Number(el.value));
+    if (![left, top, width, height].every(Number.isFinite) || left < 0 || top < 0 || width < 1 || height < 1) return;
+    isSyncingImageCrop = true;
+    imageCropper.setData({ x: left, y: top, width, height });
+    isSyncingImageCrop = false;
+  });
+});
+
+cropAspectButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const raw = button.dataset.cropAspect;
+    imageCropAspectRatio = raw === "free" ? NaN : Number(raw);
+    cropAspectButtons.forEach((item) => {
+      const active = item === button;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
+    if (imageCropper) imageCropper.setAspectRatio(imageCropAspectRatio);
+  });
+});
+
+function summarizeSizes(before, after) {
+  if (!Number.isFinite(before) || !Number.isFinite(after) || before <= 0 || after < 0) return null;
+  if (after >= before) return { kind: "none", percent: 0, saved: 0 };
+  const ratio = (before - after) / before;
   return {
-    x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
-    y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    kind: ratio < 0.01 ? "tiny" : "saved",
+    percent: Math.round(ratio * 100),
+    saved: before - after,
   };
 }
 
-blurRegionCanvas.addEventListener("pointerdown", (event) => {
-  if (!blurPreviewBitmap || blurRegions.length >= 20) return;
-  blurRegionCanvas.setPointerCapture(event.pointerId);
-  blurPointerStart = blurCanvasPoint(event);
-});
-blurRegionCanvas.addEventListener("pointerup", (event) => {
-  if (!blurPointerStart || !blurPreviewBitmap) return;
-  const end = blurCanvasPoint(event);
-  const x = Math.min(blurPointerStart.x, end.x), y = Math.min(blurPointerStart.y, end.y);
-  const width = Math.abs(end.x - blurPointerStart.x), height = Math.abs(end.y - blurPointerStart.y);
-  blurPointerStart = null;
-  if (width * blurPreviewBitmap.width < 4 || height * blurPreviewBitmap.height < 4) {
-    formError.textContent = t("blurRegionTooSmall"); formError.hidden = false; return;
+function renderResultSummary(payload) {
+  const file = payload.files?.[0];
+  const summary = ["image.compress", "pdf.compress"].includes(currentOperation)
+    ? summarizeSizes(payload.input_size_bytes, file?.size_bytes)
+    : null;
+  resultSummary.hidden = !summary;
+  if (!summary) return;
+  const headline = {
+    saved: t("summarySaved").replace("{percent}", summary.percent),
+    tiny: t("summarySavedTiny"),
+    none: t("summaryNoGain"),
+  }[summary.kind];
+  resultSummary.dataset.kind = summary.kind;
+  resultSummary.style.setProperty("--saved", `${summary.kind === "saved" ? summary.percent : 0}%`);
+  resultSummaryHeadline.textContent = headline;
+  resultSummaryDetail.textContent = summary.kind === "none"
+    ? `${formatBytes(payload.input_size_bytes)} → ${formatBytes(file.size_bytes)} · ${t("summaryNoGainHint")}`
+    : t("summaryDetail")
+        .replace("{before}", formatBytes(payload.input_size_bytes))
+        .replace("{after}", formatBytes(file.size_bytes))
+        .replace("{saved}", formatBytes(summary.saved));
+}
+
+const compareOperations = ["image.resize", "image.compress", "image.upscale"];
+const compareImageTypes = /\.(png|jpe?g|webp|gif|bmp)$/i;
+let compareBeforeUrl = null;
+let compareRequest = 0;
+let compareInfo = null;
+
+function resetCompare() {
+  compareRequest += 1;
+  compareInfo = null;
+  compare.hidden = true;
+  compareBefore.removeAttribute("src");
+  compareAfter.removeAttribute("src");
+  if (compareBeforeUrl) {
+    URL.revokeObjectURL(compareBeforeUrl);
+    compareBeforeUrl = null;
   }
-  if (blurRegions.length >= 20) { formError.textContent = t("blurRegionLimit"); formError.hidden = false; return; }
-  blurRegions.push({ x, y, width, height }); clearError(); renderBlurRegions();
+}
+
+function setComparePosition(value) {
+  const position = Math.min(100, Math.max(0, Number(value) || 0));
+  compareStage.style.setProperty("--position", `${position}%`);
+  compareRange.value = String(position);
+}
+
+function updateCompareCaption() {
+  if (!compareInfo) return;
+  compareCaption.textContent = t("compareCaption")
+    .replace("{bw}", compareInfo.before.width).replace("{bh}", compareInfo.before.height)
+    .replace("{bs}", formatBytes(compareInfo.before.size))
+    .replace("{aw}", compareInfo.after.width).replace("{ah}", compareInfo.after.height)
+    .replace("{as}", formatBytes(compareInfo.after.size));
+}
+
+function loadCompareImage(image, source) {
+  return new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = source;
+  });
+}
+
+async function renderCompare(payload) {
+  if (compareInfo && compareInfo.payload === payload) {
+    updateCompareCaption();
+    return;
+  }
+  resetCompare();
+  const file = payload.files?.[0];
+  const original = currentFiles[0];
+  if (
+    !compareOperations.includes(currentOperation) || currentFiles.length !== 1 || !original
+    || !canRenderImagePreview(original) || !compareImageTypes.test(file?.name || "")
+  ) return;
+  const request = compareRequest;
+  const beforeUrl = URL.createObjectURL(original);
+  try {
+    await Promise.all([
+      loadCompareImage(compareBefore, beforeUrl),
+      loadCompareImage(compareAfter, payload.download_url),
+    ]);
+  } catch {
+    URL.revokeObjectURL(beforeUrl);
+    if (request === compareRequest) resetCompare();
+    return;
+  }
+  const sameAspect = Math.abs(
+    (compareBefore.naturalWidth / compareBefore.naturalHeight)
+      / (compareAfter.naturalWidth / compareAfter.naturalHeight) - 1,
+  ) <= 0.02;
+  if (request !== compareRequest || !sameAspect) {
+    URL.revokeObjectURL(beforeUrl);
+    if (request === compareRequest) resetCompare();
+    return;
+  }
+  compareBeforeUrl = beforeUrl;
+  compareInfo = {
+    payload,
+    before: { width: compareBefore.naturalWidth, height: compareBefore.naturalHeight, size: original.size },
+    after: { width: compareAfter.naturalWidth, height: compareAfter.naturalHeight, size: file.size_bytes },
+  };
+  compareStage.style.aspectRatio = `${compareAfter.naturalWidth} / ${compareAfter.naturalHeight}`;
+  setComparePosition(50);
+  updateCompareCaption();
+  compare.hidden = false;
+}
+
+compareRange.addEventListener("input", () => setComparePosition(compareRange.value));
+compareStage.addEventListener("pointerdown", (event) => {
+  const move = (moveEvent) => {
+    const box = compareStage.getBoundingClientRect();
+    if (box.width > 0) setComparePosition(((moveEvent.clientX - box.left) / box.width) * 100);
+  };
+  compareStage.setPointerCapture(event.pointerId);
+  move(event);
+  compareStage.addEventListener("pointermove", move);
+  const stop = () => compareStage.removeEventListener("pointermove", move);
+  compareStage.addEventListener("pointerup", stop, { once: true });
+  compareStage.addEventListener("pointercancel", stop, { once: true });
 });
-document.querySelector("#blur-region-clear").addEventListener("click", () => { blurRegions = []; renderBlurRegions(); });
 
 function renderResult(payload) {
   const file = payload.files?.[0];
   resultName.textContent = file?.name || "";
-  if (["image.compress", "pdf.compress"].includes(currentOperation)) {
-    resultName.textContent += ` — ${t("sizeComparison")
-      .replace("{before}", formatBytes(payload.input_size_bytes))
-      .replace("{after}", formatBytes(file?.size_bytes || 0))}`;
-  }
+  renderResultSummary(payload);
+  void renderCompare(payload);
   downloadButton.href = payload.download_url;
+  if (window.ToolChaining) {
+    window.ToolChaining.renderNextTools({
+      container: nextToolsBar,
+      downloadUrl: payload.download_url,
+      filename: file?.name || "",
+      currentTool: currentOperation,
+      lang: currentLanguage,
+      onSelectHomeTool: (nextTool, nextFile) => {
+        selectTool(nextTool, true);
+        showFiles([nextFile]);
+      },
+    });
+  }
 }
 
 async function pollJob(statusUrl) {
@@ -634,20 +1362,47 @@ async function pollJob(statusUrl) {
   }
 }
 
-fileInput.addEventListener("change", () => showFiles(fileInput.files));
-watermarkKind.addEventListener("change", syncWatermarkControls);
+fileInput.addEventListener("change", () => {
+  const picked = Array.from(fileInput.files || []);
+  if (appendNextSelection && fileInput.multiple && currentFiles.length) {
+    appendNextSelection = false;
+    showFiles([...currentFiles, ...picked]);
+  } else {
+    appendNextSelection = false;
+    showFiles(picked);
+  }
+});
+if (addMoreButton) {
+  addMoreButton.addEventListener("click", () => {
+    appendNextSelection = true;
+    fileInput.value = "";
+    fileInput.click();
+  });
+}
+watermarkKind.addEventListener("change", () => {
+  syncWatermarkControls();
+  syncImageWatermarkOverlay();
+});
+watermarkText.addEventListener("input", syncImageWatermarkOverlay);
 watermarkImage.addEventListener("change", () => {
   document.querySelector("#watermark-file-name").textContent = watermarkImage.files[0]?.name || "";
+  if (watermarkOverlayUrl) {
+    URL.revokeObjectURL(watermarkOverlayUrl);
+    watermarkOverlayUrl = null;
+  }
+  if (watermarkImage.files[0]) watermarkOverlayUrl = URL.createObjectURL(watermarkImage.files[0]);
+  syncImageWatermarkOverlay();
 });
 document.querySelector("#watermark-opacity").addEventListener("input", (event) => {
   document.querySelector("#watermark-opacity-value").textContent = `${event.target.value}%`;
+  syncImageWatermarkOverlay();
 });
 document.querySelector("#remove-file").addEventListener("click", () => {
   fileInput.value = "";
   showFiles([]);
 });
 document.querySelectorAll("[data-tool]").forEach((tool) => {
-  tool.addEventListener("click", () => selectTool(tool.dataset.tool));
+  tool.addEventListener("click", () => selectTool(tool.dataset.tool, true));
 });
 outputFormat.addEventListener("change", updateFormatTarget);
 languageSelect.addEventListener("change", () => applyLanguage(languageSelect.value));
@@ -680,6 +1435,14 @@ form.addEventListener("submit", async (event) => {
   if (currentOperation === "image.blur_regions" && !blurRegions.length) {
     formError.textContent = t("blurRegionRequired"); formError.hidden = false; return;
   }
+  if (currentOperation === "image.resize") {
+    const est = estimatedResizeOutput();
+    if (est && est.width && est.height && est.width * est.height > MAX_RESIZE_OUTPUT_PIXELS) {
+      formError.textContent = t("resizeTooLarge");
+      formError.hidden = false;
+      return;
+    }
+  }
   if (currentOperation === "image.editor" &&
       !document.querySelector("#editor-text").value.trim() &&
       document.querySelector("#editor-filter").value === "original" &&
@@ -710,8 +1473,13 @@ form.addEventListener("submit", async (event) => {
   }
   if (currentOperation === "image.upscale") options.scale = document.querySelector("#upscale-scale").value;
   if (currentOperation === "image.resize") {
-    if (document.querySelector("#width").value) options.width = document.querySelector("#width").value;
-    if (document.querySelector("#height").value) options.height = document.querySelector("#height").value;
+    if (resizeMode === "percent") {
+      if (resizePercentInput.value) options.percent = resizePercentInput.value;
+    } else {
+      if (resizeWidthInput.value) options.width = resizeWidthInput.value;
+      if (resizeHeightInput.value) options.height = resizeHeightInput.value;
+      options.keep_aspect = resizeLockRatio.checked;
+    }
   }
   if (currentOperation === "image.crop") {
     options.left = document.querySelector("#crop-left").value;
@@ -728,9 +1496,20 @@ form.addEventListener("submit", async (event) => {
     options.position = document.querySelector("#watermark-position").value;
     options.opacity = document.querySelector("#watermark-opacity").value;
     if (options.kind === "text") options.text = watermarkText.value;
+    if (imageWatermarkPreview) {
+      const placement = imageWatermarkPreview.getPlacement();
+      if (placement.customMoved) {
+        options.x = placement.x;
+        options.y = placement.y;
+      }
+      if (placement.scale !== 1) options.scale = placement.scale;
+    }
   }
   if (currentOperation === "image.rotate") options.degrees = document.querySelector("#degrees").value;
-  if (currentOperation === "pdf.rotate") options.degrees = document.querySelector("#degrees").value;
+  if (currentOperation === "pdf.rotate") {
+    if (Object.keys(pdfPageRotations).length > 0) options.rotations = pdfPageRotations;
+    else options.degrees = document.querySelector("#degrees").value;
+  }
   if (currentOperation === "pdf.split") options.ranges = document.querySelector("#ranges").value;
   if (currentOperation === "image.editor") {
     options.text = document.querySelector("#editor-text").value;
@@ -782,9 +1561,17 @@ resetButton.addEventListener("click", () => {
   jobSpinner.hidden = false;
   submitButton.disabled = false;
   clearError();
+  if (nextToolsBar) { nextToolsBar.hidden = true; nextToolsBar.replaceChildren(); }
+  if (window.ToolChaining) void window.ToolChaining.clearHandoff();
   updateFormatTarget();
   dropZone.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
-selectTool(new URLSearchParams(window.location.search).get('tool') === 'pdf.to_image' ? 'pdf.to_image' : currentOperation);
+const requestedTool = new URLSearchParams(window.location.search).get("tool");
+selectTool(requestedTool && operationTitles[requestedTool] ? requestedTool : currentOperation);
 applyLanguage(currentLanguage);
+if (window.ToolChaining) {
+  void window.ToolChaining.consumeHandoff().then((handoffFile) => {
+    if (handoffFile) showFiles([handoffFile]);
+  });
+}

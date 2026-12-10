@@ -14,3 +14,8 @@ form.addEventListener('submit', async event => {
   try {const response = await fetch('/api/jobs',{method:'POST',body}); const job = await response.json(); if (!response.ok) throw new Error(); while (true) {await new Promise(resolve => setTimeout(resolve,800)); const response = await fetch(job.status_url); const state = await response.json(); if (!response.ok || state.state === 'failed') throw new Error(); if (state.state === 'succeeded') {download.href = state.download_url; download.hidden = false; message.textContent = words[lang].done; break;}}} catch {message.textContent = words[lang].error;} finally {file.disabled = false; password.disabled = false; language.disabled = false; document.querySelector('#submit').disabled = false;}
 });
 translate();
+if (window.ToolChaining) {
+  void window.ToolChaining.consumeHandoff().then((handoffFile) => {
+    if (handoffFile) window.ToolChaining.populateFileInput(file, handoffFile);
+  });
+}
