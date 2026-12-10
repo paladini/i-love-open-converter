@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import functools
 import hashlib
 import html
 import math
@@ -81,6 +82,76 @@ class SummaryLimitError(Exception):
 
 MAX_SUMMARY_SENTENCES = 2_000
 MAX_SUMMARY_OUTPUT_SENTENCES = 12
+MAX_SUMMARY_CHARACTERS = 100_000
+MAX_SUMMARY_CHUNK_TOKENS = 440
+
+
+@functools.lru_cache(maxsize=1)
+def _load_summary_model(model_path: str):
+    import ctranslate2
+    import sentencepiece
+
+    path = Path(model_path)
+    tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(path / "spiece.model"))
+    translator = ctranslate2.Translator(str(path), device="cpu", inter_threads=1, intra_threads=1)
+    return tokenizer, translator
+
+
+def _summary_chunks(sentences: list[str], tokenizer) -> list[str]:
+    chunks: list[str] = []
+    current: list[str] = []
+    current_length = 0
+    for sentence in sentences:
+        tokens = tokenizer.encode(sentence, out_type=str)
+        while len(tokens) > MAX_SUMMARY_CHUNK_TOKENS:
+            if current:
+                chunks.append(tokenizer.decode(current))
+                current, current_length = [], 0
+            chunks.append(tokenizer.decode(tokens[:MAX_SUMMARY_CHUNK_TOKENS]))
+            tokens = tokens[MAX_SUMMARY_CHUNK_TOKENS:]
+        if current and current_length + len(tokens) > MAX_SUMMARY_CHUNK_TOKENS:
+            chunks.append(tokenizer.decode(current))
+            current, current_length = [], 0
+        current.extend(tokens)
+        current_length += len(tokens)
+    if current:
+        chunks.append(tokenizer.decode(current))
+    return chunks
+
+
+def _generate_summary(text: str, tokenizer, translator) -> str:
+    prompt = (
+        "Summarize the following text in the same language as the source, "
+        f"in no more than {MAX_SUMMARY_OUTPUT_SENTENCES} concise sentences. "
+        "Keep only information supported by the source:\n{text}"
+    )
+    tokens = tokenizer.encode(prompt, out_type=str)
+    result = translator.translate_batch(
+        [tokens], beam_size=2, num_hypotheses=1, max_decoding_length=128
+    )[0]
+    return tokenizer.decode(result.hypotheses[0]).strip()
+
+
+def _abstractive_summary(sentences: list[str]) -> str | None:
+    model_path = os.getenv("LOCAL_SUMMARY_MODEL_DIR")
+    if not model_path or not (Path(model_path) / "spiece.model").is_file():
+        return None
+    try:
+        tokenizer, translator = _load_summary_model(model_path)
+        pending = _summary_chunks(sentences, tokenizer)
+        for _ in range(8):
+            reduced = [_generate_summary(chunk, tokenizer, translator) for chunk in pending]
+            reduced = [summary for summary in reduced if summary]
+            if not reduced:
+                return None
+            if len(reduced) == 1:
+                return reduced[0]
+            pending = _summary_chunks(reduced, tokenizer)
+        if len(pending) != 1:
+            return None
+        return _generate_summary(pending[0], tokenizer, translator)
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return None
 
 
 def _rank_summary_sentences(sentences: list[str]) -> list[int]:
@@ -138,6 +209,7 @@ def _rank_summary_sentences(sentences: list[str]) -> list[int]:
 
 def summarize_pdf(source: Path, destination: Path) -> None:
     sentences: list[str] = []
+    text_characters = 0
     try:
         with pymupdf.open(source) as document:
             if not document.is_pdf or document.needs_pass or document.page_count < 1:
@@ -146,6 +218,9 @@ def summarize_pdf(source: Path, destination: Path) -> None:
                 raise SummaryLimitError
             for page in document:
                 page_text = page.get_text("text")
+                text_characters += len(page_text)
+                if text_characters > MAX_SUMMARY_CHARACTERS:
+                    raise SummaryLimitError
                 sentences.extend(
                     sentence.strip()
                     for sentence in re.split(r"(?<=[.!?])\s+|\n+", page_text)
@@ -157,6 +232,22 @@ def summarize_pdf(source: Path, destination: Path) -> None:
         raise InvalidPdfError from exc
     if not sentences:
         raise NoSummaryTextError
+
+    generated = _abstractive_summary(sentences)
+    if generated:
+        generated_sentences = [
+            sentence.strip()
+            for sentence in re.split(r"(?<=[.!?])\s+|\n+", generated)
+            if sentence.strip()
+        ]
+        generated = " ".join(generated_sentences[:MAX_SUMMARY_OUTPUT_SENTENCES])
+        summary = (
+            "Resumo gerado por IA local / Local AI summary. "
+            "Verifique os detalhes no original / Verify details against the source.\n\n" + generated
+        )
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(summary + "\n", encoding="utf-8")
+        return
 
     selected = _rank_summary_sentences(sentences)
     summary = "Resumo extraído / Extractive summary\n\n" + "\n\n".join(
@@ -428,19 +519,33 @@ def redact_pages(document, options: dict[str, Any]) -> None:
 
 def list_form_fields(document) -> list[dict[str, Any]]:
     fields = []
-    for page_number in range(document.page_count):
-        page = document[page_number]
-        for widget in page.widgets() or []:
+    pages = [list(page.widgets() or []) for page in document]
+    radio_groups: dict[str, list[str]] = {}
+    for page_widgets in pages:
+        for widget in page_widgets:
+            if widget.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
+                radio_groups.setdefault(widget.field_name or "", []).append(widget.on_state())
+    seen_radio_groups: set[str] = set()
+    for page_number, page_widgets in enumerate(pages):
+        for widget in page_widgets:
+            group_name = widget.field_name or ""
+            if widget.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
+                if group_name in seen_radio_groups:
+                    continue
+                seen_radio_groups.add(group_name)
             field_type = {
                 pymupdf.PDF_WIDGET_TYPE_TEXT: "text",
                 pymupdf.PDF_WIDGET_TYPE_CHECKBOX: "checkbox",
+                pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON: "radio",
+                pymupdf.PDF_WIDGET_TYPE_COMBOBOX: "combo",
+                pymupdf.PDF_WIDGET_TYPE_LISTBOX: "list",
             }.get(widget.field_type, "unsupported")
             if widget.field_flags & pymupdf.PDF_FIELD_IS_READ_ONLY:
                 field_type = "unsupported"
             value = widget.field_value
             if field_type == "checkbox":
                 value = value not in (None, "", "Off", False, 0)
-            elif field_type == "text":
+            elif field_type in {"text", "radio", "combo", "list"}:
                 value = str(value or "")
             else:
                 value = None
@@ -456,6 +561,13 @@ def list_form_fields(document) -> list[dict[str, Any]]:
                         and widget.field_flags & pymupdf.PDF_TX_FIELD_IS_MULTILINE
                     ),
                     "max_length": widget.text_maxlen if field_type == "text" else 0,
+                    "choices": (
+                        radio_groups.get(group_name, [])
+                        if field_type == "radio"
+                        else list(widget.choice_values or [])
+                        if field_type in {"combo", "list"}
+                        else []
+                    ),
                 }
             )
     return fields
@@ -482,6 +594,7 @@ def validate_form_updates(document, updates: Any) -> None:
             not isinstance(value, str)
             or len(value) > 5000
             or (field["max_length"] and len(value) > field["max_length"])
+            or (field.get("choices") and value not in field["choices"])
         ):
             raise InvalidPdfError
 
@@ -499,6 +612,118 @@ def fill_form(document, updates: list[dict[str, Any]]) -> None:
                     else ("Off" if widget.field_type == pymupdf.PDF_WIDGET_TYPE_CHECKBOX else value)
                 )
                 widget.update()
+
+
+def validate_form_fields(document, fields: Any) -> None:
+    if not isinstance(fields, list) or len(fields) > 200:
+        raise InvalidPdfError
+    existing = {
+        (widget.field_name or "").casefold()
+        for page in document
+        for widget in (page.widgets() or [])
+    }
+    names: set[str] = set()
+    supported = {"text", "checkbox", "radio", "combo", "list"}
+    for item in fields:
+        if not isinstance(item, dict) or item.get("type") not in supported:
+            raise InvalidPdfError
+        name = item.get("name")
+        page_number = item.get("page")
+        rect = item.get("rect")
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or len(name) > 100
+            or re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*", name) is None
+            or name.casefold() in existing
+            or name.casefold() in names
+            or type(page_number) is not int
+            or not 1 <= page_number <= document.page_count
+            or not isinstance(rect, list)
+            or len(rect) != 4
+            or any(type(value) not in (int, float) for value in rect)
+        ):
+            raise InvalidPdfError
+        page = document[page_number - 1]
+        box = pymupdf.Rect(*rect)
+        bounds = page.rect
+        if (
+            not all(math.isfinite(value) for value in rect)
+            or box.is_empty
+            or box.width < 12
+            or box.height < 10
+            or box.x0 < bounds.x0
+            or box.y0 < bounds.y0
+            or box.x1 > bounds.x1
+            or box.y1 > bounds.y1
+        ):
+            raise InvalidPdfError
+        choices = item.get("choices", [])
+        label = item.get("label", name)
+        if not isinstance(label, str) or not label.strip() or len(label) > 150:
+            raise InvalidPdfError
+        if item["type"] in {"combo", "list", "radio"}:
+            if (
+                not isinstance(choices, list)
+                or not 2 <= len(choices) <= 50
+                or any(
+                    not isinstance(choice, str) or not choice.strip() or len(choice) > 100
+                    for choice in choices
+                )
+                or len({choice.casefold() for choice in choices}) != len(choices)
+            ):
+                raise InvalidPdfError
+        elif choices not in (None, []):
+            raise InvalidPdfError
+        if item["type"] == "radio" and box.height < 12 * len(choices):
+            raise InvalidPdfError
+        names.add(name.casefold())
+
+
+def create_form_fields(document, fields: list[dict[str, Any]]) -> None:
+    validate_form_fields(document, fields)
+    types = {
+        "text": pymupdf.PDF_WIDGET_TYPE_TEXT,
+        "checkbox": pymupdf.PDF_WIDGET_TYPE_CHECKBOX,
+        "radio": pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON,
+        "combo": pymupdf.PDF_WIDGET_TYPE_COMBOBOX,
+        "list": pymupdf.PDF_WIDGET_TYPE_LISTBOX,
+    }
+    for item in fields:
+        page = document[item["page"] - 1]
+        display_rect = pymupdf.Rect(*item["rect"])
+        rect = display_rect * page.derotation_matrix
+        if item["type"] == "radio":
+            row_height = display_rect.height / len(item["choices"])
+            for index, choice in enumerate(item["choices"]):
+                widget = pymupdf.Widget()
+                widget.field_name = item["name"]
+                widget.field_label = item.get("label", item["name"])
+                widget.field_type = types["radio"]
+                widget.field_value = choice
+                widget.button_caption = choice
+                button_rect = pymupdf.Rect(
+                    display_rect.x0,
+                    display_rect.y0 + index * row_height,
+                    display_rect.x1,
+                    display_rect.y0 + (index + 1) * row_height,
+                )
+                widget.rect = button_rect * page.derotation_matrix
+                page.add_widget(widget)
+            continue
+        widget = pymupdf.Widget()
+        widget.field_name = item["name"]
+        widget.field_label = item.get("label", item["name"])
+        widget.field_type = types[item["type"]]
+        widget.rect = rect
+        if item["type"] in {"combo", "list"}:
+            widget.choice_values = item["choices"]
+            widget.field_value = item["choices"][0]
+        elif item["type"] == "checkbox":
+            widget.field_value = "Off"
+        else:
+            widget.field_value = ""
+        page.add_widget(widget)
 
 
 def validate_edit_options(options: dict[str, Any], page_count: int) -> None:
@@ -689,15 +914,38 @@ def _anchor_rect(
     ]
 
 
+def _coords_rect(
+    page: pymupdf.Page, nx: float, ny: float, width: float, height: float
+) -> pymupdf.Rect:
+    rect = page.rect
+    cx = rect.x0 + nx * rect.width
+    cy = rect.y0 + ny * rect.height
+    x0 = max(rect.x0, min(rect.x1 - width, cx - width / 2))
+    y0 = max(rect.y0, min(rect.y1 - height, cy - height / 2))
+    return pymupdf.Rect(x0, y0, x0 + width, y0 + height)
+
+
 def _apply_text_watermark(document, options: dict[str, Any]) -> None:
     color = _rgb_color(str(options["color"]))
-    font_size = int(options["font_size"])
+    mark_scale = float(options.get("scale", 1.0))
+    font_size = max(6, round(int(options["font_size"]) * mark_scale))
+    has_coords = "x" in options and "y" in options
     for page in document:
-        box_width = page.rect.width * 0.9
-        box_height = page.rect.height * 0.7
-        box, alignment = _anchor_rect(
-            page, str(options["position"]), box_width, box_height, margin=24
-        )
+        if has_coords:
+            box_width = min(
+                page.rect.width * 0.9, max(120.0, len(str(options["text"])) * font_size * 0.9)
+            )
+            box_height = min(page.rect.height * 0.7, max(40.0, font_size * 3.0))
+            box = _coords_rect(
+                page, float(options["x"]), float(options["y"]), box_width, box_height
+            )
+            alignment = pymupdf.TEXT_ALIGN_CENTER
+        else:
+            box_width = page.rect.width * 0.9
+            box_height = page.rect.height * 0.7
+            box, alignment = _anchor_rect(
+                page, str(options["position"]), box_width, box_height, margin=24
+            )
         written = page.insert_textbox(
             box,
             str(options["text"]),
@@ -731,16 +979,21 @@ def _apply_image_watermark(
     options: dict[str, Any],
 ) -> None:
     first_page = document[0]
+    mark_scale = float(options.get("scale", 1.0))
     max_size = (
-        max(1, round(first_page.rect.width * 0.24)),
-        max(1, round(first_page.rect.height * 0.2)),
+        max(1, round(first_page.rect.width * 0.24 * mark_scale)),
+        max(1, round(first_page.rect.height * 0.2 * mark_scale)),
     )
     image_path = output_dir / "watermark.png"
     image_size = _prepare_watermark_image(
         image_source, image_path, max_size, float(options["opacity"])
     )
+    has_coords = "x" in options and "y" in options
     for page in document:
-        box, _ = _anchor_rect(page, str(options["position"]), *image_size, margin=24)
+        if has_coords:
+            box = _coords_rect(page, float(options["x"]), float(options["y"]), *image_size)
+        else:
+            box, _ = _anchor_rect(page, str(options["position"]), *image_size, margin=24)
         page.insert_image(box, filename=str(image_path), keep_proportion=True, overlay=True)
 
 
@@ -776,6 +1029,14 @@ def _apply_page_numbers(document, options: dict[str, Any]) -> None:
             align=alignment,
             overlay=True,
         )
+
+
+def apply_pdf_compression_profile(document: Any, profile: str) -> None:
+    """Apply the selected image-recompression profile to an open PDF."""
+    if profile == "recommended":
+        document.rewrite_images(dpi_threshold=200, dpi_target=150, quality=75)
+    elif profile == "extreme":
+        document.rewrite_images(dpi_threshold=150, dpi_target=96, quality=45)
 
 
 def process_pdf(
@@ -979,6 +1240,53 @@ def process_pdf(
             document.close()
         return [destination], "application/pdf"
 
+    if operation == "pdf.compress" and len(sources) > 1:
+        outputs: list[Path] = []
+        used_names: set[str] = set()
+        profile = options.get("profile", "lossless")
+        for source, original_name in sources:
+            stem = Path(original_name).stem or "document"
+            base_name = f"{stem}-compressed"
+            candidate = f"{base_name}.pdf"
+            suffix = 2
+            while candidate.casefold() in used_names:
+                candidate = f"{base_name}-{suffix}.pdf"
+                suffix += 1
+            used_names.add(candidate.casefold())
+            document = _open_pdf(source)
+            try:
+                apply_pdf_compression_profile(document, profile)
+                destination = output_dir / candidate
+                document.save(destination, garbage=3, deflate=True, use_objstms=True)
+                outputs.append(destination)
+            finally:
+                document.close()
+        return outputs, "application/pdf"
+
+    if operation == "pdf.rotate" and len(sources) > 1:
+        outputs: list[Path] = []
+        used_names: set[str] = set()
+        degrees = int(options["degrees"])
+        for source, original_name in sources:
+            stem = Path(original_name).stem or "document"
+            base_name = f"{stem}-rotated"
+            candidate = f"{base_name}.pdf"
+            suffix = 2
+            while candidate.casefold() in used_names:
+                candidate = f"{base_name}-{suffix}.pdf"
+                suffix += 1
+            used_names.add(candidate.casefold())
+            document = _open_pdf(source)
+            try:
+                for page in document:
+                    page.set_rotation((page.rotation + degrees) % 360)
+                destination = output_dir / candidate
+                document.save(destination, garbage=3, deflate=True, use_objstms=True)
+                outputs.append(destination)
+            finally:
+                document.close()
+        return outputs, "application/pdf"
+
     if len(sources) != 1:
         raise InvalidPdfError
     source, original_name = sources[0]
@@ -990,16 +1298,29 @@ def process_pdf(
                 "pdf.to_excel": ExcelUnavailableError,
             }
             raise unavailable_errors[operation]
+    ocr_source = None
+    if operation in {"pdf.to_word", "pdf.to_excel"} and options.get("ocr"):
+        ocr_source = output_dir / "ocr-input.pdf"
+        make_searchable_pdf(source, ocr_source, options["language"])
+        source = ocr_source
     document = _open_pdf(source)
     try:
         if operation == "pdf.to_word":
             destination = output_dir / "converted.docx"
             try:
                 completed = subprocess.run(
-                    [sys.executable, "-m", "i_love_open_converter.word_worker",
-                     str(source.resolve()), str(destination.resolve())],
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    timeout=180, check=False,
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.word_worker",
+                        str(source.resolve()),
+                        str(destination.resolve()),
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=180,
+                    check=False,
                 )
                 if completed.returncode != 0 or not destination.is_file():
                     raise WordConversionError
@@ -1009,8 +1330,12 @@ def process_pdf(
                     if archive.getinfo("word/document.xml").file_size > 64 * 1024 * 1024:
                         raise WordConversionError
                     ElementTree.fromstring(archive.read("word/document.xml"))
-            except (OSError, subprocess.TimeoutExpired, zipfile.BadZipFile,
-                    ElementTree.ParseError) as exc:
+            except (
+                OSError,
+                subprocess.TimeoutExpired,
+                zipfile.BadZipFile,
+                ElementTree.ParseError,
+            ) as exc:
                 raise WordConversionError from exc
             content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             return [destination], content_type
@@ -1019,10 +1344,18 @@ def process_pdf(
             destination = output_dir / "presentation.pptx"
             try:
                 completed = subprocess.run(
-                    [sys.executable, "-m", "i_love_open_converter.powerpoint_worker",
-                     str(source.resolve()), str(destination.resolve())],
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    timeout=180, check=False,
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.powerpoint_worker",
+                        str(source.resolve()),
+                        str(destination.resolve()),
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=180,
+                    check=False,
                 )
                 if completed.returncode != 0 or not destination.is_file():
                     raise PowerPointConversionError
@@ -1030,10 +1363,13 @@ def process_pdf(
                     raise PowerPointConversionError
                 with zipfile.ZipFile(destination) as archive:
                     names = set(archive.namelist())
-                    slide_names = {name for name in names
-                                   if re.fullmatch(r"ppt/slides/slide\d+\.xml", name)}
-                    if not {"[Content_Types].xml", "ppt/presentation.xml",
-                            "ppt/slides/slide1.xml"} <= names:
+                    slide_names = {
+                        name for name in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", name)
+                    }
+                    if (
+                        not {"[Content_Types].xml", "ppt/presentation.xml", "ppt/slides/slide1.xml"}
+                        <= names
+                    ):
                         raise PowerPointConversionError
                     if len(slide_names) != document.page_count or len(names) > 10_000:
                         raise PowerPointConversionError
@@ -1043,8 +1379,13 @@ def process_pdf(
                         if archive.getinfo(name).file_size > 64 * 1024**2:
                             raise PowerPointConversionError
                         ElementTree.fromstring(archive.read(name))
-            except (OSError, subprocess.TimeoutExpired, zipfile.BadZipFile,
-                    ElementTree.ParseError, RuntimeError) as exc:
+            except (
+                OSError,
+                subprocess.TimeoutExpired,
+                zipfile.BadZipFile,
+                ElementTree.ParseError,
+                RuntimeError,
+            ) as exc:
                 raise PowerPointConversionError from exc
             content_type = (
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -1055,10 +1396,18 @@ def process_pdf(
             destination = output_dir / "extracted-data.xlsx"
             try:
                 completed = subprocess.run(
-                    [sys.executable, "-m", "i_love_open_converter.excel_worker",
-                     str(source.resolve()), str(destination.resolve())],
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    timeout=180, check=False,
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.excel_worker",
+                        str(source.resolve()),
+                        str(destination.resolve()),
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=180,
+                    check=False,
                 )
                 if completed.returncode == 3:
                     raise NoSpreadsheetDataError
@@ -1069,8 +1418,7 @@ def process_pdf(
                 with zipfile.ZipFile(destination) as archive:
                     names = set(archive.namelist())
                     worksheet_names = {
-                        name for name in names
-                        if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name)
+                        name for name in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name)
                     }
                     if not {"[Content_Types].xml", "xl/workbook.xml"} <= names:
                         raise ExcelConversionError
@@ -1083,8 +1431,13 @@ def process_pdf(
                             if archive.getinfo(name).file_size > 64 * 1024**2:
                                 raise ExcelConversionError
                             ElementTree.fromstring(archive.read(name))
-            except (OSError, subprocess.TimeoutExpired, zipfile.BadZipFile,
-                    ElementTree.ParseError, RuntimeError) as exc:
+            except (
+                OSError,
+                subprocess.TimeoutExpired,
+                zipfile.BadZipFile,
+                ElementTree.ParseError,
+                RuntimeError,
+            ) as exc:
                 raise ExcelConversionError from exc
             content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             return [destination], content_type
@@ -1092,10 +1445,18 @@ def process_pdf(
         if operation == "pdf.to_markdown":
             try:
                 completed = subprocess.run(
-                    [sys.executable, "-m", "i_love_open_converter.markdown_worker",
-                     str(source.resolve()), str(output_dir.resolve())],
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    timeout=180, check=False,
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.markdown_worker",
+                        str(source.resolve()),
+                        str(output_dir.resolve()),
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=180,
+                    check=False,
                 )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 raise MarkdownConversionError from exc
@@ -1141,6 +1502,7 @@ def process_pdf(
             return paths, "image/png"
 
         if operation == "pdf.forms":
+            create_form_fields(document, options.get("create", []))
             fill_form(document, options["updates"])
             destination = output_dir / "filled.pdf"
             document.save(destination, garbage=3, deflate=True)
@@ -1159,14 +1521,24 @@ def process_pdf(
             return [destination], "application/pdf"
 
         if operation == "pdf.rotate":
-            degrees = int(options["degrees"])
-            for page in document:
-                page.set_rotation((page.rotation + degrees) % 360)
+            rotations = options.get("rotations")
+            if rotations:
+                for page_key, angle in rotations.items():
+                    page_idx = int(page_key) - 1
+                    if 0 <= page_idx < len(document):
+                        page = document[page_idx]
+                        page.set_rotation((page.rotation + int(angle)) % 360)
+            else:
+                degrees = int(options["degrees"])
+                for page in document:
+                    page.set_rotation((page.rotation + degrees) % 360)
             destination = output_dir / "rotated.pdf"
             document.save(destination, garbage=3, deflate=True, use_objstms=True)
             return [destination], "application/pdf"
 
         if operation == "pdf.compress":
+            profile = options.get("profile", "lossless")
+            apply_pdf_compression_profile(document, profile)
             destination = output_dir / "compressed.pdf"
             document.save(destination, garbage=3, deflate=True, use_objstms=True)
             return [destination], "application/pdf"
@@ -1199,12 +1571,21 @@ def process_pdf(
                 outputs.append(destination)
             return outputs, "image/jpeg"
 
-    except (InvalidPdfError, NoOcrTextError, OcrProcessingError, MarkdownConversionError,
-            NoEmbeddedImagesError, WordConversionError, PowerPointConversionError,
-            ExcelConversionError):
+    except (
+        InvalidPdfError,
+        NoOcrTextError,
+        OcrProcessingError,
+        MarkdownConversionError,
+        NoEmbeddedImagesError,
+        WordConversionError,
+        PowerPointConversionError,
+        ExcelConversionError,
+    ):
         raise
     except Exception as exc:
         raise InvalidPdfError from exc
     finally:
         document.close()
+        if ocr_source is not None:
+            ocr_source.unlink(missing_ok=True)
     raise InvalidPdfError

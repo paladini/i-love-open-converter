@@ -1,9 +1,63 @@
 # Changelog
 
-This project follows a release-oriented changelog. Entries are added when a release is prepared; this file does not backfill unverified history.
+This changelog records user-facing changes included in each release.
 
-## Unreleased
+## [1.3.0] - 2026-12-04
 
 ### Added
 
-- Nothing yet.
+- **Continue with another tool chaining (`tool-chaining.js`):** after a job succeeds with a single PDF or image output, the result card offers context-aware next tools (Compress, Rotate, Split, Watermark, Protect for PDF; Resize, Crop, Compress, Watermark, Images to PDF for images). Clicking one loads the result directly into the target tool via client-side `IndexedDB` hand-off without extra server storage. Fixes #74.
+- **Shared visual region editor (`region-editor.js`):** extracted the interactive `<canvas>` region-drawing module from `image.blur_regions` and reused it in `/tools/pdf-redact` so users can draw redaction rectangles directly on PDF pages alongside the percentage fallback. Fixes #71.
+- **Visual watermark placement (`image.watermark` and `/tools/pdf-watermark`):** live preview with pointer/touch dragging, keyboard arrow nudging, a 3×3 snap-point grid synced with the position selector, and a size scale slider (`0.4×–2.0×`) backed by normalized `x`, `y`, and `scale` API options. Fixes #70.
+- **PDF page thumbnails grid & per-page rotation:** Split PDF (`pdf.split`) and Rotate PDF (`pdf.rotate`) now render a lazy-loaded grid of page thumbnails (`POST /api/pdf/thumbnails`, 12 pages per window via `IntersectionObserver`). Users can click/Shift+click cards to select page ranges or rotate individual pages with `↺`/`↻` buttons (`rotations` option), synced with the numeric controls. Fixes #67.
+- **Drag-and-drop file reordering:** Merge PDF (`pdf.merge`) and Images to PDF (`image.to_pdf`) now support pointer/touch drag-and-drop reordering of file cards alongside keyboard-accessible move up/down buttons, order badges (`#1`, `#2`, …), and lazy-loaded thumbnails. Fixes #68.
+- **Resize by percentage, aspect-ratio lock & presets:** `image.resize` now supports switching between **By pixels** and **By percentage** (`1–1000%`, subject to the 40 MP output limit), an aspect-ratio lock toggle (`keep_aspect`), quick size/percentage presets (`25%`, `50%`, `75%`, `150%`, `200%`, `1080p`, `720p`, `1080×1080`, `480px`), and live estimated output dimensions with pre-submit 40 MP validation. Fixes #72.
+- **Before/after comparison slider:** after Resize, Compress or Upscale of a single image, the result shows a draggable before/after slider (mouse, touch, or the keyboard-accessible range input) with dimensions and file sizes for both versions. It is skipped for batches and when the output aspect ratio differs, where an overlay would be misleading. Runs entirely in the browser with no new dependency. Fixes #69.
+- **Compression result summary:** after Compress PDF and Compress image, the result shows a ring with the percentage saved plus original → new sizes (localized EN/PT-BR). When a file cannot be reduced it says so honestly instead of showing a misleading number. Fixes #73.
+
+## [1.2.0] - 2026-11-26
+
+### Added
+
+- **Interactive visual crop (`image.crop` and `/tools/pdf-crop`):** vendored `Cropper.js` v1.6.2 locally for 100% offline visual cropping with 8 resize handles, dimmed scrim, rule-of-thirds guides, touch support, aspect ratio presets (`Free`, `1:1`, `16:9`, `4:3`), and bidirectional real-time synchronization with the existing numeric coordinate inputs.
+
+## [1.1.0] - 2026-11-26
+
+Substantial UI/UX Studio redesign inspired by iLovePDF and iLoveIMG, preserving 100% local, self-hosted operation.
+
+### Added
+
+- **Studio Workspace (`/`):** 2-column split Studio Workspace above the catalog with dynamic domain-adaptive OKLCH theming (Crimson Coral for PDF tools, Cobalt Indigo for Image tools), URL deep-linking (`?tool=`), and live active-tool SVG badge mirroring.
+- **Visual file cards & batch controls:** live image thumbnail previews, folded-corner miniature document sheets with format badges (`PDF`, `RAW`, `PSD`, `HEIC`, `SVG`), tabular file sizes, `+ Add more` batch append button, per-file `×` removal, and `↑`/`↓` ordering for PDF merges.
+- **Catalog discovery:** bespoke semantic inline SVG icons across all active PDF and image tools, unclipped wrapping category filter chips on desktop, and an instant client-side tool search bar.
+- **Universal dropzone shell:** shared drag-and-drop highlight and file drop support (`tool-shell.js`) across all dedicated `/tools/*` pages.
+
+### Changed
+
+- Unified the sticky `.site-header` (brand SVG emblem, quick `PDF` / `Images` / `All` navigation shortcuts, `100% local` pill, and `EN` / `PT` language switcher) and `.site-footer` across all 19 HTML templates.
+- Upgraded typography, contrast, `:focus-visible` outlines, `touch-action: manipulation`, and `360px` mobile responsiveness in accordance with Web Interface Guidelines.
+
+## [1.0.0] - 2026-11-23
+
+The first stable release. This release consolidates the changes shipped since v0.1.0.
+
+### Added
+
+- **PDF workflows:** local OCR, editable PDF form creation with local field suggestions, extractive and abstractive local summaries, offline Portuguese/English translation, selectable compression profiles, batch compression, and batch rotation.
+- **PDF exports:** Word, PowerPoint, Excel, Markdown, and embedded-image exports. Scanned PDFs can use local OCR before Word or Excel export; Markdown and extracted images are packaged as ZIP files.
+- **Web and document conversion:** convert local HTML and public URLs to PDF or images, and scan documents into PDFs. URL fetching is bounded to public HTTP(S) resources and the rendering worker remains offline.
+- **Image formats and tools:** convert HEIC/HEIF, camera RAW, SVG, and PSD files locally; create animated GIFs from ordered JPEGs; blur plates and user-selected regions; and add sticker overlays in the photo editor.
+- **Runtime reliability:** added native conversion smoke checks to container builds and expanded conversion-path, invalid-input, and job-matrix coverage. Added bounds and isolation for untrusted image and document processing.
+- **Project documentation:** refreshed the English and Brazilian Portuguese READMEs, added screenshots and social preview artwork, and added community health and dependency update files.
+
+### Changed
+
+- Set English as the default interface language while retaining Brazilian Portuguese.
+- Improved local PDF summary generation and PDF/image batch workflows.
+- Updated the container build to include the local summary model and runtime conversion checks.
+
+### Fixed
+
+- Hardened temporary-file access, upload limits, image decoder resource use, document conversion isolation, and public URL validation.
+- Allowed isolated workers to load packages from the active Python environment while keeping their filesystem rules limited to that runtime and each job's temporary directory.
+- Addressed conversion edge cases found during feature reviews, including image allocation limits, PDF summary ranking, and editor overlays.
