@@ -129,6 +129,156 @@ def test_home_conversion_flow_is_usable_at_360px(
             browser.close()
 
 
+def test_pdf_compression_profile_is_localized_and_submitted(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                body = request.post_data or ""
+                assert '"profile":"extreme"' in body
+                route.fulfill(
+                    status=202,
+                    json={
+                        "job_id": "compression-profile",
+                        "status_url": "/api/jobs/compression-profile",
+                    },
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "compressed.pdf", "size_bytes": 100}],
+                        "download_url": "/api/jobs/compression-profile/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            page.locator('[data-tool="pdf.compress"]').click()
+            profile = page.locator("#pdf-compression-profile")
+            expect(profile).to_be_visible()
+            expect(profile).to_have_value("lossless")
+            expect(profile.locator('option[value="lossless"]')).to_have_text("Lossless")
+            page.locator("#language").select_option("pt-BR")
+            expect(page.locator('[data-option="pdf-compression-profile"] span')).to_have_text(
+                "Perfil de compressão"
+            )
+            expect(profile.locator('option[value="recommended"]')).to_have_text("Recomendado")
+            page.locator("#language").select_option("en")
+            profile.select_option("extreme")
+            page.locator("#file-input").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-result")).to_be_visible()
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_pdf_compression_accepts_multiple_files_in_selection_order(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                body = request.post_data or ""
+                assert body.count('name="files"') == 2
+                route.fulfill(
+                    status=202,
+                    json={
+                        "job_id": "compression-batch",
+                        "status_url": "/api/jobs/compression-batch",
+                    },
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "converted-files.zip", "size_bytes": 200}],
+                        "download_url": "/api/jobs/compression-batch/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            page.locator('[data-tool="pdf.compress"]').click()
+            file_input = page.locator("#file-input")
+            assert file_input.evaluate("input => input.multiple")
+            file_input.set_input_files(
+                [
+                    {"name": "first.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes},
+                    {"name": "second.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes},
+                ]
+            )
+            expect(page.locator("#selected-file-name li").nth(0)).to_contain_text("first.pdf")
+            expect(page.locator("#selected-file-name li").nth(1)).to_contain_text("second.pdf")
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-result")).to_be_visible()
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_pdf_rotation_batch_preserves_selection_order(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                body = request.post_data or ""
+                assert '"degrees":"180"' in body
+                assert body.count('name="files"') == 2
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "rotation-batch", "status_url": "/api/jobs/rotation-batch"},
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "converted-files.zip", "size_bytes": 200}],
+                        "download_url": "/api/jobs/rotation-batch/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            page.locator('[data-tool="pdf.rotate"]').click()
+            file_input = page.locator("#file-input")
+            assert file_input.evaluate("input => input.multiple")
+            page.locator("#degrees").select_option("180")
+            file_input.set_input_files(
+                [
+                    {"name": "first.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes},
+                    {"name": "second.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes},
+                ]
+            )
+            expect(page.locator("#selected-file-name li").nth(0)).to_contain_text("first.pdf")
+            expect(page.locator("#selected-file-name li").nth(1)).to_contain_text("second.pdf")
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-result")).to_be_visible()
+        finally:
+            context.close()
+            browser.close()
+
+
 @pytest.mark.parametrize(
     ("tool", "operation"),
     [
@@ -137,9 +287,7 @@ def test_home_conversion_flow_is_usable_at_360px(
     ],
 )
 @pytest.mark.parametrize("language", ["pt-BR", "en"])
-def test_public_url_conversion_controls_are_usable_at_360px(
-    settings, tool, operation, language
-):
+def test_public_url_conversion_controls_are_usable_at_360px(settings, tool, operation, language):
     done_text = (
         "Seu PDF est\u00e1 pronto."
         if operation == "html.to_pdf" and language == "pt-BR"
@@ -189,6 +337,62 @@ def test_public_url_conversion_controls_are_usable_at_360px(
             expect(page.locator("#message")).to_have_text(done_text, timeout=5000)
             expect(page.locator("#download")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_studio_workspace_switches_domain_theme_and_renders_visual_file_cards(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        try:
+            page.goto(base_url, wait_until="networkidle")
+            panel = page.locator("#converter-panel")
+            expect(panel).to_have_attribute("data-domain", "image")
+            expect(page.locator("#active-domain-pill")).to_have_text("Images")
+
+            page.locator('[data-tool="pdf.merge"]').click()
+            expect(panel).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#active-domain-pill")).to_have_text("PDF")
+
+            page.locator("#file-input").set_input_files(
+                [
+                    {"name": "alpha.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes},
+                    {"name": "beta.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes},
+                ]
+            )
+            cards = page.locator("#selected-file-name li")
+            expect(cards).to_have_count(2)
+            expect(cards.nth(0).locator(".file-card-badge")).to_have_text("PDF")
+            expect(cards.nth(0)).to_contain_text("alpha.pdf")
+            expect(page.locator("#add-more-files")).to_be_visible()
+
+            cards.nth(0).locator("[data-remove-index]").click()
+            expect(cards).to_have_count(1)
+            expect(cards.nth(0)).to_contain_text("beta.pdf")
+
+            search = page.locator("[data-catalog-search]")
+            expect(search).to_be_visible()
+            search.fill("Markdown")
+            visible_cards = page.locator(".tool-card:visible")
+            expect(visible_cards).to_have_count(1)
+            expect(visible_cards.first).to_contain_text("Markdown")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_dedicated_tool_page_supports_dropzone_shell_and_svg_brand(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        try:
+            page.goto(f"{base_url}/tools/pdf-to-markdown", wait_until="networkidle")
+            expect(page.locator(".brand-mark svg")).to_be_visible()
+            assert page.evaluate("Boolean(window.__ilovepdfDropzoneReady)")
         finally:
             context.close()
             browser.close()

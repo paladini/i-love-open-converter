@@ -1,17 +1,20 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f8f8f5">
-    <title>{% if tool == 'watermark' %}Marca d’água{% else %}Números de página{% endif %} · I Love Open Converter</title>
+    <meta name="theme-color" content="#f9f8f5">
+    <title>PDF tool · I Love Open Converter</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/css/app.css') }}">
+    <script defer src="{{ url_for('static', path='/js/watermark-preview.js') }}"></script>
+    <script defer src="{{ url_for('static', path='/js/tool-chaining.js') }}"></script>
     <script defer src="{{ url_for('static', path='/js/pdf-tool.js') }}"></script>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="/" aria-label="I Love Open Converter — início"><span class="brand-mark" aria-hidden="true">✓</span><span class="brand-name">I Love <strong>Open Converter</strong></span></a>
-      <div class="header-actions"><span class="privacy-badge"><span class="status-dot"></span>100% local</span><label class="language-picker"><span class="sr-only">Idioma</span><select id="language" aria-label="Idioma"><option value="pt-BR">PT</option><option value="en">EN</option></select></label></div>
+      <a class="brand" href="/" aria-label="I Love Open Converter — início"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M8.4 17.2 14.7 23l9-12" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.6 19.3 6l4.1-.1 1.5 3.8 3.5 2.2-.9 4 1 4-3.5 2.3-1.4 3.8-4.1-.1-3.4 2.3-3.3-2.3-4.1.1-1.4-3.8-3.5-2.3 1-4-.9-4 3.5-2.2 1.5-3.8 4.1.1L16 3.6Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span><span class="brand-name">I Love <strong>Open Converter</strong></span></a>
+      <nav class="header-nav" aria-label="Tool shortcuts"><a class="header-nav-link" href="/#pdf-tools-heading" data-domain-link="pdf"><span class="nav-dot nav-dot-pdf" aria-hidden="true"></span><span>PDF</span></a><a class="header-nav-link" href="/#image-tools-heading" data-domain-link="image"><span class="nav-dot nav-dot-image" aria-hidden="true"></span><span data-pt="Imagens" data-en="Images">Imagens</span></a><a class="header-nav-link" href="/#tools-title"><span data-pt="Todas" data-en="All">Todas</span></a></nav>
+      <div class="header-actions"><span class="privacy-badge"><span class="status-dot"></span>100% local</span><label class="language-picker"><span class="sr-only">Idioma</span><select id="language" aria-label="Idioma"><option value="en">EN</option><option value="pt-BR">PT</option></select></label></div>
     </header>
     <main class="pdf-tool" data-tool="{{ tool }}" data-max-file-mb="{{ max_file_size_mb }}">
       <nav class="breadcrumbs"><a href="/" data-pt="Todas as ferramentas" data-en="All tools">Todas as ferramentas</a><span aria-hidden="true">›</span><span>PDF</span></nav>
@@ -29,6 +32,7 @@
           <label id="watermark-image-field" class="image-upload-option" hidden><span data-pt="Imagem da marca d’água (PNG, JPG ou WebP)" data-en="Watermark image (PNG, JPG, or WebP)">Imagem da marca d’água (PNG, JPG ou WebP)</span><input id="watermark-image" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"></label>
           <div id="image-picked" class="image-picked" hidden><span id="image-picked-name"></span><button id="remove-watermark-image" class="secondary-button" type="button" data-pt="Remover imagem" data-en="Remove image">Remover imagem</button></div>
           <div class="option-grid common-options"><label><span data-pt="Posição" data-en="Position">Posição</span><select id="position"><option value="center">Centro</option><option value="top_left">Superior esquerdo</option><option value="top_center">Superior central</option><option value="top_right">Superior direito</option><option value="center_left">Centro esquerdo</option><option value="center_right">Centro direito</option><option value="bottom_left">Inferior esquerdo</option><option value="bottom_center">Inferior central</option><option value="bottom_right">Inferior direito</option></select></label><label><span data-pt="Opacidade" data-en="Opacity">Opacidade</span><input id="opacity" type="range" min="0.1" max="1" step="0.1" value="0.3"><output id="opacity-value">30%</output></label></div>
+          <div class="wm-preview-panel" id="pdf-watermark-preview" hidden></div>
           {% else %}
           <div class="option-grid"><label><span data-pt="Posição" data-en="Position">Posição</span><select id="position"><option value="bottom_center">Inferior central</option><option value="bottom_left">Inferior esquerdo</option><option value="bottom_right">Inferior direito</option><option value="top_left">Superior esquerdo</option><option value="top_center">Superior central</option><option value="top_right">Superior direito</option></select></label><label><span data-pt="Formato" data-en="Format">Formato</span><select id="number-format"><option value="number">1</option><option value="number_total">1 / total</option><option value="page_number_total">Página 1 de total</option></select></label><label><span data-pt="Número inicial" data-en="Starting number">Número inicial</span><input id="start" type="number" min="1" max="999999" value="1"></label><label><span data-pt="Fonte" data-en="Font">Fonte</span><select id="font"><option value="helv">Helvetica</option><option value="tiro">Times</option><option value="cour">Courier</option></select></label><label><span data-pt="Tamanho" data-en="Size">Tamanho</span><input id="font-size" type="number" min="8" max="48" value="12"></label><label><span data-pt="Cor" data-en="Color">Cor</span><input id="color" type="color" value="#000000"></label></div>
           {% endif %}
@@ -40,6 +44,6 @@
       </form>
       <p class="local-note tool-local-note">Seus arquivos são processados no servidor que você controla.</p>
     </main>
-    <footer class="site-footer"><span>© I Love Open Converter</span><span>Seu espaço. Seus arquivos. Sem complicação.</span><span class="footer-license">AGPL-3.0</span></footer>
+    <footer class="site-footer"><span>© I Love Open Converter</span><span data-pt="Seu espaço. Seus arquivos. Sem complicação." data-en="Your space. Your files. No fuss.">Seu espaço. Seus arquivos. Sem complicação.</span><span class="footer-license">AGPL-3.0</span></footer>
   </body>
 </html>
