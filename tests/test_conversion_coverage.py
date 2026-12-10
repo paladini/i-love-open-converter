@@ -223,6 +223,8 @@ FORM_OPTION_OPERATIONS = {
     ("index.html", "watermark-opacity"): {"image.watermark"},
     ("index.html", "width"): {"image.resize", "image.from_svg"},
     ("index.html", "height"): {"image.resize", "image.from_svg"},
+    ("index.html", "resize-percent"): {"image.resize"},
+    ("index.html", "resize-lock-ratio"): {"image.resize"},
     ("index.html", "crop-left"): {"image.crop"},
     ("index.html", "crop-top"): {"image.crop"},
     ("index.html", "crop-width"): {"image.crop"},
@@ -287,7 +289,7 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-translate.html", "direction"): {"pdf.translate"},
 }
 
-NON_OPTION_FORM_CONTROLS = {"language", "url", "page-input"}
+NON_OPTION_FORM_CONTROLS = {"language", "url", "page-input", "compare-range"}
 
 RASTER_INPUTS = ("JPEG", "PNG", "static GIF", "WebP", "BMP", "TIFF")
 GENERIC_RASTER_OUTPUTS = ("JPEG", "PNG", "WebP", "static GIF")

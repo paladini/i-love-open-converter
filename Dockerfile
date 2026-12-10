@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jre AS verapdf-installer
+FROM eclipse-temurin:25-jre AS verapdf-installer
 RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY docker/verapdf-install.xml /tmp/verapdf-install.xml
 RUN curl -fsSL -o /tmp/verapdf.zip https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip \
@@ -77,7 +77,7 @@ RUN python -m pip install --no-cache-dir --disable-pip-version-check \
     && RAWPY_USE_SYSTEM_LIBRAW=1 python -m pip wheel --no-deps --no-build-isolation --wheel-dir /tmp/rawpy-wheel . \
     && ldd /usr/local/lib/libraw_r.so
 
-FROM --platform=$BUILDPLATFORM python:3.12-slim AS summary-model-builder
+FROM --platform=$BUILDPLATFORM python:3.13-slim AS summary-model-builder
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir --disable-pip-version-check \
