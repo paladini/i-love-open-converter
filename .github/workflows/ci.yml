@@ -25,6 +25,9 @@ jobs:
       - run: uv sync --all-groups --locked
       - run: uv run playwright install --with-deps chromium
       - run: uv run ruff check .
+      - name: Test container publishing script
+        shell: pwsh
+        run: ./scripts/test-publish-container.ps1
       - name: Check formatting for changed Python files
         shell: bash
         run: |

@@ -1,9 +1,7 @@
 [CmdletBinding()]
-# Run after the GitHub release workflow publishes the matching -arm64 tag to GHCR.
-# This builds amd64 locally, copies both architectures to Docker Hub, and creates manifests.
 param(
-    [Parameter()]
-    [string]$Version = "1.1.0",
+    [Parameter(Mandatory)]
+    [string]$Version,
 
     [Parameter()]
     [string]$DockerHubImage = "paladini/i-love-open-converter",
@@ -18,56 +16,67 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') {
     throw "Version must use semantic versioning, for example 1.0.0."
 }
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
-$localImage = "i-love-open-converter:publish-$Version"
-$arm64Source = $GitHubImage + ":" + $Version + "-arm64"
-$minorVersion = ($Version.Split('.')[0..1] -join '.')
-$releaseTags = @($Version, $minorVersion, "latest")
-
-function Invoke-Docker {
-    param([Parameter(Mandatory)][string[]]$Arguments)
-    & docker @Arguments
+function Get-ImageManifest {
+    param([Parameter(Mandatory)][string]$Image)
+    $output = & docker buildx imagetools inspect $Image --format '{{json .Manifest}}'
     if ($LASTEXITCODE -ne 0) {
-        throw "Docker command failed: docker $($Arguments -join ' ')"
+        throw "Could not inspect image: $Image"
+    }
+    $manifest = ($output -join "`n") | ConvertFrom-Json
+    if (-not $manifest.digest -or -not $manifest.manifests) {
+        throw "Expected a multi-platform image index: $Image"
+    }
+    foreach ($architecture in @("amd64", "arm64")) {
+        $entries = @($manifest.manifests | Where-Object {
+            $_.platform.os -eq "linux" -and $_.platform.architecture -eq $architecture
+        })
+        if ($entries.Count -ne 1 -or -not $entries[0].digest) {
+            throw "Expected exactly one linux/$architecture image in $Image"
+        }
+    }
+    return $manifest
+}
+
+function Assert-SamePlatforms {
+    param($Expected, $Actual, [string]$Image)
+    foreach ($architecture in @("amd64", "arm64")) {
+        $expectedEntry = $Expected.manifests | Where-Object {
+            $_.platform.os -eq "linux" -and $_.platform.architecture -eq $architecture
+        }
+        $actualEntry = $Actual.manifests | Where-Object {
+            $_.platform.os -eq "linux" -and $_.platform.architecture -eq $architecture
+        }
+        if ($expectedEntry.digest -ne $actualEntry.digest) {
+            throw "linux/$architecture digest does not match the GHCR image: $Image"
+        }
     }
 }
 
-# Check for the CI-validated native ARM image before publishing any Docker Hub tags.
-Invoke-Docker -Arguments @("buildx", "imagetools", "inspect", $arm64Source)
-
-# Build and run the Dockerfile's offline smoke checks on the local native architecture.
-Invoke-Docker -Arguments @(
-    "buildx", "build", "--platform", "linux/amd64", "--load",
-    "--tag", $localImage, $repoRoot
-)
-
-$architecture = (& docker image inspect $localImage --format '{{.Architecture}}').Trim()
-if ($LASTEXITCODE -ne 0 -or $architecture -ne "amd64") {
-    throw "Expected the local image to be amd64; got '$architecture'."
+function Copy-Image {
+    param([string]$Source, [string]$Destination)
+    & docker buildx imagetools create --tag $Destination $Source
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not copy $Source to $Destination"
+    }
 }
 
-foreach ($tag in $releaseTags) {
-    $amd64Tag = $DockerHubImage + ":" + $tag + "-amd64"
-    Invoke-Docker -Arguments @("image", "tag", $localImage, $amd64Tag)
-    Invoke-Docker -Arguments @("push", $amd64Tag)
+# The release workflow builds and smoke-tests both native architectures in GHCR.
+# Pin the source digest so a moving tag cannot change the image during copying.
+$source = Get-ImageManifest -Image "${GitHubImage}:${Version}"
+$sourceByDigest = "${GitHubImage}@$($source.digest)"
+$versionTag = "${DockerHubImage}:${Version}"
+Copy-Image -Source $sourceByDigest -Destination $versionTag
+$copied = Get-ImageManifest -Image $versionTag
+Assert-SamePlatforms -Expected $source -Actual $copied -Image $versionTag
+
+# Promote only the verified version image to the moving tags.
+$minorVersion = ($Version.Split('.')[0..1] -join '.')
+$verifiedSource = "${DockerHubImage}@$($copied.digest)"
+foreach ($tag in @($minorVersion, "latest")) {
+    $destination = "${DockerHubImage}:${tag}"
+    Copy-Image -Source $verifiedSource -Destination $destination
+    $actual = Get-ImageManifest -Image $destination
+    Assert-SamePlatforms -Expected $source -Actual $actual -Image $destination
 }
 
-# Copy the CI-built ARM image through the local Docker CLI so Docker Hub receives its layers.
-Invoke-Docker -Arguments @("pull", "--platform", "linux/arm64", $arm64Source)
-foreach ($tag in $releaseTags) {
-    $arm64Tag = $DockerHubImage + ":" + $tag + "-arm64"
-    Invoke-Docker -Arguments @("image", "tag", $arm64Source, $arm64Tag)
-    Invoke-Docker -Arguments @("push", $arm64Tag)
-}
-
-# Publish universal tags that select the right native architecture for each Docker user.
-foreach ($tag in $releaseTags) {
-    $manifestTag = $DockerHubImage + ":" + $tag
-    Invoke-Docker -Arguments @(
-        "buildx", "imagetools", "create", "--tag", $manifestTag,
-        ($DockerHubImage + ":" + $tag + "-amd64"),
-        ($DockerHubImage + ":" + $tag + "-arm64")
-    )
-}
-
-Write-Host "Published Docker Hub multi-platform tags for $DockerHubImage version $Version."
+Write-Host "Published and verified Docker Hub multi-platform tags for $DockerHubImage version $Version."
