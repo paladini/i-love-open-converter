@@ -56,4 +56,5 @@ $global:dockerCalls = @()
 $failed = $false
 try { & $script -Version "1.2" } catch { $failed = $true }
 if (-not $failed -or $global:dockerCalls.Count -ne 0) { throw "Invalid versions must fail before calling Docker." }
+$global:LASTEXITCODE = 0
 Write-Host "Container publishing script checks passed."
