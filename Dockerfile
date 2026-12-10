@@ -71,7 +71,7 @@ RUN curl -fsSL -o rawpy.tar.gz https://files.pythonhosted.org/packages/84/17/d9b
     && mkdir rawpy-source \
     && tar -xzf rawpy.tar.gz --strip-components=1 -C rawpy-source
 RUN python -m pip install --no-cache-dir --disable-pip-version-check \
-        "numpy==2.5.5" "Cython==3.3.1" "setuptools==80.9.0" "wheel==0.45.1" "cmake==4.2.0" \
+        "numpy==2.5.5" "Cython==3.3.2" "setuptools==84.2.1" "wheel==0.48.0" "cmake==4.5.1" \
     && mkdir /tmp/rawpy-wheel \
     && cd /tmp/rawpy-source \
     && RAWPY_USE_SYSTEM_LIBRAW=1 python -m pip wheel --no-deps --no-build-isolation --wheel-dir /tmp/rawpy-wheel . \
@@ -81,9 +81,9 @@ FROM --platform=$BUILDPLATFORM python:3.13-slim AS summary-model-builder
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir --disable-pip-version-check \
-    --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
+    --index-url https://download.pytorch.org/whl/cpu "torch==2.15.0+cpu"
 RUN python -m pip install --no-cache-dir --disable-pip-version-check \
-    "ctranslate2==4.9.0" "sentencepiece==0.2.3" "transformers==4.57.1"
+    "ctranslate2==4.9.2" "sentencepiece==0.2.3" "transformers==5.27.0"
 RUN ct2-transformers-converter \
         --model google/flan-t5-small \
         --revision 0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab \
@@ -102,7 +102,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 COPY pyproject.toml uv.lock README.md README.pt-BR.md LICENSE THIRD_PARTY_NOTICES.md ./
 COPY licenses ./licenses
 COPY docker/install_translation_models.py /tmp/install_translation_models.py
