@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Add verifier-backed coverage and exact five-minute expiry behavior to T3. - hash: 93465ee83d6b
+**Amended**: 2026-12-13 - Close T3 after the exact handoff-boundary fix and 177 affected browser tests pass. - hash: 5e70ab34844d
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -88,8 +88,8 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 - [x] Queued/processing status, failure with retained input and retry, and the existing operation/form values remain intact on home and dedicated routes.
 - [x] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a handoff is consumed once before (but not at) its five-minute expiry, and failed staging leaves both manual-download and destination-upload actions usable.
 - [x] File fetches and uploads remain same-origin, the handoff destination field receives the selected output, and stale records are rejected and cleared when checked.
-- [ ] Recognized-query selection proves its domain, accepted formats, and options; dedicated completion and queued states prove the start-another action and accessible status semantics; the integrated journey proves accepted formats and the submitted operation.
-- [x] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs` (175 passed in 82.51s)
+- [x] Recognized-query selection proves its domain, accepted formats, and options; dedicated completion and queued states prove the start-another action and accessible status semantics; the integrated journey proves accepted formats and the submitted operation.
+- [x] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs` (177 passed in 90.40s)
 
 #### T4: Keep the completion flow clear on small screens
 
