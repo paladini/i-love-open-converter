@@ -350,8 +350,17 @@ const operationTitles = {
   "pdf.compress": "compressPdfTitle", "pdf.to_image": "pdfToImageTitle", "image.to_pdf": "imageToPdfTitle",
 };
 
+function showToolChooser() {
+  if (converterPanel) converterPanel.hidden = true;
+  document.querySelectorAll("[data-tool]").forEach((tool) => {
+    tool.classList.remove("active");
+    tool.setAttribute("aria-pressed", "false");
+  });
+}
+
 function selectTool(operation, userInitiated = false) {
   if (!operationTitles[operation]) operation = "image.convert";
+  if (converterPanel) converterPanel.hidden = false;
   if (currentOperation !== operation) {
     clearInterval(pollTimer);
     jobStatus.hidden = true;
@@ -1404,6 +1413,9 @@ document.querySelector("#remove-file").addEventListener("click", () => {
 document.querySelectorAll("[data-tool]").forEach((tool) => {
   tool.addEventListener("click", () => selectTool(tool.dataset.tool, true));
 });
+document.querySelectorAll("[data-starter-tool]").forEach((starter) => {
+  starter.addEventListener("click", () => selectTool(starter.dataset.starterTool, true));
+});
 outputFormat.addEventListener("change", updateFormatTarget);
 languageSelect.addEventListener("change", () => applyLanguage(languageSelect.value));
 document.querySelector("#upscale-scale").addEventListener("change", () => void updateUpscaleDimensions());
@@ -1568,7 +1580,8 @@ resetButton.addEventListener("click", () => {
 });
 
 const requestedTool = new URLSearchParams(window.location.search).get("tool");
-selectTool(requestedTool && operationTitles[requestedTool] ? requestedTool : currentOperation);
+if (requestedTool && operationTitles[requestedTool]) selectTool(requestedTool);
+else showToolChooser();
 applyLanguage(currentLanguage);
 if (window.ToolChaining) {
   void window.ToolChaining.consumeHandoff().then((handoffFile) => {

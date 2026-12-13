@@ -45,9 +45,9 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Tests**: e2e
 **Gate**: quick
 **Done when**:
-- [ ] No recognized tool query shows no active tool card and no image upload controls; each of the four starter actions selects or opens its named existing tool.
-- [ ] A recognized `tool` query and a catalog selection show the matching existing form, file types, options, and domain theme.
-- [ ] Gate passes: `uv run pytest tests/test_mobile_ui.py -vv -rs -k "neutral_chooser"`
+- [x] No recognized tool query shows no active tool card and no image upload controls; each of the four starter actions selects or opens its named existing tool.
+- [x] A recognized `tool` query and a catalog selection show the matching existing form, file types, options, and domain theme.
+- [x] Gate passes: `uv run pytest tests/test_mobile_ui.py -vv -rs -k "neutral_chooser"`
 
 #### T2: Find tools by task language and recover from empty results
 
@@ -188,7 +188,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_guided_file_transfer_is_same_
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** pending implementation
+**Walked:** T1 neutral chooser implemented; focused chooser test and all `test_mobile_ui.py` tests passed. T2-T5 remain.
 **Blocked:** none
-**Tried:** spec and design validation, independent cold review, code/test-contract research
-**Need:** user approval of this task plan before implementation
+**Tried:** spec and design validation, independent cold review, code/test-contract research, T1 browser tests, desktop and 360 px visual review
+**Need:** begin T2 after committing T1

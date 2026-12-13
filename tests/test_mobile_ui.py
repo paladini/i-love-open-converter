@@ -54,8 +54,8 @@ def _serve_app(settings):
 @pytest.mark.parametrize(
     ("language", "guide_title", "succeeded_text", "download_text"),
     [
-        ("pt-BR", "Comece em três passos", "Seus arquivos estão prontos.", "Baixar arquivo"),
-        ("en", "Get started in three steps", "Your files are ready.", "Download file"),
+        ("pt-BR", "O que você precisa fazer?", "Seus arquivos estão prontos.", "Baixar arquivo"),
+        ("en", "What do you need to do?", "Your files are ready.", "Download file"),
     ],
 )
 def test_home_conversion_flow_is_usable_at_360px(
@@ -102,6 +102,7 @@ def test_home_conversion_flow_is_usable_at_360px(
             page.route("**/api/jobs**", stub_job_api)
             page.goto(base_url, wait_until="networkidle")
             page.locator("#language").select_option(language)
+            page.locator('[data-tool="image.convert"]').click()
 
             expect(page.locator("#first-use-title")).to_have_text(guide_title)
             expect(page.locator("#converter-title")).to_be_visible()
@@ -124,6 +125,64 @@ def test_home_conversion_flow_is_usable_at_360px(
             with page.expect_download() as download_info:
                 download_link.click()
             assert download_info.value.suggested_filename == "review.gif"
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_home_shows_neutral_chooser_and_starter_actions(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+
+        try:
+            page.goto(base_url, wait_until="networkidle")
+            expect(page.locator("#first-use-title")).to_have_text("What do you need to do?")
+            expect(page.locator("#converter-panel")).to_be_hidden()
+            expect(page.locator(".tool-card.active")).to_have_count(0)
+            expect(page.locator("#file-input")).to_be_hidden()
+
+            page.goto(f"{base_url}/?tool=not-a-real-tool", wait_until="networkidle")
+            expect(page.locator("#converter-panel")).to_be_hidden()
+            expect(page.locator(".tool-card.active")).to_have_count(0)
+
+            compress_pdf = page.locator('[data-starter-tool="pdf.compress"]')
+            merge_pdf = page.locator('[data-starter-tool="pdf.merge"]')
+            compress_image = page.locator('[data-starter-tool="image.compress"]')
+            pdf_to_word = page.locator('.starter-action[href="/tools/pdf-to-word"]')
+            for action in (compress_pdf, merge_pdf, compress_image, pdf_to_word):
+                expect(action).to_be_visible()
+
+            compress_pdf.click()
+            expect(page.locator("#converter-panel")).to_be_visible()
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
+            expect(page.locator("#pdf-compression-profile")).to_be_visible()
+
+            merge_pdf.click()
+            expect(page.locator("#converter-title")).to_have_text("Merge PDF")
+            expect(page.locator("#file-input")).to_have_js_property("multiple", True)
+
+            compress_image.click()
+            expect(page.locator("#converter-title")).to_have_text("Compress image")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "image")
+            expect(page.locator("#file-input")).to_have_attribute("multiple", "")
+
+            page.locator('[data-tool="pdf.compress"]').click()
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
+            expect(page.locator("#pdf-compression-profile")).to_be_visible()
+
+            page.goto(f"{base_url}/?tool=pdf.compress", wait_until="networkidle")
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_be_visible()
+            expect(page.locator("#pdf-compression-profile")).to_be_visible()
+
+            pdf_to_word.click()
+            expect(page).to_have_url(f"{base_url}/tools/pdf-to-word")
         finally:
             context.close()
             browser.close()
