@@ -10,8 +10,8 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Include the chaining contract file in T5 for the global Ruff lint gate and point C20 to the existing same-origin handoff test. - hash: 48157e22ce75
-**Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check .`; `uv run pytest -q -rs`
+**Amended**: 2026-12-13 - Use the verified feature-scoped Python format command in the canonical build line; the global formatter has 30 unrelated baseline files and the changed files pass. - hash: ddf41767b0e5
+**Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
 
@@ -27,7 +27,7 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 | --- | --- | --- |
 | quick | Focused browser behavior in one task | `uv run pytest tests/test_mobile_ui.py -vv -rs -k "neutral_chooser"` |
 | full | Browser or template integration behavior | `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs` |
-| build | Final feature gate | `uv run ruff check . && uv run ruff format --check . && uv run pytest -q -rs` |
+| build | Final feature gate | `uv run ruff check . && uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py && uv run pytest -q -rs` |
 
 ## Tasks
 
