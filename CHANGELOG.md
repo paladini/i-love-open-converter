@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Fixed
+
+- Quick start and `compose.yaml` now default to image 1.3.1.
+
 ## [1.3.1] - 2026-12-10
 
 ### Changed
