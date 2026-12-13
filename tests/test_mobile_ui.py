@@ -188,6 +188,79 @@ def test_home_shows_neutral_chooser_and_starter_actions(settings):
             browser.close()
 
 
+def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_results(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        requests = []
+
+        try:
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#language").select_option("pt-BR")
+            initial_requests = list(requests)
+            search = page.locator("[data-catalog-search]")
+
+            search.fill("diminuir tamanho")
+            expect(page.locator('[data-tool="pdf.compress"]')).to_be_visible()
+            expect(page.locator('[data-tool="image.compress"]')).to_be_visible()
+            expect(page.locator("#catalog-result-count")).to_contain_text("2")
+
+            search.fill("juntar PDF")
+            expect(page.locator('[data-tool="pdf.merge"]')).to_be_visible()
+            expect(page.locator(".tool-card:visible")).to_have_count(1)
+
+            page.locator(".category-chip[data-category='organize']").click()
+            expect(page.locator(".category-chip[data-category='organize']")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute("aria-pressed", "false")
+            assert page.locator(".category-chip").evaluate_all(
+                "chips => chips.every(chip => ['true', 'false'].includes(chip.getAttribute('aria-pressed')))"
+            )
+            expect(page.locator("#catalog-result-count")).to_contain_text("1")
+
+            page.locator(".category-chip[data-category='all']").click()
+            page.locator("#language").select_option("en")
+            search.fill("remove background")
+            expect(page.locator('[data-tool="image.remove_background"]')).to_be_visible()
+            expect(page.locator(".tool-card:visible")).to_have_count(1)
+
+            search.fill("a tool name that does not exist")
+            expect(page.locator("#empty-category")).to_be_visible()
+            expect(page.locator("#empty-category")).to_contain_text("No tools match")
+            recovery = page.get_by_role("button", name="Clear search and filters")
+            expect(recovery).to_be_visible()
+            expect(page.locator("#catalog-result-count")).to_have_attribute("aria-live", "polite")
+
+            recovery.click()
+            expect(search).to_have_value("")
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#empty-category")).to_be_hidden()
+            expect(page.locator(".tool-card:visible").first).to_be_visible()
+            assert requests == initial_requests
+
+            search.focus()
+            page.keyboard.press("Tab")
+            focused_category = page.evaluate("document.activeElement.dataset.category")
+            assert focused_category == "all"
+            assert page.evaluate("document.activeElement.matches(':focus-visible')")
+            for _ in range(14):
+                page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement.classList.contains('tool-card')")
+            assert page.evaluate("document.activeElement.matches(':focus-visible')")
+
+            page.goto(base_url, wait_until="networkidle")
+            for _ in range(12):
+                if page.evaluate("document.activeElement?.getAttribute('data-starter-tool')") == "pdf.compress":
+                    break
+                page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement?.getAttribute('data-starter-tool')") == "pdf.compress"
+            assert page.evaluate("document.activeElement.matches(':focus-visible')")
+        finally:
+            context.close()
+            browser.close()
+
+
 def test_pdf_compression_profile_is_localized_and_submitted(settings, pdf_bytes):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()

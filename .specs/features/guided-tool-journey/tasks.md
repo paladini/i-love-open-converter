@@ -63,10 +63,10 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Tests**: e2e
 **Gate**: full
 **Done when**:
-- [ ] PT-BR `diminuir tamanho` and `juntar PDF`, and English `remove background`, find matching existing tools without a network request.
-- [ ] Empty results show a localized recovery control; activating it clears search and sets the All category chip to `aria-pressed="true"`.
-- [ ] Every category chip exposes its selected state, result-count changes are announced, and keyboard focus remains visible and usable.
-- [ ] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_conversion_coverage.py -vv -rs`
+- [x] PT-BR `diminuir tamanho` and `juntar PDF`, and English `remove background`, find matching existing tools without a network request.
+- [x] Empty results show a localized recovery control; activating it clears search and sets the All category chip to `aria-pressed="true"`.
+- [x] Every category chip exposes its selected state, result-count changes are announced, and keyboard focus remains visible and usable.
+- [x] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_conversion_coverage.py -vv -rs`
 
 #### T3: Complete and continue from dedicated tool pages
 
@@ -188,7 +188,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_guided_file_transfer_is_same_
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** T1 neutral chooser implemented; focused chooser test and all `test_mobile_ui.py` tests passed. T2-T5 remain.
+**Walked:** T1 and T2 implemented; all 165 T2 gate tests passed, including browser flows, aliases, keyboard focus, and conversion coverage. T3-T5 remain.
 **Blocked:** none
-**Tried:** spec and design validation, independent cold review, code/test-contract research, T1 browser tests, desktop and 360 px visual review
-**Need:** begin T2 after committing T1
+**Tried:** spec and design validation, independent cold review, code/test-contract research, T1 and T2 browser tests, 165-test T2 gate, desktop and 360 px visual review
+**Need:** begin T3 after committing T2

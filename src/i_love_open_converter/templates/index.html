@@ -13,7 +13,7 @@
     <script defer src="{{ url_for('static', path='/js/watermark-preview.js') }}"></script>
     <script defer src="{{ url_for('static', path='/js/region-editor.js') }}"></script>
     <script defer src="{{ url_for('static', path='/js/tool-chaining.js') }}"></script>
-    <script defer src="{{ url_for('static', path='/js/app.js') }}?v=6"></script>
+    <script defer src="{{ url_for('static', path='/js/app.js') }}?v=7"></script>
   </head>
   <body>
     <header class="site-header">
@@ -252,22 +252,26 @@
           </div>
         </div>
         <nav class="category-chips" aria-label="Categorias de ferramentas" data-i18n-aria="categoryLabel">
-          <button type="button" class="category-chip active" data-category="all" data-i18n="categoryAll">Todas</button>
-          <button type="button" class="category-chip" data-category="workflows" data-i18n="categoryWorkflows">Fluxos de trabalho</button>
-          <button type="button" class="category-chip" data-category="organize" data-i18n="categoryOrganize">Organizar PDF</button>
-          <button type="button" class="category-chip" data-category="optimize" data-i18n="categoryOptimize">Otimizar PDF</button>
-          <button type="button" class="category-chip" data-category="convert" data-i18n="categoryConvert">Converter PDF</button>
-          <button type="button" class="category-chip" data-category="edit" data-i18n="categoryEdit">Editar PDF</button>
-          <button type="button" class="category-chip" data-category="security" data-i18n="categorySecurity">Segurança PDF</button>
-          <button type="button" class="category-chip" data-category="intelligence" data-i18n="categoryIntelligence">PDF Intelligence</button>
-          <button type="button" class="category-chip" data-category="images" data-i18n="imageGroup">Imagens</button>
-          <button type="button" class="category-chip" data-category="img-optimize" data-i18n="imageOptimize">Otimizar</button>
-          <button type="button" class="category-chip" data-category="img-create" data-i18n="imageCreate">Criar</button>
-          <button type="button" class="category-chip" data-category="img-edit" data-i18n="imageEdit">Editar</button>
-          <button type="button" class="category-chip" data-category="img-convert" data-i18n="imageConvert">Converter</button>
-          <button type="button" class="category-chip" data-category="img-security" data-i18n="imageSecurity">Segurança</button>
+          <button type="button" class="category-chip active" data-category="all" data-i18n="categoryAll" aria-pressed="true">Todas</button>
+          <button type="button" class="category-chip" data-category="workflows" data-i18n="categoryWorkflows" aria-pressed="false">Fluxos de trabalho</button>
+          <button type="button" class="category-chip" data-category="organize" data-i18n="categoryOrganize" aria-pressed="false">Organizar PDF</button>
+          <button type="button" class="category-chip" data-category="optimize" data-i18n="categoryOptimize" aria-pressed="false">Otimizar PDF</button>
+          <button type="button" class="category-chip" data-category="convert" data-i18n="categoryConvert" aria-pressed="false">Converter PDF</button>
+          <button type="button" class="category-chip" data-category="edit" data-i18n="categoryEdit" aria-pressed="false">Editar PDF</button>
+          <button type="button" class="category-chip" data-category="security" data-i18n="categorySecurity" aria-pressed="false">Segurança PDF</button>
+          <button type="button" class="category-chip" data-category="intelligence" data-i18n="categoryIntelligence" aria-pressed="false">PDF Intelligence</button>
+          <button type="button" class="category-chip" data-category="images" data-i18n="imageGroup" aria-pressed="false">Imagens</button>
+          <button type="button" class="category-chip" data-category="img-optimize" data-i18n="imageOptimize" aria-pressed="false">Otimizar</button>
+          <button type="button" class="category-chip" data-category="img-create" data-i18n="imageCreate" aria-pressed="false">Criar</button>
+          <button type="button" class="category-chip" data-category="img-edit" data-i18n="imageEdit" aria-pressed="false">Editar</button>
+          <button type="button" class="category-chip" data-category="img-convert" data-i18n="imageConvert" aria-pressed="false">Converter</button>
+          <button type="button" class="category-chip" data-category="img-security" data-i18n="imageSecurity" aria-pressed="false">Segurança</button>
         </nav>
-        <p id="empty-category" class="empty-category" data-i18n="categoryComingSoon" hidden>Esta categoria será incluída em uma próxima etapa.</p>
+        <p id="catalog-result-count" class="catalog-result-count" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="empty-category" class="empty-category" hidden>
+          <p data-pt="Nenhuma ferramenta corresponde a esta busca e aos filtros." data-en="No tools match this search and filters.">No tools match this search and filters.</p>
+          <button class="empty-recovery" type="button" data-clear-catalog-filters data-pt="Limpar busca e filtros" data-en="Clear search and filters">Clear search and filters</button>
+        </div>
 
         <section class="tool-group image-group" aria-labelledby="image-tools-heading">
           <div class="group-title"><span class="group-icon image-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4 3.2 2.7 2.3-2 4 3.3"/></svg></span><h3 id="image-tools-heading" data-i18n="imageGroup">Imagens</h3><span class="tool-count" data-i18n="imageCount">18 disponíveis</span></div>
