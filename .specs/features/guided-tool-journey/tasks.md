@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Record the current Windows-platform skip count from the final repository suite. - hash: 83bd6485b514
+**Amended**: 2026-12-13 - Cover the home start-another control in the integrated completion test and use it for C10. - hash: 1f9cc72fd0ba
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -129,8 +129,6 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **What**: Add one end-to-end Playwright scenario that walks the approved chooser, bilingual search, empty-state recovery, conversion result, compatible handoff, manual fallback, and responsive layout.
 **Files**:
 - Test: `tests/test_mobile_ui.py`
-- Test: `tests/test_api.py`
-- Test: `tests/test_tool_chaining.py`
 **Depends on**: T1, T2, T3, T4, T5
 **Requirement**: JRN-01, JRN-02, JRN-03, JRN-04, JRN-05, JRN-06, JRN-07, JRN-08, JRN-09, JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-18, JRN-19, JRN-20
 **Reuses**: `tests/test_mobile_ui.py#_serve_app`
@@ -173,7 +171,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_catalog_search_matches_biling
 Proof: run browser | tests/test_mobile_ui.py::test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_results PASSED
 
 **C10** - A successful downloadable operation displays its output name when available, a primary download, and a control to start another file (JRN-10)
-Proof: run browser | tests/test_mobile_ui.py::test_dedicated_result_metadata_for_all_link_hooks PASSED
+Proof: run browser | tests/test_mobile_ui.py::test_full_guided_tool_journey PASSED
 
 **C11** - Queued and processing job states are announced through an accessible status region (JRN-11)
 Proof: run browser | tests/test_mobile_ui.py::test_dedicated_tool_queued_processing_and_failure_states PASSED
