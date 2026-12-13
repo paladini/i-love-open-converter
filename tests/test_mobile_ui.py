@@ -41,7 +41,7 @@ def _serve_app(settings):
                 with urlopen(f"{base_url}/", timeout=0.5) as response:
                     if response.status == 200:
                         break
-            except (OSError, URLError):
+            except OSError, URLError:
                 time.sleep(0.05)
         else:
             pytest.fail("The local test server did not start within 10 seconds")
@@ -213,10 +213,15 @@ def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_result
             expect(page.locator(".tool-card:visible")).to_have_count(1)
 
             page.locator(".category-chip[data-category='organize']").click()
-            expect(page.locator(".category-chip[data-category='organize']")).to_have_attribute("aria-pressed", "true")
-            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute("aria-pressed", "false")
+            expect(page.locator(".category-chip[data-category='organize']")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute(
+                "aria-pressed", "false"
+            )
             assert page.locator(".category-chip").evaluate_all(
-                "chips => chips.every(chip => ['true', 'false'].includes(chip.getAttribute('aria-pressed')))"
+                "chips => chips.every(chip => ['true', 'false'].includes("
+                "chip.getAttribute('aria-pressed')))"
             )
             expect(page.locator("#catalog-result-count")).to_contain_text("1")
 
@@ -235,7 +240,9 @@ def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_result
 
             recovery.click()
             expect(search).to_have_value("")
-            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute(
+                "aria-pressed", "true"
+            )
             expect(page.locator("#empty-category")).to_be_hidden()
             expect(page.locator(".tool-card:visible").first).to_be_visible()
             assert requests == initial_requests
@@ -252,10 +259,16 @@ def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_result
 
             page.goto(base_url, wait_until="networkidle")
             for _ in range(12):
-                if page.evaluate("document.activeElement?.getAttribute('data-starter-tool')") == "pdf.compress":
+                if (
+                    page.evaluate("document.activeElement?.getAttribute('data-starter-tool')")
+                    == "pdf.compress"
+                ):
                     break
                 page.keyboard.press("Tab")
-            assert page.evaluate("document.activeElement?.getAttribute('data-starter-tool')") == "pdf.compress"
+            assert (
+                page.evaluate("document.activeElement?.getAttribute('data-starter-tool')")
+                == "pdf.compress"
+            )
             assert page.evaluate("document.activeElement.matches(':focus-visible')")
         finally:
             context.close()
@@ -263,19 +276,61 @@ def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_result
 
 
 @pytest.mark.parametrize(
-    ("path", "file_selector", "submit_selector", "download_selector", "operation", "output_name", "mime_type"),
+    (
+        "path",
+        "file_selector",
+        "submit_selector",
+        "download_selector",
+        "operation",
+        "output_name",
+        "mime_type",
+    ),
     [
-        ("/tools/pdf-to-word", "#file", "#submit", "#download", "pdf.to_word", "editable.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-        ("/tools/office-to-pdf/word", "#office-file", "#office-submit", "#office-download", "office.word_to_pdf", "converted.pdf", "application/pdf"),
-        ("/tools/pdf-watermark", "#pdf-file", "#submit-button", "#download-link", "pdf.watermark", "marked.pdf", "application/pdf"),
+        (
+            "/tools/pdf-to-word",
+            "#file",
+            "#submit",
+            "#download",
+            "pdf.to_word",
+            "editable.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        (
+            "/tools/office-to-pdf/word",
+            "#office-file",
+            "#office-submit",
+            "#office-download",
+            "office.word_to_pdf",
+            "converted.pdf",
+            "application/pdf",
+        ),
+        (
+            "/tools/pdf-watermark",
+            "#pdf-file",
+            "#submit-button",
+            "#download-link",
+            "pdf.watermark",
+            "marked.pdf",
+            "application/pdf",
+        ),
     ],
 )
 def test_dedicated_result_metadata_for_all_link_hooks(
-    settings, pdf_bytes, path, file_selector, submit_selector, download_selector, operation, output_name, mime_type
+    settings,
+    pdf_bytes,
+    path,
+    file_selector,
+    submit_selector,
+    download_selector,
+    operation,
+    output_name,
+    mime_type,
 ):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 900}, accept_downloads=True
+        )
         page = context.new_page()
         page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
 
@@ -283,7 +338,10 @@ def test_dedicated_result_metadata_for_all_link_hooks(
             request = route.request
             if request.method == "POST":
                 assert operation in (request.post_data or "")
-                route.fulfill(status=202, json={"job_id": "dedicated-result", "status_url": "/api/jobs/dedicated-result"})
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "dedicated-result", "status_url": "/api/jobs/dedicated-result"},
+                )
             elif request.url.endswith("/download"):
                 route.fulfill(
                     status=200,
@@ -307,7 +365,13 @@ def test_dedicated_result_metadata_for_all_link_hooks(
             page.route("**/api/jobs**", stub_job_api)
             page.goto(f"{base_url}{path}", wait_until="networkidle")
             input_payload = (
-                {"name": "source.docx", "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "buffer": b"word"}
+                {
+                    "name": "source.docx",
+                    "mimeType": (
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ),
+                    "buffer": b"word",
+                }
                 if file_selector == "#office-file"
                 else {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
             )
@@ -328,7 +392,9 @@ def test_dedicated_result_metadata_for_all_link_hooks(
             assert download_info.value.suggested_filename == output_name
 
             page.evaluate(
-                "selector => { window.fileChooserRequested = false; document.querySelector(selector).click = () => { window.fileChooserRequested = true; }; }",
+                "selector => { window.fileChooserRequested = false; "
+                "document.querySelector(selector).click = () => { "
+                "window.fileChooserRequested = true; }; }",
                 file_selector,
             )
             page.locator("#choose-another-file").click()
@@ -358,13 +424,27 @@ def test_dedicated_tool_completion_and_retry(settings, pdf_bytes):
             if request.method == "POST":
                 submissions += 1
                 job_id = "failed-job" if submissions == 1 else "retry-job"
-                route.fulfill(status=202, json={"job_id": job_id, "status_url": f"/api/jobs/{job_id}"})
+                route.fulfill(
+                    status=202, json={"job_id": job_id, "status_url": f"/api/jobs/{job_id}"}
+                )
             elif request.url.endswith("/download"):
-                route.fulfill(status=200, body=b"PK", headers={"Content-Disposition": 'attachment; filename="editable.docx"'})
+                route.fulfill(
+                    status=200,
+                    body=b"PK",
+                    headers={"Content-Disposition": 'attachment; filename="editable.docx"'},
+                )
             elif "failed-job" in request.url:
                 failure_polls += 1
-                state = "queued" if failure_polls == 1 else "processing" if failure_polls == 2 else "failed"
-                route.fulfill(status=200, json={"state": state, "error": {"code": "conversion_failed"}})
+                state = (
+                    "queued"
+                    if failure_polls == 1
+                    else "processing"
+                    if failure_polls == 2
+                    else "failed"
+                )
+                route.fulfill(
+                    status=200, json={"state": state, "error": {"code": "conversion_failed"}}
+                )
             else:
                 route.fulfill(
                     status=200,
@@ -418,11 +498,15 @@ def test_dedicated_tool_queued_processing_and_failure_states(settings, pdf_bytes
             nonlocal polls
             request = route.request
             if request.method == "POST":
-                route.fulfill(status=202, json={"job_id": "state-job", "status_url": "/api/jobs/state-job"})
+                route.fulfill(
+                    status=202, json={"job_id": "state-job", "status_url": "/api/jobs/state-job"}
+                )
             else:
                 polls += 1
                 state = "queued" if polls == 1 else "processing" if polls == 2 else "failed"
-                route.fulfill(status=200, json={"state": state, "error": {"code": "conversion_failed"}})
+                route.fulfill(
+                    status=200, json={"state": state, "error": {"code": "conversion_failed"}}
+                )
 
         try:
             page.route("**/api/jobs**", stub_job_api)
@@ -723,13 +807,19 @@ def test_guided_completion_responsive_and_local(settings):
             if request.method == "POST":
                 route.fulfill(
                     status=202,
-                    json={"job_id": "responsive-result", "status_url": "/api/jobs/responsive-result"},
+                    json={
+                        "job_id": "responsive-result",
+                        "status_url": "/api/jobs/responsive-result",
+                    },
                 )
             elif request.url.endswith("/download"):
                 route.fulfill(
                     status=200,
                     body=b"%PDF-1.4 result",
-                    headers={"Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="converted.pdf"'},
+                    headers={
+                        "Content-Type": "application/pdf",
+                        "Content-Disposition": 'attachment; filename="converted.pdf"',
+                    },
                 )
             else:
                 route.fulfill(
@@ -742,7 +832,9 @@ def test_guided_completion_responsive_and_local(settings):
                 )
 
         try:
-            page.on("request", lambda request: requests.append((request.url, request.resource_type)))
+            page.on(
+                "request", lambda request: requests.append((request.url, request.resource_type))
+            )
             page.route("**/api/jobs**", stub_job_api)
             page.goto(base_url, wait_until="networkidle")
             for width in (360, 1280):
@@ -756,7 +848,9 @@ def test_guided_completion_responsive_and_local(settings):
             page.locator("#office-file").set_input_files(
                 {
                     "name": "source.docx",
-                    "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "mimeType": (
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ),
                     "buffer": b"source document",
                 }
             )
@@ -786,6 +880,149 @@ def test_guided_completion_responsive_and_local(settings):
             assert any(kind == "script" for _, kind in loaded_assets)
             origin = urlsplit(base_url).netloc
             assert all(urlsplit(url).netloc == origin for url, _ in loaded_assets)
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_full_guided_tool_journey(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 360, "height": 900}, accept_downloads=True)
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'pt-BR')")
+        requests = []
+        jobs = {}
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                body = request.post_data or ""
+                if "pdf.compress" in body:
+                    job_id = "journey-compress"
+                elif "pdf.watermark" in body:
+                    job_id = "journey-watermark"
+                else:
+                    raise AssertionError(f"Unexpected operation submission: {body[:300]}")
+                jobs[job_id] = {
+                    "state": "succeeded",
+                    "files": [
+                        {
+                            "name": "optimized.pdf" if "compress" in job_id else "watermarked.pdf",
+                            "size_bytes": len(pdf_bytes),
+                        }
+                    ],
+                    "download_url": f"/api/jobs/{job_id}/download",
+                }
+                route.fulfill(
+                    status=202, json={"job_id": job_id, "status_url": f"/api/jobs/{job_id}"}
+                )
+                return
+
+            job_id = request.url.split("/api/jobs/", 1)[1].split("/", 1)[0]
+            if request.url.endswith("/download"):
+                if job_id == "journey-watermark" and request.resource_type == "fetch":
+                    route.fulfill(status=503, json={"error": "simulated local handoff failure"})
+                else:
+                    filename = (
+                        "optimized.pdf" if job_id == "journey-compress" else "watermarked.pdf"
+                    )
+                    route.fulfill(
+                        status=200,
+                        body=pdf_bytes,
+                        headers={
+                            "Content-Type": "application/pdf",
+                            "Content-Disposition": f'attachment; filename="{filename}"',
+                        },
+                    )
+                return
+            route.fulfill(status=200, json=jobs[job_id])
+
+        try:
+            page.on(
+                "request", lambda request: requests.append((request.url, request.resource_type))
+            )
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            expect(page.locator("#first-use-title")).to_be_visible()
+            expect(page.locator(".starter-action")).to_have_count(4)
+            assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+            page.locator('[data-starter-tool="pdf.compress"]').click()
+            expect(page.locator("#converter-title")).to_have_text("Comprimir PDF")
+            request_count = len(requests)
+            search = page.locator("[data-catalog-search]")
+            search.fill("diminuir tamanho")
+            expect(page.locator('[data-tool="pdf.compress"]')).to_be_visible()
+            page.locator("#language").select_option("en")
+            search.fill("reduce pdf size")
+            expect(page.locator('[data-tool="pdf.compress"]')).to_be_visible()
+            expect(page.locator("#catalog-result-count")).to_contain_text("1")
+            search.fill("no matching converter exists")
+            expect(page.locator("#empty-category")).to_be_visible()
+            page.get_by_role("button", name="Clear search and filters").click()
+            expect(search).to_have_value("")
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            assert len(requests) == request_count
+
+            page.locator('[data-tool="pdf.compress"]').click()
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            page.locator("#pdf-compression-profile").select_option("recommended")
+            page.locator("#file-input").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-status-text")).to_have_text("Your files are ready.")
+            expect(page.locator("#download-button")).to_be_visible()
+            expect(page.locator("#result-name")).to_have_text("optimized.pdf")
+            expect(page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]')).to_be_visible()
+
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+                for action in (
+                    page.locator("#download-button"),
+                    page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]'),
+                ):
+                    action.scroll_into_view_if_needed()
+                    expect(action).to_be_visible()
+                    bounds = action.bounding_box()
+                    assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width
+
+            page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]').click()
+            expect(page).to_have_url(f"{base_url}/tools/pdf-watermark")
+            expect(page.locator("#pdf-file-name")).to_have_text("optimized.pdf", timeout=10000)
+            assert page.evaluate("window.ToolChaining.consumeHandoff().then(file => file === null)")
+            page.locator("#continue-button").click()
+            expect(page.locator("#options-step")).to_be_visible()
+            page.locator("#watermark-text").fill("Review copy")
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-message")).to_have_text("Seu PDF está pronto.")
+            expect(page.locator("#download-link")).to_be_visible()
+            expect(page.locator("#result-filename")).to_have_text("watermarked.pdf")
+
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+                page.locator("#choose-another-file").scroll_into_view_if_needed()
+                expect(page.locator("#choose-another-file")).to_be_visible()
+
+            page.locator('#next-tools-bar [data-next-tool="pdf.compress"]').click()
+            expect(page.locator("#next-tools-bar .next-tool-manual-fallback")).to_contain_text(
+                "Não foi possível transferir o arquivo automaticamente"
+            )
+            manual_link = page.locator("#next-tools-bar .next-tool-manual-link")
+            expect(manual_link).to_have_attribute("href", "/?tool=pdf.compress")
+            expect(page.locator("#download-link")).to_be_visible()
+            assert page.url == f"{base_url}/tools/pdf-watermark"
+            with page.expect_download() as download_info:
+                page.locator("#download-link").click()
+            assert download_info.value.suggested_filename == "watermarked.pdf"
+
+            origin = urlsplit(base_url).netloc
+            assert all(urlsplit(url).netloc == origin for url, _ in requests)
         finally:
             context.close()
             browser.close()
