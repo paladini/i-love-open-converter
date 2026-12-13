@@ -173,16 +173,24 @@ def test_handoff_is_single_use_and_expires(serve_app, settings):
                     const first = await window.ToolChaining.consumeHandoff();
                     const second = await window.ToolChaining.consumeHandoff();
                     await window.ToolChaining.saveHandoff(
-                      new File(['stale'], 'stale.pdf', {type:'application/pdf'})
+                      new File(['near-boundary'], 'near-boundary.pdf', {type:'application/pdf'})
                     );
-                    now += 5 * 60 * 1000 + 1;
-                    const stale = await window.ToolChaining.consumeHandoff();
-                    const afterStale = await window.ToolChaining.consumeHandoff();
+                    now += 5 * 60 * 1000 - 1;
+                    const nearBoundary = await window.ToolChaining.consumeHandoff();
+                    const afterNearBoundary = await window.ToolChaining.consumeHandoff();
+                    await window.ToolChaining.saveHandoff(
+                      new File(['expired'], 'expired.pdf', {type:'application/pdf'})
+                    );
+                    now += 5 * 60 * 1000;
+                    const atExpiry = await window.ToolChaining.consumeHandoff();
+                    const afterExpiry = await window.ToolChaining.consumeHandoff();
                     return {
                       first: first?.name,
                       second: second?.name ?? null,
-                      stale: stale?.name ?? null,
-                      afterStale: afterStale?.name ?? null
+                      nearBoundary: nearBoundary?.name ?? null,
+                      afterNearBoundary: afterNearBoundary?.name ?? null,
+                      atExpiry: atExpiry?.name ?? null,
+                      afterExpiry: afterExpiry?.name ?? null
                     };
                   } finally {
                     Date.now = realNow;
@@ -192,8 +200,10 @@ def test_handoff_is_single_use_and_expires(serve_app, settings):
             assert outcome == {
                 "first": "first.pdf",
                 "second": None,
-                "stale": None,
-                "afterStale": None,
+                "nearBoundary": "near-boundary.pdf",
+                "afterNearBoundary": None,
+                "atExpiry": None,
+                "afterExpiry": None,
             }
         finally:
             browser.close()

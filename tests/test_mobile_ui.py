@@ -180,6 +180,8 @@ def test_home_shows_neutral_chooser_and_starter_actions(settings):
             page.goto(f"{base_url}/?tool=pdf.compress", wait_until="networkidle")
             expect(page.locator("#converter-title")).to_have_text("Compress PDF")
             expect(page.locator("#converter-panel")).to_be_visible()
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
             expect(page.locator("#pdf-compression-profile")).to_be_visible()
 
             pdf_to_word.click()
@@ -514,11 +516,14 @@ def test_dedicated_tool_queued_processing_and_failure_states(settings, pdf_bytes
             page.locator("#file").set_input_files(
                 {"name": "retry.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
             )
+            status = page.locator("#message")
+            expect(status).to_have_attribute("role", "status")
+            expect(status).to_have_attribute("aria-live", "polite")
             page.locator("#submit").click()
-            expect(page.locator("#message")).to_contain_text("Queued")
-            expect(page.locator("#message")).to_contain_text("Converting", timeout=5000)
+            expect(status).to_contain_text("Queued")
+            expect(status).to_contain_text("Converting", timeout=5000)
             expect(page.locator("#submit")).to_be_enabled(timeout=10000)
-            expect(page.locator("#message")).not_to_have_text("")
+            expect(status).not_to_have_text("")
             assert page.locator("#file").evaluate("input => input.files[0].name") == "retry.pdf"
             expect(page.locator("#download")).to_be_hidden()
         finally:
@@ -970,6 +975,8 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
 
             page.locator('[data-tool="pdf.compress"]').click()
             expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
             page.locator("#pdf-compression-profile").select_option("recommended")
             page.locator("#file-input").set_input_files(
                 {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}

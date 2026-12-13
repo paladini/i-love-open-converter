@@ -97,7 +97,7 @@
           };
           getReq.onerror = () => reject(getReq.error);
         });
-        if (!record || !record.file || Date.now() - (record.createdAt || 0) > MAX_AGE_MS) {
+        if (!record || !record.file || Date.now() - (record.createdAt || 0) >= MAX_AGE_MS) {
           return null;
         }
         return record.file instanceof File
