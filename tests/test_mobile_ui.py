@@ -5,6 +5,7 @@ import threading
 import time
 from contextlib import contextmanager
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 import pytest
@@ -705,6 +706,86 @@ def test_dedicated_tool_page_supports_dropzone_shell_and_svg_brand(settings, pdf
             page.goto(f"{base_url}/tools/pdf-to-markdown", wait_until="networkidle")
             expect(page.locator(".brand-mark svg")).to_be_visible()
             assert page.evaluate("Boolean(window.__ilovepdfDropzoneReady)")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_guided_completion_responsive_and_local(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        requests = []
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "responsive-result", "status_url": "/api/jobs/responsive-result"},
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=b"%PDF-1.4 result",
+                    headers={"Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="converted.pdf"'},
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "converted.pdf", "size_bytes": 15}],
+                        "download_url": "/api/jobs/responsive-result/download",
+                    },
+                )
+
+        try:
+            page.on("request", lambda request: requests.append((request.url, request.resource_type)))
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                expect(page.locator("#first-use-title")).to_be_visible()
+                for action in page.locator(".starter-action").all():
+                    expect(action).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+            page.goto(f"{base_url}/tools/office-to-pdf/word", wait_until="networkidle")
+            page.locator("#office-file").set_input_files(
+                {
+                    "name": "source.docx",
+                    "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "buffer": b"source document",
+                }
+            )
+            page.locator("#office-submit").click()
+            expect(page.locator("#office-download")).to_be_visible(timeout=10000)
+            expect(page.locator("#result-filename")).to_have_text("converted.pdf")
+            expect(page.locator("#next-tools-bar .next-tool-pill").first).to_be_visible()
+
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+                actions = [page.locator("#office-download"), page.locator("#choose-another-file")]
+                actions.extend(page.locator("#next-tools-bar .next-tool-pill").all())
+                assert len(actions) <= 6
+                for action in actions:
+                    action.scroll_into_view_if_needed()
+                    expect(action).to_be_visible()
+                    bounds = action.bounding_box()
+                    assert bounds is not None
+                    assert bounds["x"] >= 0
+                    assert bounds["x"] + bounds["width"] <= width
+                    assert bounds["height"] >= 40
+
+            local_resource_types = {"stylesheet", "script", "font", "image"}
+            loaded_assets = [(url, kind) for url, kind in requests if kind in local_resource_types]
+            assert any(kind == "stylesheet" for _, kind in loaded_assets)
+            assert any(kind == "script" for _, kind in loaded_assets)
+            origin = urlsplit(base_url).netloc
+            assert all(urlsplit(url).netloc == origin for url, _ in loaded_assets)
         finally:
             context.close()
             browser.close()

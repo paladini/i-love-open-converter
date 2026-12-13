@@ -1435,6 +1435,10 @@ h1 span {
   border-top: 1px solid var(--line);
 }
 
+.job-result > .download-button {
+  min-height: 44px;
+}
+
 .result-check {
   display: grid;
   place-items: center;
@@ -1458,6 +1462,41 @@ h1 span {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.dedicated-tool-result {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.dedicated-tool-result h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.dedicated-tool-result .result-name {
+  flex: none;
+  width: 100%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dedicated-tool-result #choose-another-file {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 10px 16px;
+  touch-action: manipulation;
 }
 
 .result-summary {
@@ -3475,6 +3514,8 @@ fieldset.option-grid legend {
 .next-tool-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 6px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
@@ -3482,8 +3523,22 @@ fieldset.option-grid legend {
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
   text-decoration: none;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
   transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dedicated-tool-result .next-tools-bar {
+  flex: none;
+  width: 100%;
+}
+
+.dedicated-tool-result .next-tools-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
 .next-tool-pill:hover {
