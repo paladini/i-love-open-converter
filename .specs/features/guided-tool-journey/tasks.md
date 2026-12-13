@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Use the verified feature-scoped Python format command in the canonical build line; the global formatter has 30 unrelated baseline files and the changed files pass. - hash: ddf41767b0e5
+**Amended**: 2026-12-13 - Add verifier-backed coverage and exact five-minute expiry behavior to T3. - hash: 93465ee83d6b
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -71,7 +71,7 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 
 #### T3: Complete and continue from dedicated tool pages
 
-**What**: Add the shared completion and handoff actions to dedicated tools, including Office's result link, output names, single-use expiry, and the manual fallback.
+**What**: Add the shared completion and handoff actions to dedicated tools, including Office's result link, output names, single-use expiry, the manual fallback, and verifier-backed proof coverage.
 **Files**:
 - Modify: `src/i_love_open_converter/static/js/tool-shell.js`
 - Modify: `src/i_love_open_converter/static/js/tool-chaining.js`
@@ -79,15 +79,16 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 - Test: `tests/test_mobile_ui.py`
 - Test: `tests/test_tool_chaining.py`
 **Depends on**: T1
-**Requirement**: JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-20
+**Requirement**: JRN-03, JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-20
 **Reuses**: `src/i_love_open_converter/static/js/tool-chaining.js#renderNextTools`, `src/i_love_open_converter/static/js/tool-chaining.js#consumeHandoff`, `src/i_love_open_converter/static/js/tool-chaining.js#populateFileInput`, `src/i_love_open_converter/main.py#job_status`
 **Tests**: e2e
 **Gate**: full
 **Done when**:
 - [x] PDF-tool, Office-to-PDF, and other dedicated result links show the output filename when returned by `GET /api/jobs/{id}`, a working download, and a control to choose another file without resetting operation options.
 - [x] Queued/processing status, failure with retained input and retry, and the existing operation/form values remain intact on home and dedicated routes.
-- [x] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a successful handoff is consumed once within five minutes, and failed staging leaves both manual-download and destination-upload actions usable.
+- [x] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a handoff is consumed once before (but not at) its five-minute expiry, and failed staging leaves both manual-download and destination-upload actions usable.
 - [x] File fetches and uploads remain same-origin, the handoff destination field receives the selected output, and stale records are rejected and cleared when checked.
+- [ ] Recognized-query selection proves its domain, accepted formats, and options; dedicated completion and queued states prove the start-another action and accessible status semantics; the integrated journey proves accepted formats and the submitted operation.
 - [x] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs` (175 passed in 82.51s)
 
 #### T4: Keep the completion flow clear on small screens
@@ -155,7 +156,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_catalog_search_matches_biling
 Proof: run browser | tests/test_mobile_ui.py::test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_results PASSED
 
 **C10** - A successful downloadable operation displays its output name when available, a primary download, and a control to start another file (JRN-10)
-Proof: run browser | tests/test_mobile_ui.py::test_dedicated_tool_completion_and_retry PASSED
+Proof: run browser | tests/test_mobile_ui.py::test_dedicated_result_metadata_for_all_link_hooks PASSED
 
 **C11** - Queued and processing job states are announced through an accessible status region (JRN-11)
 Proof: run browser | tests/test_mobile_ui.py::test_dedicated_tool_queued_processing_and_failure_states PASSED
@@ -164,7 +165,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_dedicated_tool_queued_process
 Proof: run browser | tests/test_mobile_ui.py::test_dedicated_tool_completion_and_retry PASSED
 
 **C13** - Choosing a tool preserves its existing form controls, option values, accepted formats, and operation identifier (JRN-13)
-Proof: run browser | tests/test_mobile_ui.py::test_home_shows_neutral_chooser_and_starter_actions PASSED
+Proof: run browser | tests/test_mobile_ui.py::test_full_guided_tool_journey PASSED
 
 **C14** - Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX outputs show at most four existing destinations that accept them (JRN-14)
 Proof: run browser | tests/test_tool_chaining.py::test_compatible_output_matrix_covers_supported_outputs PASSED
