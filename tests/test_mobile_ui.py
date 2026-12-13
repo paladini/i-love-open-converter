@@ -261,6 +261,186 @@ def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_result
             browser.close()
 
 
+@pytest.mark.parametrize(
+    ("path", "file_selector", "submit_selector", "download_selector", "operation", "output_name", "mime_type"),
+    [
+        ("/tools/pdf-to-word", "#file", "#submit", "#download", "pdf.to_word", "editable.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        ("/tools/office-to-pdf/word", "#office-file", "#office-submit", "#office-download", "office.word_to_pdf", "converted.pdf", "application/pdf"),
+        ("/tools/pdf-watermark", "#pdf-file", "#submit-button", "#download-link", "pdf.watermark", "marked.pdf", "application/pdf"),
+    ],
+)
+def test_dedicated_result_metadata_for_all_link_hooks(
+    settings, pdf_bytes, path, file_selector, submit_selector, download_selector, operation, output_name, mime_type
+):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                assert operation in (request.post_data or "")
+                route.fulfill(status=202, json={"job_id": "dedicated-result", "status_url": "/api/jobs/dedicated-result"})
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=pdf_bytes,
+                    headers={
+                        "Content-Type": mime_type,
+                        "Content-Disposition": f'attachment; filename="{output_name}"',
+                    },
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": output_name, "size_bytes": len(pdf_bytes)}],
+                        "download_url": "/api/jobs/dedicated-result/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}{path}", wait_until="networkidle")
+            input_payload = (
+                {"name": "source.docx", "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "buffer": b"word"}
+                if file_selector == "#office-file"
+                else {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator(file_selector).set_input_files(input_payload)
+            if path == "/tools/pdf-watermark":
+                page.locator("#continue-button").click()
+                page.locator("#position").select_option("top_left")
+            elif path == "/tools/pdf-to-word":
+                page.locator("#ocr").check()
+                page.locator("#ocr-language").select_option("por")
+            page.locator(submit_selector).click()
+
+            expect(page.locator(download_selector)).to_be_visible(timeout=10000)
+            expect(page.locator("#result-filename")).to_have_text(output_name)
+            expect(page.locator("#choose-another-file")).to_be_visible()
+            with page.expect_download() as download_info:
+                page.locator(download_selector).click()
+            assert download_info.value.suggested_filename == output_name
+
+            page.evaluate(
+                "selector => { window.fileChooserRequested = false; document.querySelector(selector).click = () => { window.fileChooserRequested = true; }; }",
+                file_selector,
+            )
+            page.locator("#choose-another-file").click()
+            assert page.evaluate("window.fileChooserRequested")
+            if path == "/tools/pdf-to-word":
+                expect(page.locator("#ocr")).to_be_checked()
+                expect(page.locator("#ocr-language")).to_have_value("por")
+            elif path == "/tools/pdf-watermark":
+                expect(page.locator("#position")).to_have_value("top_left")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_dedicated_tool_completion_and_retry(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+        submissions = 0
+        failure_polls = 0
+
+        def stub_job_api(route):
+            nonlocal submissions, failure_polls
+            request = route.request
+            if request.method == "POST":
+                submissions += 1
+                job_id = "failed-job" if submissions == 1 else "retry-job"
+                route.fulfill(status=202, json={"job_id": job_id, "status_url": f"/api/jobs/{job_id}"})
+            elif request.url.endswith("/download"):
+                route.fulfill(status=200, body=b"PK", headers={"Content-Disposition": 'attachment; filename="editable.docx"'})
+            elif "failed-job" in request.url:
+                failure_polls += 1
+                state = "queued" if failure_polls == 1 else "processing" if failure_polls == 2 else "failed"
+                route.fulfill(status=200, json={"state": state, "error": {"code": "conversion_failed"}})
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "editable.docx", "size_bytes": 2}],
+                        "download_url": "/api/jobs/retry-job/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-to-word", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#ocr").check()
+            page.locator("#ocr-language").select_option("por")
+            status = page.locator("#message")
+            expect(status).to_have_attribute("role", "status")
+            expect(status).to_have_attribute("aria-live", "polite")
+
+            page.locator("#submit").click()
+            expect(status).to_contain_text("Queued")
+            expect(status).to_contain_text("Converting", timeout=5000)
+            expect(page.locator("#submit")).to_be_enabled(timeout=10000)
+            expect(status).not_to_have_text("")
+            assert page.locator("#file").evaluate("input => input.files[0].name") == "source.pdf"
+            expect(page.locator("#ocr")).to_be_checked()
+            expect(page.locator("#ocr-language")).to_have_value("por")
+
+            page.locator("#submit").click()
+            expect(page.locator("#download")).to_be_visible(timeout=10000)
+            expect(page.locator("#result-filename")).to_have_text("editable.docx")
+            expect(page.locator("#ocr")).to_be_checked()
+            expect(page.locator("#ocr-language")).to_have_value("por")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_dedicated_tool_queued_processing_and_failure_states(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+        polls = 0
+
+        def stub_job_api(route):
+            nonlocal polls
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(status=202, json={"job_id": "state-job", "status_url": "/api/jobs/state-job"})
+            else:
+                polls += 1
+                state = "queued" if polls == 1 else "processing" if polls == 2 else "failed"
+                route.fulfill(status=200, json={"state": state, "error": {"code": "conversion_failed"}})
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-to-word", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "retry.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit").click()
+            expect(page.locator("#message")).to_contain_text("Queued")
+            expect(page.locator("#message")).to_contain_text("Converting", timeout=5000)
+            expect(page.locator("#submit")).to_be_enabled(timeout=10000)
+            expect(page.locator("#message")).not_to_have_text("")
+            assert page.locator("#file").evaluate("input => input.files[0].name") == "retry.pdf"
+            expect(page.locator("#download")).to_be_hidden()
+        finally:
+            context.close()
+            browser.close()
+
+
 def test_pdf_compression_profile_is_localized_and_submitted(settings, pdf_bytes):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
