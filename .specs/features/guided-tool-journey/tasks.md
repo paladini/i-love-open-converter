@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Close T3 after the exact handoff-boundary fix and 177 affected browser tests pass. - hash: 5e70ab34844d
+**Amended**: 2026-12-13 - Make verifier remediation a code task before the final integration test task. - hash: e353d47a26e9
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -71,7 +71,7 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 
 #### T3: Complete and continue from dedicated tool pages
 
-**What**: Add the shared completion and handoff actions to dedicated tools, including Office's result link, output names, single-use expiry, the manual fallback, and verifier-backed proof coverage.
+**What**: Add the shared completion and handoff actions to dedicated tools, including Office's result link, output names, single-use expiry, and the manual fallback.
 **Files**:
 - Modify: `src/i_love_open_converter/static/js/tool-shell.js`
 - Modify: `src/i_love_open_converter/static/js/tool-chaining.js`
@@ -79,16 +79,15 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 - Test: `tests/test_mobile_ui.py`
 - Test: `tests/test_tool_chaining.py`
 **Depends on**: T1
-**Requirement**: JRN-03, JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-20
+**Requirement**: JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-20
 **Reuses**: `src/i_love_open_converter/static/js/tool-chaining.js#renderNextTools`, `src/i_love_open_converter/static/js/tool-chaining.js#consumeHandoff`, `src/i_love_open_converter/static/js/tool-chaining.js#populateFileInput`, `src/i_love_open_converter/main.py#job_status`
 **Tests**: e2e
 **Gate**: full
 **Done when**:
 - [x] PDF-tool, Office-to-PDF, and other dedicated result links show the output filename when returned by `GET /api/jobs/{id}`, a working download, and a control to choose another file without resetting operation options.
 - [x] Queued/processing status, failure with retained input and retry, and the existing operation/form values remain intact on home and dedicated routes.
-- [x] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a handoff is consumed once before (but not at) its five-minute expiry, and failed staging leaves both manual-download and destination-upload actions usable.
+- [x] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a successful handoff is consumed once within five minutes, and failed staging leaves both manual-download and destination-upload actions usable.
 - [x] File fetches and uploads remain same-origin, the handoff destination field receives the selected output, and stale records are rejected and cleared when checked.
-- [x] Recognized-query selection proves its domain, accepted formats, and options; dedicated completion and queued states prove the start-another action and accessible status semantics; the integrated journey proves accepted formats and the submitted operation.
 - [x] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs` (177 passed in 90.40s)
 
 #### T4: Keep the completion flow clear on small screens
@@ -107,14 +106,32 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 - [x] Browser requests for fonts, scripts, and icons stay on the application origin; the result flow uses no external UI assets.
 - [x] Gate passes: `uv run pytest tests/test_mobile_ui.py -vv -rs` (19 passed in 53.64s)
 
-#### T5: Prove the full guided journey in one browser test
+#### T5: Close independent verifier findings
+
+**What**: Tighten recognized-query, completion, status, operation-contract, and five-minute expiry proofs identified by independent verification.
+**Files**:
+- Modify: `src/i_love_open_converter/static/js/tool-chaining.js`
+- Test: `tests/test_mobile_ui.py`
+- Test: `tests/test_tool_chaining.py`
+**Depends on**: T1, T3, T4
+**Requirement**: JRN-03, JRN-10, JRN-11, JRN-13, JRN-16
+**Reuses**: Existing chooser, dedicated completion, and handoff flows
+**Tests**: e2e
+**Gate**: full
+**Done when**:
+- [x] Recognized-query selection proves its domain, accepted formats, and options; dedicated completion and queued states prove the start-another action and accessible status semantics; the integrated journey proves accepted formats and the submitted operation.
+- [x] Handoffs remain available at five minutes minus one millisecond and expire at five minutes; consumed and expired records cannot be reused.
+- [x] Focused verifier-remediation gate passes: 7 browser cases passed; full guided-flow gate passes 177 cases.
+- [x] All focused UI and handoff tests pass.
+
+#### T6: Prove the full guided journey in one browser test
 
 **What**: Add one end-to-end Playwright scenario that walks the approved chooser, bilingual search, empty-state recovery, conversion result, compatible handoff, manual fallback, and responsive layout.
 **Files**:
 - Test: `tests/test_mobile_ui.py`
 - Test: `tests/test_api.py`
 - Test: `tests/test_tool_chaining.py`
-**Depends on**: T1, T2, T3, T4
+**Depends on**: T1, T2, T3, T4, T5
 **Requirement**: JRN-01, JRN-02, JRN-03, JRN-04, JRN-05, JRN-06, JRN-07, JRN-08, JRN-09, JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-18, JRN-19, JRN-20
 **Reuses**: `tests/test_mobile_ui.py#_serve_app`
 **Tests**: e2e
@@ -192,7 +209,7 @@ Proof: run browser | tests/test_tool_chaining.py::test_dedicated_file_handoff_is
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** T1-T5 implemented; T2 gate passed 165 tests, T3 gate passed 175 tests, T4 mobile gate passed 19 tests, T5 full journey passed, and the full repository suite passed with 13 platform-dependent skips.
+**Walked:** T1-T6 implemented; T2 gate passed 165 tests, T3/T5 browser gate passed 177 tests, T4 mobile gate passed 19 tests, the T6 full journey passed, and the full repository suite passed with 13 platform-dependent skips.
 **Blocked:** none
 **Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T5 browser tests, 165-test T2 gate, 175-test T3 gate, 19-test T4 gate, full suite, Ruff lint, changed-file formatting check, desktop and 360 px layout review
 **Need:** run feature proofs, independent verifier, and final verification validator; then open a draft PR
