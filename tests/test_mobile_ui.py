@@ -985,6 +985,8 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
             expect(page.locator("#job-status-text")).to_have_text("Your files are ready.")
             expect(page.locator("#download-button")).to_be_visible()
             expect(page.locator("#result-name")).to_have_text("optimized.pdf")
+            expect(page.locator("#reset-button")).to_be_visible()
+            expect(page.locator("#reset-button")).to_have_text("Convert another file")
             expect(page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]')).to_be_visible()
 
             for width in (360, 1280):
