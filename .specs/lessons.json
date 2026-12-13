@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 3,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "plan_gap::check every in scope route against shared ui selectors including routes with distinct result link ids",
+      "text": "Check every in-scope route against shared UI selectors, including routes with distinct result-link IDs.",
+      "signal": "plan_gap",
+      "scope": "frontend",
+      "status": "candidate",
+      "features": [
+        "guided-tool-journey"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/i_love_open_converter/templates/office-to-pdf.html:6 (frontend)"
+      ],
+      "created": "2026-12-13T13:17:20Z",
+      "last_seen": "2026-12-13T13:17:20Z"
+    },
+    {
+      "id": "L-002",
+      "key": "plan_gap::describe a test harness from the fixture that actually starts it not from the framework named in the test",
+      "text": "Describe a test harness from the fixture that actually starts it, not from the framework named in the test.",
+      "signal": "plan_gap",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "guided-tool-journey"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "tests/test_mobile_ui.py:29 (tests)"
+      ],
+      "created": "2026-12-13T13:17:21Z",
+      "last_seen": "2026-12-13T13:17:21Z"
+    }
+  ]
+}
