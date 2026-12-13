@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Record T4 responsive completion styling and its passing 19-test mobile gate; advance handoff to T5. - hash: 1b43a767e19c
+**Amended**: 2026-12-13 - Add the existing home HTML contract test to T5 and align its assertions with the approved chooser introduced in T1. - hash: 06a8af7ea57b
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check .`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -111,6 +111,7 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **What**: Add one end-to-end Playwright scenario that walks the approved chooser, bilingual search, empty-state recovery, conversion result, compatible handoff, manual fallback, and responsive layout.
 **Files**:
 - Test: `tests/test_mobile_ui.py`
+- Test: `tests/test_api.py`
 **Depends on**: T1, T2, T3, T4
 **Requirement**: JRN-01, JRN-02, JRN-03, JRN-04, JRN-05, JRN-06, JRN-07, JRN-08, JRN-09, JRN-10, JRN-11, JRN-12, JRN-13, JRN-14, JRN-15, JRN-16, JRN-17, JRN-18, JRN-19, JRN-20
 **Reuses**: `tests/test_mobile_ui.py#_serve_app`
