@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Make verifier remediation a code task before the final integration test task. - hash: e353d47a26e9
+**Amended**: 2026-12-13 - Record the current Windows-platform skip count from the final repository suite. - hash: 83bd6485b514
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -139,7 +139,7 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Done when**:
 - [x] A browser test performs the listed user gestures and asserts visible states, file handoff/fallback, same-origin requests, and 360 px/1280 px reachability.
 - [x] Existing form-inventory and operation-contract tests remain unchanged and pass.
-- [x] Feature build gate passes: `uv run ruff check .`, `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`, and `uv run pytest -q -rs` (full suite passed with 13 platform-dependent skips). The repository-wide formatter currently reports 30 unrelated pre-existing files.
+- [x] Feature build gate passes: `uv run ruff check .`, `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`, and `uv run pytest -q -rs` (full suite passed with 16 platform-dependent skips). The repository-wide formatter currently reports 30 unrelated pre-existing files.
 
 ## Checks
 
@@ -209,7 +209,7 @@ Proof: run browser | tests/test_tool_chaining.py::test_dedicated_file_handoff_is
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** T1-T6 implemented; T2 gate passed 165 tests, T3/T5 browser gate passed 177 tests, T4 mobile gate passed 19 tests, the T6 full journey passed, and the full repository suite passed with 13 platform-dependent skips.
+**Walked:** T1-T6 implemented; T2 gate passed 165 tests, T3/T5 browser gate passed 177 tests, T4 mobile gate passed 19 tests, the T6 full journey passed, and the full repository suite passed with 16 platform-dependent skips.
 **Blocked:** none
 **Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T5 browser tests, 165-test T2 gate, 175-test T3 gate, 19-test T4 gate, full suite, Ruff lint, changed-file formatting check, desktop and 360 px layout review
 **Need:** run feature proofs, independent verifier, and final verification validator; then open a draft PR
