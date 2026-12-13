@@ -10,6 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
+**Amended**: 2026-12-13 - Record T3 completion after its 175-test browser and conversion gate passed; update handoff for T4/T5. - hash: 056cffae29a4
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check .`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -83,11 +84,11 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Tests**: e2e
 **Gate**: full
 **Done when**:
-- [ ] PDF-tool, Office-to-PDF, and other dedicated result links show the output filename when returned by `GET /api/jobs/{id}`, a working download, and a control to choose another file without resetting operation options.
-- [ ] Queued/processing status, failure with retained input and retry, and the existing operation/form values remain intact on home and dedicated routes.
-- [ ] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a successful handoff is consumed once within five minutes, and failed staging leaves both manual-download and destination-upload actions usable.
-- [ ] File fetches and uploads remain same-origin, the handoff destination field receives the selected output, and stale records are rejected and cleared when checked.
-- [ ] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs`
+- [x] PDF-tool, Office-to-PDF, and other dedicated result links show the output filename when returned by `GET /api/jobs/{id}`, a working download, and a control to choose another file without resetting operation options.
+- [x] Queued/processing status, failure with retained input and retry, and the existing operation/form values remain intact on home and dedicated routes.
+- [x] Compatible PDF, raster, SVG, DOCX, XLSX, and PPTX destinations are suggested only when applicable; a successful handoff is consumed once within five minutes, and failed staging leaves both manual-download and destination-upload actions usable.
+- [x] File fetches and uploads remain same-origin, the handoff destination field receives the selected output, and stale records are rejected and cleared when checked.
+- [x] Gate passes: `uv run pytest tests/test_mobile_ui.py tests/test_tool_chaining.py tests/test_conversion_coverage.py -vv -rs` (175 passed in 82.51s)
 
 #### T4: Keep the completion flow clear on small screens
 
@@ -188,7 +189,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_guided_file_transfer_is_same_
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** T1 and T2 implemented; all 165 T2 gate tests passed, including browser flows, aliases, keyboard focus, and conversion coverage. T3-T5 remain.
+**Walked:** T1-T3 implemented; T2 gate passed 165 tests and T3 gate passed 175 tests, including chooser/search, dedicated completion and retry, file handoff, fallback, and conversion coverage. T4-T5 remain.
 **Blocked:** none
-**Tried:** spec and design validation, independent cold review, code/test-contract research, T1 and T2 browser tests, 165-test T2 gate, desktop and 360 px visual review
-**Need:** begin T3 after committing T2
+**Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T3 browser tests, 165-test T2 gate, 175-test T3 gate, desktop and 360 px visual review
+**Need:** implement T4 responsive completion styling, then T5 end-to-end and final verification
