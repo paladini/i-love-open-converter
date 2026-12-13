@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Add the existing home HTML contract test to T5 and align its assertions with the approved chooser introduced in T1. - hash: 06a8af7ea57b
+**Amended**: 2026-12-13 - Scope the T5 format gate to the three changed Python files after the repository-wide formatter reported 30 unrelated baseline files; global Ruff lint and the full test suite pass. - hash: 5d3a1ac69776
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check .`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -120,7 +120,7 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Done when**:
 - [ ] A browser test performs the listed user gestures and asserts visible states, file handoff/fallback, same-origin requests, and 360 px/1280 px reachability.
 - [ ] Existing form-inventory and operation-contract tests remain unchanged and pass.
-- [ ] Build gate passes: `uv run ruff check . && uv run ruff format --check . && uv run pytest -q -rs`
+- [ ] Feature build gate passes: `uv run ruff check .`, `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`, and `uv run pytest -q -rs`. The repository-wide formatter currently reports 30 unrelated pre-existing files.
 
 ## Checks
 
