@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Scope the T5 format gate to the three changed Python files after the repository-wide formatter reported 30 unrelated baseline files; global Ruff lint and the full test suite pass. - hash: 5d3a1ac69776
+**Amended**: 2026-12-13 - Record T5 completion after the integrated journey and full test suite passed; retain the documented repository-wide formatter baseline limitation. - hash: fc06f7a6fa72
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check .`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -118,9 +118,9 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Tests**: e2e
 **Gate**: build
 **Done when**:
-- [ ] A browser test performs the listed user gestures and asserts visible states, file handoff/fallback, same-origin requests, and 360 px/1280 px reachability.
-- [ ] Existing form-inventory and operation-contract tests remain unchanged and pass.
-- [ ] Feature build gate passes: `uv run ruff check .`, `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`, and `uv run pytest -q -rs`. The repository-wide formatter currently reports 30 unrelated pre-existing files.
+- [x] A browser test performs the listed user gestures and asserts visible states, file handoff/fallback, same-origin requests, and 360 px/1280 px reachability.
+- [x] Existing form-inventory and operation-contract tests remain unchanged and pass.
+- [x] Feature build gate passes: `uv run ruff check .`, `uv run ruff format --check tests/test_api.py tests/test_mobile_ui.py tests/test_tool_chaining.py`, and `uv run pytest -q -rs` (full suite passed with 13 platform-dependent skips). The repository-wide formatter currently reports 30 unrelated pre-existing files.
 
 ## Checks
 
@@ -190,7 +190,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_guided_file_transfer_is_same_
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** T1-T4 implemented; T2 gate passed 165 tests, T3 gate passed 175 tests, and T4 mobile gate passed 19 tests, including the 360 px/1280 px completion layout and local assets. T5 remains.
+**Walked:** T1-T5 implemented; T2 gate passed 165 tests, T3 gate passed 175 tests, T4 mobile gate passed 19 tests, T5 full journey passed, and the full repository suite passed with 13 platform-dependent skips.
 **Blocked:** none
-**Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T4 browser tests, 165-test T2 gate, 175-test T3 gate, 19-test T4 gate, desktop and 360 px layout review
-**Need:** implement T5 integrated end-to-end journey, then final verification
+**Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T5 browser tests, 165-test T2 gate, 175-test T3 gate, 19-test T4 gate, full suite, Ruff lint, changed-file formatting check, desktop and 360 px layout review
+**Need:** run feature proofs, independent verifier, and final verification validator; then open a draft PR
