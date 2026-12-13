@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 **Design**: `.specs/features/guided-tool-journey/design.md`
 **Status**: Approved
 **Approved**: 2026-12-13 - user: "Tá porra, e você não vai executar até o fim essa merda? Com subagentes? Compactar contexto, etc.?" - hash: 1708aa2d2e4f
-**Amended**: 2026-12-13 - Record T3 completion after its 175-test browser and conversion gate passed; update handoff for T4/T5. - hash: 056cffae29a4
+**Amended**: 2026-12-13 - Record T4 responsive completion styling and its passing 19-test mobile gate; advance handoff to T5. - hash: 1b43a767e19c
 **Build**: none - no JavaScript bundle or type-check command exists; `uv run ruff check .`; `uv run ruff format --check .`; `uv run pytest -q -rs`
 
 ## Test Coverage Matrix
@@ -102,9 +102,9 @@ Rules read: `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `.github/workflows/ci.y
 **Tests**: e2e
 **Gate**: full
 **Done when**:
-- [ ] Home and dedicated result states fit 360 px and 1280 px viewports without horizontal overflow, with each primary action reachable.
-- [ ] Browser requests for fonts, scripts, and icons stay on the application origin; the result flow uses no external UI assets.
-- [ ] Gate passes: `uv run pytest tests/test_mobile_ui.py -vv -rs`
+- [x] Home and dedicated result states fit 360 px and 1280 px viewports without horizontal overflow, with each primary action reachable.
+- [x] Browser requests for fonts, scripts, and icons stay on the application origin; the result flow uses no external UI assets.
+- [x] Gate passes: `uv run pytest tests/test_mobile_ui.py -vv -rs` (19 passed in 53.64s)
 
 #### T5: Prove the full guided journey in one browser test
 
@@ -189,7 +189,7 @@ Proof: run browser | tests/test_mobile_ui.py::test_guided_file_transfer_is_same_
 
 **Settled mid-build:** none
 **Dispatched:** `/root/guided_tool_journey_review` at spec/design review, returned with 2 Blockers and 2 Majors; all four findings fixed in `design.md` and resolved in `review.md`.
-**Walked:** T1-T3 implemented; T2 gate passed 165 tests and T3 gate passed 175 tests, including chooser/search, dedicated completion and retry, file handoff, fallback, and conversion coverage. T4-T5 remain.
+**Walked:** T1-T4 implemented; T2 gate passed 165 tests, T3 gate passed 175 tests, and T4 mobile gate passed 19 tests, including the 360 px/1280 px completion layout and local assets. T5 remains.
 **Blocked:** none
-**Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T3 browser tests, 165-test T2 gate, 175-test T3 gate, desktop and 360 px visual review
-**Need:** implement T4 responsive completion styling, then T5 end-to-end and final verification
+**Tried:** spec and design validation, independent cold review, code/test-contract research, T1-T4 browser tests, 165-test T2 gate, 175-test T3 gate, 19-test T4 gate, desktop and 360 px layout review
+**Need:** implement T5 integrated end-to-end journey, then final verification
