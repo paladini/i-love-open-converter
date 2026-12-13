@@ -899,6 +899,7 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
             if request.method == "POST":
                 body = request.post_data or ""
                 if "pdf.compress" in body:
+                    assert "recommended" in body
                     job_id = "journey-compress"
                 elif "pdf.watermark" in body:
                     job_id = "journey-watermark"

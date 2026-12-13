@@ -1054,6 +1054,7 @@ def test_home_page_has_image_and_pdf_groups_and_local_assets(settings):
     assert 'data-starter-tool="pdf.merge"' in response.text
     assert 'href="/tools/pdf-to-word"' in response.text
     assert 'data-starter-tool="image.compress"' in response.text
+    assert response.text.count('class="starter-action"') == 4
     assert 'value="GIF" data-format-for="image.convert,image.from_jpg"' in response.text
     assert 'data-tool="image.blur_faces"' in response.text
     assert 'data-option="remove-background-note"' in response.text

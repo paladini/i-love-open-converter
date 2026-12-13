@@ -140,7 +140,10 @@ def test_compatible_output_matrix_covers_supported_outputs(serve_app, settings):
                 """expectedFiles => Object.fromEntries(
                   Object.keys(expectedFiles).map(name => [
                     name,
-                    window.ToolChaining.suggestNextTools(name, name.endsWith('.pdf') ? 'pdf.compress' : null)
+                    window.ToolChaining.suggestNextTools(
+                      name,
+                      name.endsWith('.pdf') ? 'pdf.compress' : null
+                    )
                       .map(item => item.tool),
                   ])
                 )""",
@@ -164,20 +167,34 @@ def test_handoff_is_single_use_and_expires(serve_app, settings):
                   let now = realNow();
                   try {
                     Date.now = () => now;
-                    await window.ToolChaining.saveHandoff(new File(['first'], 'first.pdf', {type:'application/pdf'}));
+                    await window.ToolChaining.saveHandoff(
+                      new File(['first'], 'first.pdf', {type:'application/pdf'})
+                    );
                     const first = await window.ToolChaining.consumeHandoff();
                     const second = await window.ToolChaining.consumeHandoff();
-                    await window.ToolChaining.saveHandoff(new File(['stale'], 'stale.pdf', {type:'application/pdf'}));
+                    await window.ToolChaining.saveHandoff(
+                      new File(['stale'], 'stale.pdf', {type:'application/pdf'})
+                    );
                     now += 5 * 60 * 1000 + 1;
                     const stale = await window.ToolChaining.consumeHandoff();
                     const afterStale = await window.ToolChaining.consumeHandoff();
-                    return {first: first?.name, second: second?.name ?? null, stale: stale?.name ?? null, afterStale: afterStale?.name ?? null};
+                    return {
+                      first: first?.name,
+                      second: second?.name ?? null,
+                      stale: stale?.name ?? null,
+                      afterStale: afterStale?.name ?? null
+                    };
                   } finally {
                     Date.now = realNow;
                   }
                 }"""
             )
-            assert outcome == {"first": "first.pdf", "second": None, "stale": None, "afterStale": None}
+            assert outcome == {
+                "first": "first.pdf",
+                "second": None,
+                "stale": None,
+                "afterStale": None,
+            }
         finally:
             browser.close()
 
@@ -191,7 +208,10 @@ def test_handoff_fallback_keeps_manual_actions(serve_app, settings, pdf_bytes):
         def stub_job_api(route):
             request = route.request
             if request.method == "POST":
-                route.fulfill(status=202, json={"job_id": "fallback-job", "status_url": "/api/jobs/fallback-job"})
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "fallback-job", "status_url": "/api/jobs/fallback-job"},
+                )
             elif request.url.endswith("/download"):
                 route.fulfill(status=503, body=b"unavailable")
             else:
@@ -237,9 +257,15 @@ def test_dedicated_file_handoff_is_same_origin(serve_app, settings, pdf_bytes):
         def stub_job_api(route):
             request = route.request
             if request.method == "POST":
-                route.fulfill(status=202, json={"job_id": "docx-job", "status_url": "/api/jobs/docx-job"})
+                route.fulfill(
+                    status=202, json={"job_id": "docx-job", "status_url": "/api/jobs/docx-job"}
+                )
             elif request.url.endswith("/download"):
-                route.fulfill(status=200, body=b"docx", content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                route.fulfill(
+                    status=200,
+                    body=b"docx",
+                    content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
             else:
                 route.fulfill(
                     status=200,
