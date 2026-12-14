@@ -1047,10 +1047,14 @@ def test_home_page_has_image_and_pdf_groups_and_local_assets(settings):
     assert 'data-tool="image.meme"' in response.text
     assert 'data-tool="image.upscale"' in response.text
     assert 'data-tool="image.remove_background"' in response.text
-    assert 'data-i18n="firstUseTitle"' in response.text
-    assert 'data-i18n="firstUseChoose"' in response.text
-    assert 'data-i18n="firstUseAdd"' in response.text
-    assert 'data-i18n="firstUseDownload"' in response.text
+    assert 'id="first-use-title"' in response.text
+    assert 'data-pt="O que você precisa fazer?"' in response.text
+    assert 'data-en="What do you need to do?"' in response.text
+    assert 'data-starter-tool="pdf.compress"' in response.text
+    assert 'data-starter-tool="pdf.merge"' in response.text
+    assert 'href="/tools/pdf-to-word"' in response.text
+    assert 'data-starter-tool="image.compress"' in response.text
+    assert response.text.count('class="starter-action"') == 4
     assert 'value="GIF" data-format-for="image.convert,image.from_jpg"' in response.text
     assert 'data-tool="image.blur_faces"' in response.text
     assert 'data-option="remove-background-note"' in response.text
@@ -1060,8 +1064,6 @@ def test_home_page_has_image_and_pdf_groups_and_local_assets(settings):
     assert 'memeTitle: "Create meme"' in script
     assert 'convertHint: "JPEG, PNG, GIF estático ou WebP"' in script
     assert 'convertHint: "JPEG, PNG, static GIF, or WebP"' in script
-    assert 'firstUseTitle: "Comece em três passos"' in script
-    assert 'firstUseTitle: "Get started in three steps"' in script
     assert 'memeTopLabel: "Texto superior"' in script
     assert 'memeTopLabel: "Top text"' in script
     assert 'memeBottomLabel: "Texto inferior"' in script

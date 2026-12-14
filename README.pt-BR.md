@@ -36,6 +36,7 @@ O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas par
 - **PDF:** comprimir e girar vários arquivos, organizar, editar, mesclar, dividir, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
 - **Imagens:** converter, comprimir, redimensionar, recortar, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
 - **Documentos e web:** converter arquivos Office, renderizar páginas HTML e exportar PDFs para Markdown ou planilhas.
+- **Jornadas guiadas:** comece pelos atalhos de tarefas, pesquise o catálogo e continue em ferramentas compatíveis. Resultados compatíveis passam entre ferramentas no mesmo navegador, sem outra cópia no servidor.
 
 Os formatos dependem da ferramenta escolhida. O processamento fica no seu servidor; o modelo de resumo de PDF é executado localmente.
 
@@ -92,7 +93,7 @@ Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose d
 | Configuração | Padrão |
 | --- | --- |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.3.1` |
+| `IMAGE_TAG` | `1.4.0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |

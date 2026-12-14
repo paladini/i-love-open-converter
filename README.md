@@ -36,6 +36,7 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 - **PDF:** compress and rotate batches, organize, edit, merge, split, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
 - **Images:** convert, compress, resize, crop, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
+- **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
 
 Supported formats depend on the selected tool. Processing stays on your server; the bundled PDF summarizer runs locally.
 
@@ -92,7 +93,7 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 | Setting | Default |
 | --- | --- |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.3.1` |
+| `IMAGE_TAG` | `1.4.0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |
