@@ -171,6 +171,8 @@
       const copy = FALLBACK_MESSAGES[currentLang];
       const message = document.createElement("p");
       message.className = "next-tool-manual-fallback";
+      message.setAttribute("role", "status");
+      message.setAttribute("aria-live", "polite");
       message.textContent = copy.message;
       const destination = document.createElement("a");
       destination.className = "next-tool-manual-link";
@@ -178,6 +180,7 @@
       destination.textContent = copy.action;
       container.replaceChildren(message, destination);
       container.hidden = false;
+      destination.focus();
     }
 
     for (const item of suggestions) {

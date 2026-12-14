@@ -800,6 +800,135 @@ def test_dedicated_tool_page_supports_dropzone_shell_and_svg_brand(settings, pdf
             browser.close()
 
 
+def test_pdf_watermark_dropzone_rejects_invalid_files_without_duplicate_changes(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            page.goto(f"{base_url}/tools/pdf-watermark", wait_until="networkidle")
+            page.evaluate(
+                """() => {
+                  const input = document.querySelector('#pdf-file');
+                  window.pdfInputChanges = 0;
+                  input.addEventListener('change', () => { window.pdfInputChanges += 1; });
+                  const drop = (file) => {
+                    const transfer = new DataTransfer();
+                    transfer.items.add(file);
+                    document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                      bubbles: true, cancelable: true, dataTransfer: transfer,
+                    }));
+                  };
+                  drop(new File(['image'], 'wrong.png', { type: 'image/png' }));
+                }"""
+            )
+            expect(page.locator("#continue-button")).to_be_disabled()
+            assert page.locator("#pdf-file").evaluate("input => input.files.length") == 0
+            assert page.evaluate("window.pdfInputChanges") == 0
+
+            page.evaluate(
+                """() => {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(new File(
+                    ['%PDF-1.4'], 'source.pdf', { type: 'application/pdf' },
+                  ));
+                  document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                    bubbles: true, cancelable: true, dataTransfer: transfer,
+                  }));
+                }"""
+            )
+            expect(page.locator("#continue-button")).to_be_enabled()
+            assert (
+                page.locator("#pdf-file").evaluate("input => input.files[0].name") == "source.pdf"
+            )
+            assert page.evaluate("window.pdfInputChanges") == 1
+        finally:
+            browser.close()
+
+
+def test_generic_dropzone_respects_file_input_accept(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            page.goto(f"{base_url}/tools/html-to-pdf", wait_until="networkidle")
+            page.evaluate(
+                """() => {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(new File(['image'], 'wrong.png', { type: 'image/png' }));
+                  document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                    bubbles: true, cancelable: true, dataTransfer: transfer,
+                  }));
+                }"""
+            )
+            assert page.locator("#file").evaluate("input => input.files.length") == 0
+
+            page.evaluate(
+                """() => {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(new File(
+                    ['<p>source</p>'], 'source.html', { type: 'text/html' },
+                  ));
+                  document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                    bubbles: true, cancelable: true, dataTransfer: transfer,
+                  }));
+                }"""
+            )
+            assert page.locator("#file").evaluate("input => input.files[0].name") == "source.html"
+        finally:
+            browser.close()
+
+
+def test_pdf_compare_choose_another_resets_both_inputs(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "compare-result", "status_url": "/api/jobs/compare-result"},
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body='<p id="summary">No differences</p>',
+                    headers={"Content-Type": "text/html"},
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "comparison.html", "size_bytes": 17}],
+                        "download_url": "/api/jobs/compare-result/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-compare", wait_until="networkidle")
+            page.locator("#before").set_input_files(
+                {"name": "before.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#after").set_input_files(
+                {"name": "after.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit").click()
+            expect(page.locator("#download")).to_be_visible(timeout=10000)
+            choose_again = page.locator("#choose-another-file")
+            expect(choose_again).to_have_text("Choose both PDFs again")
+
+            with page.expect_file_chooser():
+                choose_again.click()
+
+            assert page.locator("#before").evaluate("input => input.files.length") == 0
+            assert page.locator("#after").evaluate("input => input.files.length") == 0
+        finally:
+            browser.close()
+
+
 def test_guided_completion_responsive_and_local(settings):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -1025,6 +1154,10 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
             )
             manual_link = page.locator("#next-tools-bar .next-tool-manual-link")
             expect(manual_link).to_have_attribute("href", "/?tool=pdf.compress")
+            expect(page.locator("#next-tools-bar .next-tool-manual-fallback")).to_have_attribute(
+                "role", "status"
+            )
+            expect(manual_link).to_be_focused()
             expect(page.locator("#download-link")).to_be_visible()
             assert page.url == f"{base_url}/tools/pdf-watermark"
             with page.expect_download() as download_info:

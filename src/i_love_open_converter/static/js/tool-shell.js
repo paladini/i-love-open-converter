@@ -1,8 +1,26 @@
 (() => {
   window.__ilovepdfDropzoneReady = true;
+  const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
+  const fileInput = fileInputs[0] || null;
+  const pairedFileInputs = fileInputs.filter((input) => ["before", "after"].includes(input.id));
+
+  function acceptsFile(input, file) {
+    const acceptedTypes = input.accept.split(",").map((type) => type.trim().toLowerCase()).filter(Boolean);
+    if (!acceptedTypes.length) return true;
+
+    const name = file.name.toLowerCase();
+    const type = file.type.toLowerCase();
+    return acceptedTypes.some((accepted) => {
+      if (accepted.startsWith(".")) return name.endsWith(accepted);
+      if (accepted.endsWith("/*")) return type.startsWith(accepted.slice(0, -1));
+      return type === accepted;
+    });
+  }
+
   document.querySelectorAll(".pdf-upload").forEach((zone) => {
     const input = zone.querySelector('input[type="file"]') || document.getElementById(zone.getAttribute("for") || "");
-    if (!input) return;
+    // The PDF wizard owns its drop events and validates its own file selection.
+    if (!input || input.id === "pdf-file") return;
     for (const eventName of ["dragenter", "dragover"]) {
       zone.addEventListener(eventName, (event) => {
         event.preventDefault();
@@ -18,8 +36,10 @@
     zone.addEventListener("drop", (event) => {
       const incoming = Array.from(event.dataTransfer?.files || []);
       if (!incoming.length || input.disabled) return;
+      const accepted = incoming.filter((file) => acceptsFile(input, file));
+      if (!accepted.length) return;
       const transfer = new DataTransfer();
-      const files = input.multiple ? incoming : [incoming[0]];
+      const files = input.multiple ? accepted : [accepted[0]];
       files.forEach((file) => transfer.items.add(file));
       input.files = transfer.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -27,7 +47,6 @@
   });
 
   const resultLinks = Array.from(document.querySelectorAll("#download-link, #office-download, #download"));
-  const fileInput = document.querySelector('input[type="file"]');
   const main = document.querySelector("main");
   let chainingPromise = null;
 
@@ -100,13 +119,23 @@
     nextTools.className = "next-tools-bar";
     nextTools.hidden = true;
 
-    const input = document.querySelector('input[type="file"]');
+    const input = fileInput;
+    const pairedWorkflow = pairedFileInputs.length === 2;
     const uploadStep = document.querySelector("#upload-step");
     const optionsStep = document.querySelector("#options-step");
     const continueButton = document.querySelector("#continue-button");
     chooseAnother.hidden = !input;
     chooseAnother.addEventListener("click", () => {
-      if (!input || input.disabled) return;
+      if (!input || (pairedWorkflow && pairedFileInputs.some((candidate) => candidate.disabled))) return;
+      if (pairedWorkflow) {
+        pairedFileInputs.forEach((candidate) => { candidate.value = ""; });
+        const summary = document.querySelector("#summary");
+        const message = document.querySelector("#message");
+        if (summary) summary.replaceChildren();
+        if (message) message.textContent = "";
+      } else if (input.disabled) {
+        return;
+      }
       const backButton = document.querySelector("#back-button");
       if (uploadStep && optionsStep) uploadStep.hidden = false;
       else if (backButton) backButton.click();
@@ -115,8 +144,9 @@
       input.click();
     });
 
-    if (input) {
-      input.addEventListener("change", () => {
+    const completionInputs = pairedWorkflow ? pairedFileInputs : input ? [input] : [];
+    completionInputs.forEach((completionInput) => {
+      completionInput.addEventListener("change", () => {
         const jobStatus = document.querySelector("#job-status");
         if (jobStatus) jobStatus.hidden = true;
         resultLinks.forEach((resultLink) => { resultLink.hidden = true; });
@@ -127,7 +157,7 @@
           }, 0);
         }
       });
-    }
+    });
 
     completion.append(heading, filename, chooseAnother, nextTools);
     const placement = link.closest("#job-status") || link;
@@ -160,7 +190,9 @@
     const nextTools = completion.querySelector("#next-tools-bar");
     const lang = document.documentElement.lang === "pt-BR" ? "pt-BR" : "en";
     heading.textContent = lang === "en" ? "Your file is ready" : "Seu arquivo está pronto";
-    chooseAnother.textContent = lang === "en" ? "Choose another file" : "Escolher outro arquivo";
+    chooseAnother.textContent = pairedFileInputs.length === 2
+      ? (lang === "en" ? "Choose both PDFs again" : "Selecionar os dois PDFs novamente")
+      : (lang === "en" ? "Choose another file" : "Escolher outro arquivo");
 
     if (link.dataset.completionHref === downloadUrl.href && link.dataset.completionReady === "true") return;
     link.dataset.completionHref = downloadUrl.href;
