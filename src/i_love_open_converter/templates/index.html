@@ -194,6 +194,13 @@
                 <label data-option="crop-height" hidden><span data-i18n="cropHeightLabel">Altura do recorte (px)</span><input id="crop-height" type="number" min="1" max="10000" inputmode="numeric" required></label>
                 <label data-option="quality"><span data-i18n="qualityLabel">Qualidade</span><input id="quality" type="number" min="1" max="100" value="85"></label>
                 <label data-option="degrees"><span data-i18n="degreesLabel">Rotação</span><select id="degrees"><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+                <div data-option="split-output-mode" class="split-mode-options" role="group" aria-labelledby="split-mode-label" hidden>
+                  <strong id="split-mode-label" data-i18n="splitModeLabel">Saída das páginas selecionadas</strong>
+                  <label><input id="split-mode-ranges" type="radio" name="split-mode" value="ranges" checked><span data-i18n="splitModeRanges">Separar por intervalos (comportamento atual)</span></label>
+                  <label><input id="split-mode-extract" type="radio" name="split-mode" value="extract"><span data-i18n="splitModeExtract">Um PDF com as páginas selecionadas</span></label>
+                  <label><input id="split-mode-pages" type="radio" name="split-mode" value="pages"><span data-i18n="splitModePages">Um PDF por página selecionada (ZIP)</span></label>
+                  <p class="upscale-note" data-i18n="splitOrderHint">As páginas seguem a ordem original do PDF.</p>
+                </div>
                 <label data-option="ranges"><span data-i18n="rangesLabel">Intervalos (ex.: 1-3,5)</span><input id="ranges" type="text" autocomplete="off"></label>
                 <label data-option="meme-top" hidden><span data-i18n="memeTopLabel">Texto superior</span><input id="meme-top-text" type="text" maxlength="300" autocomplete="off" data-i18n-placeholder="memeTextPlaceholder" placeholder="Digite sua legenda (até 300 caracteres)"></label>
                 <label data-option="meme-bottom" hidden><span data-i18n="memeBottomLabel">Texto inferior</span><input id="meme-bottom-text" type="text" maxlength="300" autocomplete="off" data-i18n-placeholder="memeTextPlaceholder" placeholder="Digite sua legenda (até 300 caracteres)"></label>

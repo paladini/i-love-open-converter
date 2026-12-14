@@ -1747,6 +1747,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
             validated_options["ranges"] = ranges
+            if "split_mode" in parsed_options:
+                split_mode = parsed_options["split_mode"]
+                if not isinstance(split_mode, str) or split_mode not in {
+                    "ranges",
+                    "extract",
+                    "pages",
+                }:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={"error": {"code": "invalid_options"}},
+                    )
+                validated_options["split_mode"] = split_mode
         if operation == "pdf.organize":
             pages = parsed_options.get("pages")
             if (
