@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Fixed
+
+- Quick start, `.env.example` and `compose.yaml` now default to image 1.4.0 instead of 1.1.0.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added
