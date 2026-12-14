@@ -1148,9 +1148,14 @@ def process_pdf(
         try:
             for source, _ in sources:
                 documents.append(_open_pdf(source))
-            for file_number, page_number in options["pages"]:
+            pages = options["pages"]
+            last_source_use = {file_number: index for index, (file_number, _) in enumerate(pages)}
+            for index, (file_number, page_number) in enumerate(pages):
                 output.insert_pdf(
-                    documents[file_number - 1], from_page=page_number - 1, to_page=page_number - 1
+                    documents[file_number - 1],
+                    from_page=page_number - 1,
+                    to_page=page_number - 1,
+                    final=int(last_source_use[file_number] == index),
                 )
             destination = output_dir / "organized.pdf"
             output.save(destination, garbage=3, deflate=True, use_objstms=True)
@@ -1562,8 +1567,13 @@ def process_pdf(
             if split_mode == "extract":
                 piece = pymupdf.open()
                 try:
-                    for first, last in page_ranges:
-                        piece.insert_pdf(document, from_page=first, to_page=last)
+                    for index, (first, last) in enumerate(page_ranges):
+                        piece.insert_pdf(
+                            document,
+                            from_page=first,
+                            to_page=last,
+                            final=int(index == len(page_ranges) - 1),
+                        )
                     destination = output_dir / f"{Path(original_name).stem}-extracted.pdf"
                     piece.save(destination, garbage=3, deflate=True, use_objstms=True)
                     outputs.append(destination)
