@@ -70,8 +70,9 @@ const messages = {
     splitModeLabel: "Saída das páginas selecionadas",
     splitModeRanges: "Separar por intervalos (comportamento atual)",
     splitModeExtract: "Um PDF com as páginas selecionadas",
-    splitModePages: "Um PDF por página selecionada (ZIP)",
+    splitModePages: "Um PDF por página selecionada (ZIP; até 1.000 páginas)",
     splitOrderHint: "Intervalos seguem a ordem informada; as opções de extração seguem a ordem original do PDF.",
+    splitPageLimitExceeded: "A extração em PDFs separados aceita até 1.000 páginas selecionadas. Divida a seleção em grupos menores.",
     splitEmptySelection: "Selecione páginas ou informe intervalos para continuar; use Selecionar todas quando a prévia estiver disponível.",
   },
   en: {
@@ -147,8 +148,9 @@ const messages = {
     splitModeLabel: "Output for selected pages",
     splitModeRanges: "Split by ranges (current behavior)",
     splitModeExtract: "One PDF with the selected pages",
-    splitModePages: "One PDF per selected page (ZIP)",
+    splitModePages: "One PDF per selected page (ZIP; up to 1,000 pages)",
     splitOrderHint: "Ranges follow the order entered; extraction modes follow the original PDF order.",
+    splitPageLimitExceeded: "Per-page extraction accepts up to 1,000 selected pages. Split the selection into smaller groups.",
     splitEmptySelection: "Select pages or enter ranges to continue; use Select all when previews are available.",
   },
 };
@@ -1072,6 +1074,9 @@ function showError(key) {
 }
 
 function apiErrorKey(code) {
+  if (code === "page_limit_exceeded" && currentOperation === "pdf.split") {
+    return "splitPageLimitExceeded";
+  }
   const codes = {
     invalid_file: "invalidFile", unsupported_format: "unsupportedFormat", file_too_large: "fileTooLarge",
     request_too_large: "requestTooLarge", processing_failed: "processingFailed", invalid_options: "invalidOptions",

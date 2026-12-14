@@ -84,6 +84,7 @@ MAX_SUMMARY_SENTENCES = 2_000
 MAX_SUMMARY_OUTPUT_SENTENCES = 12
 MAX_SUMMARY_CHARACTERS = 100_000
 MAX_SUMMARY_CHUNK_TOKENS = 440
+MAX_SPLIT_PAGE_OUTPUTS = 1_000
 
 
 @functools.lru_cache(maxsize=1)
@@ -854,7 +855,6 @@ def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
     if not value.strip():
         raise InvalidPdfError
     ranges: list[tuple[int, int]] = []
-    used: set[int] = set()
     for part in value.split(","):
         match = re.fullmatch(r"\s*(\d+)(?:\s*-\s*(\d+))?\s*", part)
         if not match:
@@ -863,11 +863,13 @@ def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
         last = int(match.group(2) or first)
         if first < 1 or last < first or last > page_count:
             raise InvalidPdfError
-        pages = set(range(first, last + 1))
-        if used.intersection(pages):
-            raise InvalidPdfError
-        used.update(pages)
         ranges.append((first - 1, last - 1))
+    ordered_ranges = sorted(ranges)
+    if any(
+        current[0] <= previous[1]
+        for previous, current in zip(ordered_ranges, ordered_ranges[1:], strict=False)
+    ):
+        raise InvalidPdfError
     return ranges
 
 

@@ -111,6 +111,7 @@ def test_pdf_thumbnails_grid_select_and_per_page_rotate_ui(serve_app, settings):
             cards = page.locator("#pdf-thumbnail-grid .pdf-thumb-card")
             expect(cards).to_have_count(3)
             expect(page.locator("#split-mode-ranges")).to_be_checked()
+            expect(page.locator('[data-i18n="splitModePages"]')).to_contain_text("1,000")
             expect(page.locator(".split-mode-options p")).to_contain_text(
                 "Ranges follow the order entered"
             )

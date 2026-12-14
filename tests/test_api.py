@@ -2056,6 +2056,35 @@ def test_pdf_split_extraction_modes_keep_order_and_legacy_contract(settings):
                 assert [page.get_text().strip() for page in result] == ["Source page 2"]
 
 
+def test_pdf_split_per_page_mode_limits_selected_pages(settings, pdf_bytes, monkeypatch):
+    from i_love_open_converter import main
+
+    monkeypatch.setattr(main, "inspect_pdf", lambda _path: 1_001)
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.split",
+                "options": json.dumps({"ranges": "1-1001", "split_mode": "pages"}),
+            },
+            files=_multipart("source.pdf", pdf_bytes, "application/pdf"),
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "page_limit_exceeded"
+
+
+def test_validate_page_ranges_does_not_expand_large_ranges():
+    from i_love_open_converter.pdf_ops import InvalidPdfError, validate_page_ranges
+
+    assert validate_page_ranges("50000-100000,1-1000", 100_000) == [
+        (49_999, 99_999),
+        (0, 999),
+    ]
+    with pytest.raises(InvalidPdfError):
+        validate_page_ranges("1-100000,100000", 100_000)
+
+
 def test_pdf_range_validation_rotation_and_pdf_to_jpg(settings, pdf_bytes):
     with TestClient(create_app(settings)) as client:
         invalid = client.post(
