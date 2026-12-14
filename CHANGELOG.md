@@ -2,6 +2,17 @@
 
 This changelog records user-facing changes included in each release.
 
+## [1.4.0] - 2026-12-14
+
+### Added
+
+- Added a task-first home chooser, catalog search and filter recovery, completion cards for dedicated tools, and compatible next-step suggestions with same-browser file handoff.
+
+### Fixed
+
+- Kept invalid dropped files out of PDF workflows and reset both selected files when starting a new PDF comparison.
+- Announced manual handoff recovery and moved keyboard focus to its action when automatic transfer fails.
+
 ## [1.3.1] - 2026-12-10
 
 ### Changed

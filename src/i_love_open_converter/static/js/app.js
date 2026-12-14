@@ -350,8 +350,17 @@ const operationTitles = {
   "pdf.compress": "compressPdfTitle", "pdf.to_image": "pdfToImageTitle", "image.to_pdf": "imageToPdfTitle",
 };
 
+function showToolChooser() {
+  if (converterPanel) converterPanel.hidden = true;
+  document.querySelectorAll("[data-tool]").forEach((tool) => {
+    tool.classList.remove("active");
+    tool.setAttribute("aria-pressed", "false");
+  });
+}
+
 function selectTool(operation, userInitiated = false) {
   if (!operationTitles[operation]) operation = "image.convert";
+  if (converterPanel) converterPanel.hidden = false;
   if (currentOperation !== operation) {
     clearInterval(pollTimer);
     jobStatus.hidden = true;
@@ -492,8 +501,28 @@ const categoryOperations = {
   "img-security": ["image.blur_faces", "image.blur_plates", "image.blur_regions"],
 };
 
+const catalogTaskAliases = {
+  "pdf.compress": ["diminuir tamanho", "reduzir tamanho", "comprimir pdf", "compactar pdf", "compress pdf", "reduce pdf size", "shrink pdf"],
+  "image.compress": ["diminuir tamanho", "reduzir tamanho", "comprimir imagem", "compactar imagem", "compress image", "reduce image size", "shrink image"],
+  "pdf.merge": ["juntar pdf", "unir pdf", "combinar pdf", "merge pdf", "merge pdfs", "combine pdfs", "join pdf"],
+  "image.remove_background": ["remover fundo", "remover o fundo", "tirar fundo", "remove background", "background removal"],
+};
+
+function normalizeCatalogText(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function setActiveCategory(category) {
+  document.querySelectorAll(".category-chip").forEach((item) => {
+    const selected = item.dataset.category === category;
+    item.classList.toggle("active", selected);
+    item.setAttribute("aria-pressed", String(selected));
+  });
+  activeCategory = category;
+}
+
 function filterCatalog() {
-  const query = (catalogSearchInput?.value || "").trim().toLowerCase();
+  const query = normalizeCatalogText(catalogSearchInput?.value || "");
   document.querySelectorAll(".tool-group").forEach((group) => {
     let shown = 0;
     group.querySelectorAll(".tool-card").forEach((card) => {
@@ -502,26 +531,35 @@ function filterCatalog() {
       const matchesCategory = activeCategory === "all" ||
         (activeCategory === "images" && declared?.startsWith("img-")) ||
         (declared ? declared === activeCategory : (categoryOperations[activeCategory] || []).includes(operation));
-      const matchesSearch = !query || card.textContent.toLowerCase().includes(query);
+      const searchableTerms = [card.textContent, ...(catalogTaskAliases[operation] || [])].map(normalizeCatalogText);
+      const matchesSearch = !query || searchableTerms.some((term) => term.includes(query));
       const visible = matchesCategory && matchesSearch;
       card.hidden = !visible;
       if (visible) shown += 1;
     });
     group.hidden = shown === 0;
   });
-  document.querySelector("#empty-category").hidden =
-    (activeCategory === "all" && !query) ||
-    Boolean(document.querySelector(".tool-card:not([hidden])"));
+  const visibleCount = document.querySelectorAll(".tool-card:not([hidden])").length;
+  const countLabel = currentLanguage === "en"
+    ? `${visibleCount} ${visibleCount === 1 ? "tool" : "tools"} found`
+    : `${visibleCount} ${visibleCount === 1 ? "ferramenta encontrada" : "ferramentas encontradas"}`;
+  document.querySelector("#catalog-result-count").textContent = countLabel;
+  document.querySelector("#empty-category").hidden = visibleCount > 0;
 }
 
 document.querySelectorAll(".category-chip").forEach((chip) => chip.addEventListener("click", () => {
-  document.querySelectorAll(".category-chip").forEach((item) => item.classList.toggle("active", item === chip));
-  activeCategory = chip.dataset.category;
+  setActiveCategory(chip.dataset.category);
   filterCatalog();
 }));
 if (catalogSearchInput) {
   catalogSearchInput.addEventListener("input", filterCatalog);
 }
+document.querySelector("[data-clear-catalog-filters]").addEventListener("click", () => {
+  if (catalogSearchInput) catalogSearchInput.value = "";
+  setActiveCategory("all");
+  filterCatalog();
+  catalogSearchInput?.focus();
+});
 document.querySelectorAll(".header-nav-link").forEach((link) => {
   link.addEventListener("click", () => {
     if (catalogSearchInput && catalogSearchInput.value) {
@@ -529,10 +567,8 @@ document.querySelectorAll(".header-nav-link").forEach((link) => {
     }
     const domain = link.dataset.domainLink;
     const targetCategory = domain === "image" ? "images" : "all";
-    const chip = document.querySelector(`.category-chip[data-category="${targetCategory}"]`);
-    if (chip) {
-      document.querySelectorAll(".category-chip").forEach((item) => item.classList.toggle("active", item === chip));
-      activeCategory = targetCategory;
+    if (document.querySelector(`.category-chip[data-category="${targetCategory}"]`)) {
+      setActiveCategory(targetCategory);
       filterCatalog();
     }
   });
@@ -1404,6 +1440,9 @@ document.querySelector("#remove-file").addEventListener("click", () => {
 document.querySelectorAll("[data-tool]").forEach((tool) => {
   tool.addEventListener("click", () => selectTool(tool.dataset.tool, true));
 });
+document.querySelectorAll("[data-starter-tool]").forEach((starter) => {
+  starter.addEventListener("click", () => selectTool(starter.dataset.starterTool, true));
+});
 outputFormat.addEventListener("change", updateFormatTarget);
 languageSelect.addEventListener("change", () => applyLanguage(languageSelect.value));
 document.querySelector("#upscale-scale").addEventListener("change", () => void updateUpscaleDimensions());
@@ -1568,7 +1607,8 @@ resetButton.addEventListener("click", () => {
 });
 
 const requestedTool = new URLSearchParams(window.location.search).get("tool");
-selectTool(requestedTool && operationTitles[requestedTool] ? requestedTool : currentOperation);
+if (requestedTool && operationTitles[requestedTool]) selectTool(requestedTool);
+else showToolChooser();
 applyLanguage(currentLanguage);
 if (window.ToolChaining) {
   void window.ToolChaining.consumeHandoff().then((handoffFile) => {

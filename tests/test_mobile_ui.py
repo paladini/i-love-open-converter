@@ -5,6 +5,7 @@ import threading
 import time
 from contextlib import contextmanager
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 import pytest
@@ -40,7 +41,7 @@ def _serve_app(settings):
                 with urlopen(f"{base_url}/", timeout=0.5) as response:
                     if response.status == 200:
                         break
-            except (OSError, URLError):
+            except OSError, URLError:
                 time.sleep(0.05)
         else:
             pytest.fail("The local test server did not start within 10 seconds")
@@ -54,8 +55,8 @@ def _serve_app(settings):
 @pytest.mark.parametrize(
     ("language", "guide_title", "succeeded_text", "download_text"),
     [
-        ("pt-BR", "Comece em três passos", "Seus arquivos estão prontos.", "Baixar arquivo"),
-        ("en", "Get started in three steps", "Your files are ready.", "Download file"),
+        ("pt-BR", "O que você precisa fazer?", "Seus arquivos estão prontos.", "Baixar arquivo"),
+        ("en", "What do you need to do?", "Your files are ready.", "Download file"),
     ],
 )
 def test_home_conversion_flow_is_usable_at_360px(
@@ -102,6 +103,7 @@ def test_home_conversion_flow_is_usable_at_360px(
             page.route("**/api/jobs**", stub_job_api)
             page.goto(base_url, wait_until="networkidle")
             page.locator("#language").select_option(language)
+            page.locator('[data-tool="image.convert"]').click()
 
             expect(page.locator("#first-use-title")).to_have_text(guide_title)
             expect(page.locator("#converter-title")).to_be_visible()
@@ -124,6 +126,406 @@ def test_home_conversion_flow_is_usable_at_360px(
             with page.expect_download() as download_info:
                 download_link.click()
             assert download_info.value.suggested_filename == "review.gif"
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_home_shows_neutral_chooser_and_starter_actions(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+
+        try:
+            page.goto(base_url, wait_until="networkidle")
+            expect(page.locator("#first-use-title")).to_have_text("What do you need to do?")
+            expect(page.locator("#converter-panel")).to_be_hidden()
+            expect(page.locator(".tool-card.active")).to_have_count(0)
+            expect(page.locator("#file-input")).to_be_hidden()
+
+            page.goto(f"{base_url}/?tool=not-a-real-tool", wait_until="networkidle")
+            expect(page.locator("#converter-panel")).to_be_hidden()
+            expect(page.locator(".tool-card.active")).to_have_count(0)
+
+            compress_pdf = page.locator('[data-starter-tool="pdf.compress"]')
+            merge_pdf = page.locator('[data-starter-tool="pdf.merge"]')
+            compress_image = page.locator('[data-starter-tool="image.compress"]')
+            pdf_to_word = page.locator('.starter-action[href="/tools/pdf-to-word"]')
+            for action in (compress_pdf, merge_pdf, compress_image, pdf_to_word):
+                expect(action).to_be_visible()
+
+            compress_pdf.click()
+            expect(page.locator("#converter-panel")).to_be_visible()
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
+            expect(page.locator("#pdf-compression-profile")).to_be_visible()
+
+            merge_pdf.click()
+            expect(page.locator("#converter-title")).to_have_text("Merge PDF")
+            expect(page.locator("#file-input")).to_have_js_property("multiple", True)
+
+            compress_image.click()
+            expect(page.locator("#converter-title")).to_have_text("Compress image")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "image")
+            expect(page.locator("#file-input")).to_have_attribute("multiple", "")
+
+            page.locator('[data-tool="pdf.compress"]').click()
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
+            expect(page.locator("#pdf-compression-profile")).to_be_visible()
+
+            page.goto(f"{base_url}/?tool=pdf.compress", wait_until="networkidle")
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_be_visible()
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
+            expect(page.locator("#pdf-compression-profile")).to_be_visible()
+
+            pdf_to_word.click()
+            expect(page).to_have_url(f"{base_url}/tools/pdf-to-word")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_catalog_search_matches_bilingual_aliases_and_recovers_from_empty_results(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        requests = []
+
+        try:
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#language").select_option("pt-BR")
+            initial_requests = list(requests)
+            search = page.locator("[data-catalog-search]")
+
+            search.fill("diminuir tamanho")
+            expect(page.locator('[data-tool="pdf.compress"]')).to_be_visible()
+            expect(page.locator('[data-tool="image.compress"]')).to_be_visible()
+            expect(page.locator("#catalog-result-count")).to_contain_text("2")
+
+            search.fill("juntar PDF")
+            expect(page.locator('[data-tool="pdf.merge"]')).to_be_visible()
+            expect(page.locator(".tool-card:visible")).to_have_count(1)
+
+            page.locator(".category-chip[data-category='organize']").click()
+            expect(page.locator(".category-chip[data-category='organize']")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute(
+                "aria-pressed", "false"
+            )
+            assert page.locator(".category-chip").evaluate_all(
+                "chips => chips.every(chip => ['true', 'false'].includes("
+                "chip.getAttribute('aria-pressed')))"
+            )
+            expect(page.locator("#catalog-result-count")).to_contain_text("1")
+
+            page.locator(".category-chip[data-category='all']").click()
+            page.locator("#language").select_option("en")
+            search.fill("remove background")
+            expect(page.locator('[data-tool="image.remove_background"]')).to_be_visible()
+            expect(page.locator(".tool-card:visible")).to_have_count(1)
+
+            search.fill("a tool name that does not exist")
+            expect(page.locator("#empty-category")).to_be_visible()
+            expect(page.locator("#empty-category")).to_contain_text("No tools match")
+            recovery = page.get_by_role("button", name="Clear search and filters")
+            expect(recovery).to_be_visible()
+            expect(page.locator("#catalog-result-count")).to_have_attribute("aria-live", "polite")
+
+            recovery.click()
+            expect(search).to_have_value("")
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            expect(page.locator("#empty-category")).to_be_hidden()
+            expect(page.locator(".tool-card:visible").first).to_be_visible()
+            assert requests == initial_requests
+
+            search.focus()
+            page.keyboard.press("Tab")
+            focused_category = page.evaluate("document.activeElement.dataset.category")
+            assert focused_category == "all"
+            assert page.evaluate("document.activeElement.matches(':focus-visible')")
+            for _ in range(14):
+                page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement.classList.contains('tool-card')")
+            assert page.evaluate("document.activeElement.matches(':focus-visible')")
+
+            page.goto(base_url, wait_until="networkidle")
+            for _ in range(12):
+                if (
+                    page.evaluate("document.activeElement?.getAttribute('data-starter-tool')")
+                    == "pdf.compress"
+                ):
+                    break
+                page.keyboard.press("Tab")
+            assert (
+                page.evaluate("document.activeElement?.getAttribute('data-starter-tool')")
+                == "pdf.compress"
+            )
+            assert page.evaluate("document.activeElement.matches(':focus-visible')")
+        finally:
+            context.close()
+            browser.close()
+
+
+@pytest.mark.parametrize(
+    (
+        "path",
+        "file_selector",
+        "submit_selector",
+        "download_selector",
+        "operation",
+        "output_name",
+        "mime_type",
+    ),
+    [
+        (
+            "/tools/pdf-to-word",
+            "#file",
+            "#submit",
+            "#download",
+            "pdf.to_word",
+            "editable.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        (
+            "/tools/office-to-pdf/word",
+            "#office-file",
+            "#office-submit",
+            "#office-download",
+            "office.word_to_pdf",
+            "converted.pdf",
+            "application/pdf",
+        ),
+        (
+            "/tools/pdf-watermark",
+            "#pdf-file",
+            "#submit-button",
+            "#download-link",
+            "pdf.watermark",
+            "marked.pdf",
+            "application/pdf",
+        ),
+    ],
+)
+def test_dedicated_result_metadata_for_all_link_hooks(
+    settings,
+    pdf_bytes,
+    path,
+    file_selector,
+    submit_selector,
+    download_selector,
+    operation,
+    output_name,
+    mime_type,
+):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 900}, accept_downloads=True
+        )
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                assert operation in (request.post_data or "")
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "dedicated-result", "status_url": "/api/jobs/dedicated-result"},
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=pdf_bytes,
+                    headers={
+                        "Content-Type": mime_type,
+                        "Content-Disposition": f'attachment; filename="{output_name}"',
+                    },
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": output_name, "size_bytes": len(pdf_bytes)}],
+                        "download_url": "/api/jobs/dedicated-result/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}{path}", wait_until="networkidle")
+            input_payload = (
+                {
+                    "name": "source.docx",
+                    "mimeType": (
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ),
+                    "buffer": b"word",
+                }
+                if file_selector == "#office-file"
+                else {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator(file_selector).set_input_files(input_payload)
+            if path == "/tools/pdf-watermark":
+                page.locator("#continue-button").click()
+                page.locator("#position").select_option("top_left")
+            elif path == "/tools/pdf-to-word":
+                page.locator("#ocr").check()
+                page.locator("#ocr-language").select_option("por")
+            page.locator(submit_selector).click()
+
+            expect(page.locator(download_selector)).to_be_visible(timeout=10000)
+            expect(page.locator("#result-filename")).to_have_text(output_name)
+            expect(page.locator("#choose-another-file")).to_be_visible()
+            with page.expect_download() as download_info:
+                page.locator(download_selector).click()
+            assert download_info.value.suggested_filename == output_name
+
+            page.evaluate(
+                "selector => { window.fileChooserRequested = false; "
+                "document.querySelector(selector).click = () => { "
+                "window.fileChooserRequested = true; }; }",
+                file_selector,
+            )
+            page.locator("#choose-another-file").click()
+            assert page.evaluate("window.fileChooserRequested")
+            if path == "/tools/pdf-to-word":
+                expect(page.locator("#ocr")).to_be_checked()
+                expect(page.locator("#ocr-language")).to_have_value("por")
+            elif path == "/tools/pdf-watermark":
+                expect(page.locator("#position")).to_have_value("top_left")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_dedicated_tool_completion_and_retry(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+        submissions = 0
+        failure_polls = 0
+
+        def stub_job_api(route):
+            nonlocal submissions, failure_polls
+            request = route.request
+            if request.method == "POST":
+                submissions += 1
+                job_id = "failed-job" if submissions == 1 else "retry-job"
+                route.fulfill(
+                    status=202, json={"job_id": job_id, "status_url": f"/api/jobs/{job_id}"}
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=b"PK",
+                    headers={"Content-Disposition": 'attachment; filename="editable.docx"'},
+                )
+            elif "failed-job" in request.url:
+                failure_polls += 1
+                state = (
+                    "queued"
+                    if failure_polls == 1
+                    else "processing"
+                    if failure_polls == 2
+                    else "failed"
+                )
+                route.fulfill(
+                    status=200, json={"state": state, "error": {"code": "conversion_failed"}}
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "editable.docx", "size_bytes": 2}],
+                        "download_url": "/api/jobs/retry-job/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-to-word", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#ocr").check()
+            page.locator("#ocr-language").select_option("por")
+            status = page.locator("#message")
+            expect(status).to_have_attribute("role", "status")
+            expect(status).to_have_attribute("aria-live", "polite")
+
+            page.locator("#submit").click()
+            expect(status).to_contain_text("Queued")
+            expect(status).to_contain_text("Converting", timeout=5000)
+            expect(page.locator("#submit")).to_be_enabled(timeout=10000)
+            expect(status).not_to_have_text("")
+            assert page.locator("#file").evaluate("input => input.files[0].name") == "source.pdf"
+            expect(page.locator("#ocr")).to_be_checked()
+            expect(page.locator("#ocr-language")).to_have_value("por")
+
+            page.locator("#submit").click()
+            expect(page.locator("#download")).to_be_visible(timeout=10000)
+            expect(page.locator("#result-filename")).to_have_text("editable.docx")
+            expect(page.locator("#ocr")).to_be_checked()
+            expect(page.locator("#ocr-language")).to_have_value("por")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_dedicated_tool_queued_processing_and_failure_states(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+        polls = 0
+
+        def stub_job_api(route):
+            nonlocal polls
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202, json={"job_id": "state-job", "status_url": "/api/jobs/state-job"}
+                )
+            else:
+                polls += 1
+                state = "queued" if polls == 1 else "processing" if polls == 2 else "failed"
+                route.fulfill(
+                    status=200, json={"state": state, "error": {"code": "conversion_failed"}}
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-to-word", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "retry.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            status = page.locator("#message")
+            expect(status).to_have_attribute("role", "status")
+            expect(status).to_have_attribute("aria-live", "polite")
+            page.locator("#submit").click()
+            expect(status).to_contain_text("Queued")
+            expect(status).to_contain_text("Converting", timeout=5000)
+            expect(page.locator("#submit")).to_be_enabled(timeout=10000)
+            expect(status).not_to_have_text("")
+            assert page.locator("#file").evaluate("input => input.files[0].name") == "retry.pdf"
+            expect(page.locator("#download")).to_be_hidden()
         finally:
             context.close()
             browser.close()
@@ -393,6 +795,377 @@ def test_dedicated_tool_page_supports_dropzone_shell_and_svg_brand(settings, pdf
             page.goto(f"{base_url}/tools/pdf-to-markdown", wait_until="networkidle")
             expect(page.locator(".brand-mark svg")).to_be_visible()
             assert page.evaluate("Boolean(window.__ilovepdfDropzoneReady)")
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_pdf_watermark_dropzone_rejects_invalid_files_without_duplicate_changes(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            page.goto(f"{base_url}/tools/pdf-watermark", wait_until="networkidle")
+            page.evaluate(
+                """() => {
+                  const input = document.querySelector('#pdf-file');
+                  window.pdfInputChanges = 0;
+                  input.addEventListener('change', () => { window.pdfInputChanges += 1; });
+                  const drop = (file) => {
+                    const transfer = new DataTransfer();
+                    transfer.items.add(file);
+                    document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                      bubbles: true, cancelable: true, dataTransfer: transfer,
+                    }));
+                  };
+                  drop(new File(['image'], 'wrong.png', { type: 'image/png' }));
+                }"""
+            )
+            expect(page.locator("#continue-button")).to_be_disabled()
+            assert page.locator("#pdf-file").evaluate("input => input.files.length") == 0
+            assert page.evaluate("window.pdfInputChanges") == 0
+
+            page.evaluate(
+                """() => {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(new File(
+                    ['%PDF-1.4'], 'source.pdf', { type: 'application/pdf' },
+                  ));
+                  document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                    bubbles: true, cancelable: true, dataTransfer: transfer,
+                  }));
+                }"""
+            )
+            expect(page.locator("#continue-button")).to_be_enabled()
+            assert (
+                page.locator("#pdf-file").evaluate("input => input.files[0].name") == "source.pdf"
+            )
+            assert page.evaluate("window.pdfInputChanges") == 1
+        finally:
+            browser.close()
+
+
+def test_generic_dropzone_respects_file_input_accept(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            page.goto(f"{base_url}/tools/html-to-pdf", wait_until="networkidle")
+            page.evaluate(
+                """() => {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(new File(['image'], 'wrong.png', { type: 'image/png' }));
+                  document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                    bubbles: true, cancelable: true, dataTransfer: transfer,
+                  }));
+                }"""
+            )
+            assert page.locator("#file").evaluate("input => input.files.length") == 0
+
+            page.evaluate(
+                """() => {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(new File(
+                    ['<p>source</p>'], 'source.html', { type: 'text/html' },
+                  ));
+                  document.querySelector('.pdf-upload').dispatchEvent(new DragEvent('drop', {
+                    bubbles: true, cancelable: true, dataTransfer: transfer,
+                  }));
+                }"""
+            )
+            assert page.locator("#file").evaluate("input => input.files[0].name") == "source.html"
+        finally:
+            browser.close()
+
+
+def test_pdf_compare_choose_another_resets_both_inputs(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "compare-result", "status_url": "/api/jobs/compare-result"},
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body='<p id="summary">No differences</p>',
+                    headers={"Content-Type": "text/html"},
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "comparison.html", "size_bytes": 17}],
+                        "download_url": "/api/jobs/compare-result/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-compare", wait_until="networkidle")
+            page.locator("#before").set_input_files(
+                {"name": "before.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#after").set_input_files(
+                {"name": "after.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit").click()
+            expect(page.locator("#download")).to_be_visible(timeout=10000)
+            choose_again = page.locator("#choose-another-file")
+            expect(choose_again).to_have_text("Choose both PDFs again")
+
+            with page.expect_file_chooser():
+                choose_again.click()
+
+            assert page.locator("#before").evaluate("input => input.files.length") == 0
+            assert page.locator("#after").evaluate("input => input.files.length") == 0
+        finally:
+            browser.close()
+
+
+def test_guided_completion_responsive_and_local(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        requests = []
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202,
+                    json={
+                        "job_id": "responsive-result",
+                        "status_url": "/api/jobs/responsive-result",
+                    },
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=b"%PDF-1.4 result",
+                    headers={
+                        "Content-Type": "application/pdf",
+                        "Content-Disposition": 'attachment; filename="converted.pdf"',
+                    },
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "converted.pdf", "size_bytes": 15}],
+                        "download_url": "/api/jobs/responsive-result/download",
+                    },
+                )
+
+        try:
+            page.on(
+                "request", lambda request: requests.append((request.url, request.resource_type))
+            )
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                expect(page.locator("#first-use-title")).to_be_visible()
+                for action in page.locator(".starter-action").all():
+                    expect(action).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+            page.goto(f"{base_url}/tools/office-to-pdf/word", wait_until="networkidle")
+            page.locator("#office-file").set_input_files(
+                {
+                    "name": "source.docx",
+                    "mimeType": (
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ),
+                    "buffer": b"source document",
+                }
+            )
+            page.locator("#office-submit").click()
+            expect(page.locator("#office-download")).to_be_visible(timeout=10000)
+            expect(page.locator("#result-filename")).to_have_text("converted.pdf")
+            expect(page.locator("#next-tools-bar .next-tool-pill").first).to_be_visible()
+
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+                actions = [page.locator("#office-download"), page.locator("#choose-another-file")]
+                actions.extend(page.locator("#next-tools-bar .next-tool-pill").all())
+                assert len(actions) <= 6
+                for action in actions:
+                    action.scroll_into_view_if_needed()
+                    expect(action).to_be_visible()
+                    bounds = action.bounding_box()
+                    assert bounds is not None
+                    assert bounds["x"] >= 0
+                    assert bounds["x"] + bounds["width"] <= width
+                    assert bounds["height"] >= 40
+
+            local_resource_types = {"stylesheet", "script", "font", "image"}
+            loaded_assets = [(url, kind) for url, kind in requests if kind in local_resource_types]
+            assert any(kind == "stylesheet" for _, kind in loaded_assets)
+            assert any(kind == "script" for _, kind in loaded_assets)
+            origin = urlsplit(base_url).netloc
+            assert all(urlsplit(url).netloc == origin for url, _ in loaded_assets)
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_full_guided_tool_journey(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 360, "height": 900}, accept_downloads=True)
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'pt-BR')")
+        requests = []
+        jobs = {}
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                body = request.post_data or ""
+                if "pdf.compress" in body:
+                    assert "recommended" in body
+                    job_id = "journey-compress"
+                elif "pdf.watermark" in body:
+                    job_id = "journey-watermark"
+                else:
+                    raise AssertionError(f"Unexpected operation submission: {body[:300]}")
+                jobs[job_id] = {
+                    "state": "succeeded",
+                    "files": [
+                        {
+                            "name": "optimized.pdf" if "compress" in job_id else "watermarked.pdf",
+                            "size_bytes": len(pdf_bytes),
+                        }
+                    ],
+                    "download_url": f"/api/jobs/{job_id}/download",
+                }
+                route.fulfill(
+                    status=202, json={"job_id": job_id, "status_url": f"/api/jobs/{job_id}"}
+                )
+                return
+
+            job_id = request.url.split("/api/jobs/", 1)[1].split("/", 1)[0]
+            if request.url.endswith("/download"):
+                if job_id == "journey-watermark" and request.resource_type == "fetch":
+                    route.fulfill(status=503, json={"error": "simulated local handoff failure"})
+                else:
+                    filename = (
+                        "optimized.pdf" if job_id == "journey-compress" else "watermarked.pdf"
+                    )
+                    route.fulfill(
+                        status=200,
+                        body=pdf_bytes,
+                        headers={
+                            "Content-Type": "application/pdf",
+                            "Content-Disposition": f'attachment; filename="{filename}"',
+                        },
+                    )
+                return
+            route.fulfill(status=200, json=jobs[job_id])
+
+        try:
+            page.on(
+                "request", lambda request: requests.append((request.url, request.resource_type))
+            )
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            expect(page.locator("#first-use-title")).to_be_visible()
+            expect(page.locator(".starter-action")).to_have_count(4)
+            assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+            page.locator('[data-starter-tool="pdf.compress"]').click()
+            expect(page.locator("#converter-title")).to_have_text("Comprimir PDF")
+            request_count = len(requests)
+            search = page.locator("[data-catalog-search]")
+            search.fill("diminuir tamanho")
+            expect(page.locator('[data-tool="pdf.compress"]')).to_be_visible()
+            page.locator("#language").select_option("en")
+            search.fill("reduce pdf size")
+            expect(page.locator('[data-tool="pdf.compress"]')).to_be_visible()
+            expect(page.locator("#catalog-result-count")).to_contain_text("1")
+            search.fill("no matching converter exists")
+            expect(page.locator("#empty-category")).to_be_visible()
+            page.get_by_role("button", name="Clear search and filters").click()
+            expect(search).to_have_value("")
+            expect(page.locator(".category-chip[data-category='all']")).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            assert len(requests) == request_count
+
+            page.locator('[data-tool="pdf.compress"]').click()
+            expect(page.locator("#converter-title")).to_have_text("Compress PDF")
+            expect(page.locator("#converter-panel")).to_have_attribute("data-domain", "pdf")
+            expect(page.locator("#file-input")).to_have_attribute("accept", ".pdf,application/pdf")
+            page.locator("#pdf-compression-profile").select_option("recommended")
+            page.locator("#file-input").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-status-text")).to_have_text("Your files are ready.")
+            expect(page.locator("#download-button")).to_be_visible()
+            expect(page.locator("#result-name")).to_have_text("optimized.pdf")
+            expect(page.locator("#reset-button")).to_be_visible()
+            expect(page.locator("#reset-button")).to_have_text("Convert another file")
+            expect(page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]')).to_be_visible()
+
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+                for action in (
+                    page.locator("#download-button"),
+                    page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]'),
+                ):
+                    action.scroll_into_view_if_needed()
+                    expect(action).to_be_visible()
+                    bounds = action.bounding_box()
+                    assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width
+
+            page.locator('#next-tools-bar [data-next-tool="pdf.watermark"]').click()
+            expect(page).to_have_url(f"{base_url}/tools/pdf-watermark")
+            expect(page.locator("#pdf-file-name")).to_have_text("optimized.pdf", timeout=10000)
+            assert page.evaluate("window.ToolChaining.consumeHandoff().then(file => file === null)")
+            page.locator("#continue-button").click()
+            expect(page.locator("#options-step")).to_be_visible()
+            page.locator("#watermark-text").fill("Review copy")
+            page.locator("#submit-button").click()
+            expect(page.locator("#job-message")).to_have_text("Seu PDF está pronto.")
+            expect(page.locator("#download-link")).to_be_visible()
+            expect(page.locator("#result-filename")).to_have_text("watermarked.pdf")
+
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+                page.locator("#choose-another-file").scroll_into_view_if_needed()
+                expect(page.locator("#choose-another-file")).to_be_visible()
+
+            page.locator('#next-tools-bar [data-next-tool="pdf.compress"]').click()
+            expect(page.locator("#next-tools-bar .next-tool-manual-fallback")).to_contain_text(
+                "Não foi possível transferir o arquivo automaticamente"
+            )
+            manual_link = page.locator("#next-tools-bar .next-tool-manual-link")
+            expect(manual_link).to_have_attribute("href", "/?tool=pdf.compress")
+            expect(page.locator("#next-tools-bar .next-tool-manual-fallback")).to_have_attribute(
+                "role", "status"
+            )
+            expect(manual_link).to_be_focused()
+            expect(page.locator("#download-link")).to_be_visible()
+            assert page.url == f"{base_url}/tools/pdf-watermark"
+            with page.expect_download() as download_info:
+                page.locator("#download-link").click()
+            assert download_info.value.suggested_filename == "watermarked.pdf"
+
+            origin = urlsplit(base_url).netloc
+            assert all(urlsplit(url).netloc == origin for url, _ in requests)
         finally:
             context.close()
             browser.close()

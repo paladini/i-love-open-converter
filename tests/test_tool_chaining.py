@@ -115,3 +115,192 @@ def test_continue_with_another_tool_chaining(serve_app, settings, pdf_bytes):
         finally:
             context.close()
             browser.close()
+
+
+def test_compatible_output_matrix_covers_supported_outputs(serve_app, settings):
+    expected = {
+        "document.pdf": ["pdf.rotate", "pdf.split", "pdf.watermark", "pdf.protect"],
+        "photo.jpg": ["image.resize", "image.crop", "image.compress", "image.to_pdf"],
+        "photo.webp": ["image.resize", "image.crop", "image.compress", "image.to_pdf"],
+        "animation.gif": ["image.convert", "image.to_pdf"],
+        "graphic.svg": ["image.from_svg"],
+        "report.docx": ["office.word_to_pdf"],
+        "budget.xlsx": ["office.excel_to_pdf"],
+        "slides.pptx": ["office.powerpoint_to_pdf"],
+        "archive.zip": [],
+        "notes.md": [],
+    }
+
+    with serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.goto(base_url, wait_until="networkidle")
+            matrix = page.evaluate(
+                """expectedFiles => Object.fromEntries(
+                  Object.keys(expectedFiles).map(name => [
+                    name,
+                    window.ToolChaining.suggestNextTools(
+                      name,
+                      name.endsWith('.pdf') ? 'pdf.compress' : null
+                    )
+                      .map(item => item.tool),
+                  ])
+                )""",
+                expected,
+            )
+            assert matrix == expected
+            assert all(len(suggestions) <= 4 for suggestions in matrix.values())
+        finally:
+            browser.close()
+
+
+def test_handoff_is_single_use_and_expires(serve_app, settings):
+    with serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.goto(base_url, wait_until="networkidle")
+            outcome = page.evaluate(
+                """async () => {
+                  const realNow = Date.now;
+                  let now = realNow();
+                  try {
+                    Date.now = () => now;
+                    await window.ToolChaining.saveHandoff(
+                      new File(['first'], 'first.pdf', {type:'application/pdf'})
+                    );
+                    const first = await window.ToolChaining.consumeHandoff();
+                    const second = await window.ToolChaining.consumeHandoff();
+                    await window.ToolChaining.saveHandoff(
+                      new File(['near-boundary'], 'near-boundary.pdf', {type:'application/pdf'})
+                    );
+                    now += 5 * 60 * 1000 - 1;
+                    const nearBoundary = await window.ToolChaining.consumeHandoff();
+                    const afterNearBoundary = await window.ToolChaining.consumeHandoff();
+                    await window.ToolChaining.saveHandoff(
+                      new File(['expired'], 'expired.pdf', {type:'application/pdf'})
+                    );
+                    now += 5 * 60 * 1000;
+                    const atExpiry = await window.ToolChaining.consumeHandoff();
+                    const afterExpiry = await window.ToolChaining.consumeHandoff();
+                    return {
+                      first: first?.name,
+                      second: second?.name ?? null,
+                      nearBoundary: nearBoundary?.name ?? null,
+                      afterNearBoundary: afterNearBoundary?.name ?? null,
+                      atExpiry: atExpiry?.name ?? null,
+                      afterExpiry: afterExpiry?.name ?? null
+                    };
+                  } finally {
+                    Date.now = realNow;
+                  }
+                }"""
+            )
+            assert outcome == {
+                "first": "first.pdf",
+                "second": None,
+                "nearBoundary": "near-boundary.pdf",
+                "afterNearBoundary": None,
+                "atExpiry": None,
+                "afterExpiry": None,
+            }
+        finally:
+            browser.close()
+
+
+def test_handoff_fallback_keeps_manual_actions(serve_app, settings, pdf_bytes):
+    with serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "fallback-job", "status_url": "/api/jobs/fallback-job"},
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(status=503, body=b"unavailable")
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "ready.pdf", "size_bytes": len(pdf_bytes)}],
+                        "download_url": "/api/jobs/fallback-job/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(base_url, wait_until="networkidle")
+            page.locator('[data-tool="pdf.compress"]').click()
+            page.locator("#file-input").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit-button").click()
+            bar = page.locator("#next-tools-bar")
+            expect(bar).to_be_visible()
+            bar.locator('[data-next-tool="pdf.rotate"]').click()
+
+            expect(page).to_have_url(f"{base_url}/?tool=pdf.compress")
+            expect(page.locator("#download-button")).to_be_visible()
+            expect(bar.locator(".next-tool-manual-fallback")).to_be_visible()
+            expect(bar.locator('a[href="/?tool=pdf.rotate"]')).to_be_visible()
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_dedicated_file_handoff_is_same_origin(serve_app, settings, pdf_bytes):
+    with serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('i-love-open-converter-language', 'en')")
+        requested_urls = []
+        page.on("request", lambda request: requested_urls.append(request.url))
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                route.fulfill(
+                    status=202, json={"job_id": "docx-job", "status_url": "/api/jobs/docx-job"}
+                )
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=b"docx",
+                    content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "files": [{"name": "editable.docx", "size_bytes": 4}],
+                        "download_url": "/api/jobs/docx-job/download",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-to-word", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#submit").click()
+            expect(page.locator("#result-filename")).to_have_text("editable.docx")
+            next_tools = page.locator("#next-tools-bar")
+            expect(next_tools.locator('[data-next-tool="office.word_to_pdf"]')).to_be_visible()
+
+            next_tools.locator('[data-next-tool="office.word_to_pdf"]').click()
+            page.wait_for_url("**/tools/office-to-pdf/word")
+            expect(page.locator("#office-filename")).to_have_text("editable.docx")
+            assert all(url.startswith(base_url) for url in requested_urls)
+        finally:
+            context.close()
+            browser.close()
