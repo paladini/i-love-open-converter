@@ -302,21 +302,27 @@ def process_one_job(settings: Settings) -> bool:
         )
     except HtmlUnavailableError:
         mark_failed(
-            settings.database_path, job_id, "html_unavailable",
+            settings.database_path,
+            job_id,
+            "html_unavailable",
             "HTML para PDF exige um worker Linux isolado da rede e do sistema de arquivos.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except HtmlExternalResourceError:
         mark_failed(
-            settings.database_path, job_id, "html_external_resource",
+            settings.database_path,
+            job_id,
+            "html_external_resource",
             "O HTML usa recursos externos. Incorpore-os como data URI e tente novamente.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except HtmlConversionError:
         mark_failed(
-            settings.database_path, job_id, "html_failed",
+            settings.database_path,
+            job_id,
+            "html_failed",
             "Não foi possível converter o HTML. Verifique o arquivo e os limites de processamento.",
             settings.job_retention_hours,
         )

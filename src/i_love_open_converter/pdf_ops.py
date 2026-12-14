@@ -150,7 +150,7 @@ def _abstractive_summary(sentences: list[str]) -> str | None:
         if len(pending) != 1:
             return None
         return _generate_summary(pending[0], tokenizer, translator)
-    except (ImportError, OSError, RuntimeError, ValueError):
+    except ImportError, OSError, RuntimeError, ValueError:
         return None
 
 
