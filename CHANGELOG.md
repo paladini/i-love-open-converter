@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Added
+
+- Added visual PDF page extraction as one combined file or a ZIP with one PDF per selected page, plus thumbnail previews with drag and keyboard reordering in Organize PDF. Visual page lists support up to 1,000 pages, per-page ZIPs accept up to 1,000 selected pages, and manual-range guidance is available for larger documents.
+
 ## [1.4.1] - 2026-12-14
 
 ### Fixed

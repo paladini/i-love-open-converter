@@ -57,6 +57,7 @@ from .ocr_ops import MAX_OCR_PAGES
 from .office_ops import FAMILIES
 from .pdf_archive import pdfa_available
 from .pdf_ops import (
+    MAX_SPLIT_PAGE_OUTPUTS,
     InvalidPdfError,
     inspect_pdf,
     inspect_protected_pdf,
@@ -1747,6 +1748,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
             validated_options["ranges"] = ranges
+            if "split_mode" in parsed_options:
+                split_mode = parsed_options["split_mode"]
+                if not isinstance(split_mode, str) or split_mode not in {
+                    "ranges",
+                    "extract",
+                    "pages",
+                }:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={"error": {"code": "invalid_options"}},
+                    )
+                validated_options["split_mode"] = split_mode
         if operation == "pdf.organize":
             pages = parsed_options.get("pages")
             if (
@@ -2059,7 +2072,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             )
                     if operation == "pdf.split":
                         try:
-                            validate_page_ranges(validated_options["ranges"], page_count)
+                            page_ranges = validate_page_ranges(
+                                validated_options["ranges"], page_count
+                            )
                         except InvalidPdfError as exc:
                             raise HTTPException(
                                 status_code=422,
@@ -2070,6 +2085,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     }
                                 },
                             ) from exc
+                        if (
+                            validated_options.get("split_mode") == "pages"
+                            and sum(last - first + 1 for first, last in page_ranges)
+                            > MAX_SPLIT_PAGE_OUTPUTS
+                        ):
+                            raise HTTPException(
+                                status_code=422,
+                                detail={
+                                    "error": {
+                                        "code": "page_limit_exceeded",
+                                        "message": (
+                                            "A extração por página aceita até 1.000 páginas "
+                                            "selecionadas por arquivo."
+                                        ),
+                                    }
+                                },
+                            )
                     if operation == "pdf.ocr" and page_count > MAX_OCR_PAGES:
                         raise HTTPException(
                             status_code=422,

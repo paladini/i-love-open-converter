@@ -1980,6 +1980,111 @@ def test_pdf_merge_and_page_range_split(settings, pdf_bytes):
                     assert document.page_count == 1
 
 
+def test_pdf_split_extraction_modes_keep_order_and_legacy_contract(settings):
+    document = pymupdf.open()
+    for page_number in range(1, 4):
+        page = document.new_page(width=240, height=120)
+        page.insert_text((30, 50), f"Source page {page_number}")
+    source = document.tobytes()
+    document.close()
+
+    with TestClient(create_app(settings)) as client:
+        invalid_mode = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.split",
+                "options": json.dumps({"ranges": "1", "split_mode": []}),
+            },
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert invalid_mode.status_code == 422
+
+        combined = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.split",
+                "options": json.dumps({"ranges": "3,1", "split_mode": "extract"}),
+            },
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert combined.status_code == 202
+        assert process_one_job(settings)
+        combined_pdf = client.get(f"/api/jobs/{combined.json()['job_id']}/download")
+        assert combined_pdf.headers["content-type"] == "application/pdf"
+        with pymupdf.open(stream=combined_pdf.content, filetype="pdf") as result:
+            assert [page.get_text().strip() for page in result] == [
+                "Source page 1",
+                "Source page 3",
+            ]
+
+        separate = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.split",
+                "options": json.dumps({"ranges": "3,1", "split_mode": "pages"}),
+            },
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert separate.status_code == 202
+        assert process_one_job(settings)
+        separate_zip = client.get(f"/api/jobs/{separate.json()['job_id']}/download")
+        assert separate_zip.headers["content-type"] == "application/zip"
+        with ZipFile(BytesIO(separate_zip.content)) as archive:
+            assert archive.namelist() == ["source-page-1.pdf", "source-page-3.pdf"]
+            separate_text = []
+            for filename in archive.namelist():
+                with pymupdf.open(stream=archive.read(filename), filetype="pdf") as result:
+                    assert result.page_count == 1
+                    separate_text.append(result[0].get_text().strip())
+            assert separate_text == ["Source page 1", "Source page 3"]
+
+        single_page = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.split",
+                "options": json.dumps({"ranges": "2", "split_mode": "pages"}),
+            },
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert single_page.status_code == 202
+        assert process_one_job(settings)
+        single_page_zip = client.get(f"/api/jobs/{single_page.json()['job_id']}/download")
+        assert single_page_zip.headers["content-type"] == "application/zip"
+        with ZipFile(BytesIO(single_page_zip.content)) as archive:
+            assert archive.namelist() == ["source-page-2.pdf"]
+            with pymupdf.open(stream=archive.read(archive.namelist()[0]), filetype="pdf") as result:
+                assert [page.get_text().strip() for page in result] == ["Source page 2"]
+
+
+def test_pdf_split_per_page_mode_limits_selected_pages(settings, pdf_bytes, monkeypatch):
+    from i_love_open_converter import main
+
+    monkeypatch.setattr(main, "inspect_pdf", lambda _path: 1_001)
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.split",
+                "options": json.dumps({"ranges": "1-1001", "split_mode": "pages"}),
+            },
+            files=_multipart("source.pdf", pdf_bytes, "application/pdf"),
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "page_limit_exceeded"
+
+
+def test_validate_page_ranges_does_not_expand_large_ranges():
+    from i_love_open_converter.pdf_ops import InvalidPdfError, validate_page_ranges
+
+    assert validate_page_ranges("50000-100000,1-1000", 100_000) == [
+        (49_999, 99_999),
+        (0, 999),
+    ]
+    with pytest.raises(InvalidPdfError):
+        validate_page_ranges("1-100000,100000", 100_000)
+
+
 def test_pdf_range_validation_rotation_and_pdf_to_jpg(settings, pdf_bytes):
     with TestClient(create_app(settings)) as client:
         invalid = client.post(
