@@ -35,7 +35,7 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 
 - **PDF:** compress and rotate batches, visually select and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), edit, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
 - **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. The full image fits without cropping; a forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
-- **Images:** convert, compress, resize, crop, edit, watermark, remove backgrounds, blur faces or plates, and more.
+- **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
 - **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
 
@@ -61,6 +61,7 @@ Supported formats depend on the selected tool. Processing stays on your server; 
 | Word, PowerPoint, Excel | Convert to PDF | PDF |
 | HTML (.html, .htm) or public URL | HTML to PDF | PDF |
 | HTML (.html, .htm) or public URL | HTML to images | ZIP archive |
+| JPEG, PNG, WebP, BMP, TIFF | Scan to PDF with per-page crop, rotation, and color, grayscale, or black-and-white preview; A4, Letter, or image-sized pages; automatic, portrait, or landscape orientation; standard or no margins | PDF; up to 40 megapixels and 16,000 pixels per side |
 
 Per-job defaults: 100 MB per file, 500 MB per request, 10 files, and 24-hour retention.
 Passwords for PDF merge, split, and organize are checked before queueing and sent once to the worker through a short-lived local in-memory broker. They are not stored in job metadata, files, or logs. If the service restarts before processing begins, submit the files and passwords again.
