@@ -88,6 +88,7 @@ from .svg_ops import (
 )
 
 logger = logging.getLogger(__name__)
+PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
 
 
 class CredentialHandoffExpired(Exception):
@@ -226,6 +227,7 @@ def process_one_job(settings: Settings) -> bool:
 
     job_id = job["id"]
     job_dir = settings.jobs_dir / job_id
+    pdf_input_passwords_submitted = bool(job["options"].get("_pdf_input_passwords_submitted"))
     try:
         if job["operation"] in FAMILIES:
             inputs = [item for item in job["artifacts"] if item["role"] == "input"]
@@ -427,12 +429,20 @@ def process_one_job(settings: Settings) -> bool:
                 secret,
                 pdf_passwords,
             )
-            if len(paths) > 1 or job["operation"] in {
-                "pdf.split",
-                "pdf.to_image",
-                "pdf.extract_images",
-                "pdf.to_markdown",
-            }:
+            split_as_archive = (
+                job["operation"] == "pdf.split"
+                and job["options"].get("split_mode", "ranges") != "extract"
+            )
+            if (
+                len(paths) > 1
+                or split_as_archive
+                or job["operation"]
+                in {
+                    "pdf.to_image",
+                    "pdf.extract_images",
+                    "pdf.to_markdown",
+                }
+            ):
                 output_name = "converted-files.zip"
                 destination = output_dir / output_name
                 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
@@ -864,18 +874,27 @@ def process_one_job(settings: Settings) -> bool:
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except PdfPasswordError as exc:
-        filename = safe_filename(exc.filename or "document.pdf")
-        if exc.code == "pdf_password_invalid":
-            message = (
-                f'A senha do arquivo "{filename}" não foi aceita. '
-                "Confira a senha e envie novamente."
-            )
+        if (
+            job["operation"] in PDF_INPUT_PASSWORD_OPERATIONS
+            and credentials is None
+            and pdf_input_passwords_submitted
+        ):
+            error_code = "credential_handoff_expired"
+            message = "A senha temporária expirou. Envie os arquivos e as senhas novamente."
         else:
-            message = f'Informe a senha do arquivo "{filename}" e envie o PDF novamente.'
+            filename = safe_filename(exc.filename or "document.pdf")
+            error_code = exc.code
+            if exc.code == "pdf_password_invalid":
+                message = (
+                    f'A senha do arquivo "{filename}" não foi aceita. '
+                    "Confira a senha e envie novamente."
+                )
+            else:
+                message = f'Informe a senha do arquivo "{filename}" e envie o PDF novamente.'
         mark_failed(
             settings.database_path,
             job_id,
-            exc.code,
+            error_code,
             message,
             settings.job_retention_hours,
         )
