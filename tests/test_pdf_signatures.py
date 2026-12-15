@@ -121,6 +121,55 @@ def _certified_pdf(bundle: bytes, permission) -> bytes:
     return output.getvalue()
 
 
+def test_signature_report_rejects_invalid_cms_with_intact_document_digest(tmp_path):
+    from io import BytesIO
+
+    from asn1crypto import cms
+    from pyhanko.pdf_utils import generic
+    from pyhanko.pdf_utils.reader import PdfFileReader
+    from pyhanko.sign.fields import MDPPerm
+
+    signed_pdf = _certified_pdf(_certificate_bundle(), MDPPerm.NO_CHANGES)
+    signature = PdfFileReader(BytesIO(signed_pdf)).embedded_signatures[0]
+    contents = signature.sig_object.raw_get(
+        "/Contents", decrypt=generic.EncryptedObjAccess.RAW
+    ).original_bytes
+    content_info = cms.ContentInfo.load(contents)
+    signer_info = content_info["content"]["signer_infos"][0]
+    signature_value = signer_info["signature"].native
+    signer_info["signature"] = signature_value[:-1] + bytes([signature_value[-1] ^ 1])
+    modified_contents = content_info.dump()
+
+    byte_range = [int(value) for value in signature.byte_range]
+    hole_start, hole_end = byte_range[1], byte_range[2]
+    original_hole = signed_pdf[hole_start:hole_end]
+    assert bytes.fromhex(original_hole[1:-1].decode("ascii")) == contents
+    assert len(modified_contents) <= len(contents)
+    padded_contents = modified_contents + bytes(len(contents) - len(modified_contents))
+    replacement = b"<" + padded_contents.hex().encode("ascii") + b">"
+    assert len(replacement) == len(original_hole)
+    tampered_pdf = signed_pdf[:hole_start] + replacement + signed_pdf[hole_end:]
+    pdf_path = tmp_path / "tampered-cms.pdf"
+    pdf_path.write_bytes(tampered_pdf)
+
+    from pyhanko.sign.validation import validate_pdf_signature
+    from pyhanko_certvalidator import ValidationContext
+
+    with pdf_path.open("rb") as source:
+        reader = PdfFileReader(source)
+        status = validate_pdf_signature(
+            reader.embedded_signatures[0],
+            ValidationContext(trust_roots=[], allow_fetching=False),
+        )
+
+    assert status.intact is True
+    assert status.valid is False
+    report = pdf_signatures._signature_report(pdf_path)
+
+    assert report["signature_count"] == 1
+    assert report["signatures"][0]["integrity"] == "invalid"
+
+
 def _certificate_upload(bundle: bytes):
     return [
         ("files", ("document.pdf", _pdf_bytes(), "application/pdf")),
@@ -386,6 +435,32 @@ def test_certificate_signing_fails_closed_when_docmdp_cannot_be_determined(tmp_p
         )
 
     assert error.value.code == "signature_docmdp_undetermined"
+    assert not destination.exists()
+    assert not report_path.exists()
+
+
+def test_certificate_signing_fails_closed_when_new_signature_is_invalid(tmp_path, monkeypatch):
+    bundle = _certificate_bundle()
+    source = tmp_path / "source.pdf"
+    certificate = tmp_path / "signer.p12"
+    destination = tmp_path / "signed.pdf"
+    report_path = tmp_path / "report.json"
+    source.write_bytes(_pdf_bytes())
+    certificate.write_bytes(bundle)
+    real_signature_report = pdf_signatures._signature_report
+
+    def invalid_signature_report(path):
+        report = real_signature_report(path)
+        report["signatures"][0]["integrity"] = "invalid"
+        return report
+
+    monkeypatch.setattr(pdf_signatures, "_signature_report", invalid_signature_report)
+    with pytest.raises(PdfSignatureError) as error:
+        pdf_signatures.sign_pdf_with_certificate(
+            source, certificate, destination, report_path, "secret-passphrase"
+        )
+
+    assert error.value.code == "signature_validation_failed"
     assert not destination.exists()
     assert not report_path.exists()
 
