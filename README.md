@@ -86,7 +86,7 @@ Open <http://localhost:8080>. The web app and worker run as separate services, a
 
 - Defaults: 100 MB per file, 500 MB per request, 10 files per job, and 24-hour retention. Change settings in `.env`.
 - URL capture supports bounded public HTTP(S) resources only; JavaScript and login pages are unsupported. The worker processes files offline.
-- PDF signatures are visual. Review redactions and generated summaries before sharing.
+- PDF signing includes visual marks and PKCS#12 certificate-backed digital signatures. The checker reports cryptographic integrity, detectable changes, and local certification-policy analysis, which can differ between validators. It does not evaluate certificate trust, revocation, or trusted time. Visual marks are appearances only. Review redactions and generated summaries before sharing.
 - No accounts, third-party analytics, or telemetry are built in. Keep the app on a trusted network or behind an authenticated proxy.
 
 Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compose down` to inspect, troubleshoot, and stop the services without deleting its files.

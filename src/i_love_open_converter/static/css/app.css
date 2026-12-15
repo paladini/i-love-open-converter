@@ -2298,6 +2298,53 @@ h2 {
   box-shadow: var(--shadow-studio);
 }
 
+.signature-report {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--pdf-soft);
+}
+
+.signature-report h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.signature-report > p {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.signature-report-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding-left: 24px;
+}
+
+.signature-report-list li {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.signature-report-list h3 {
+  margin: 0 0 9px;
+  font-size: 14px;
+}
+
+.signature-report-list p {
+  margin: 5px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .upload-step {
   max-width: 600px;
   margin: 0 auto;

@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import mimetypes
+import os
 import re
 import shutil
 import subprocess
@@ -72,6 +73,7 @@ from .pdf_ops import (
     validate_page_ranges,
     validate_redactions,
 )
+from .pdf_signatures import MAX_PKCS12_BYTES
 from .psd_ops import InvalidPsdError, inspect_psd
 from .raw_ops import MAX_RAW_INPUT_BYTES, RAW_EXTENSIONS
 from .scan_ops import (
@@ -109,8 +111,41 @@ _SCAN_PREVIEW_SLOTS = threading.BoundedSemaphore(2)
 MAX_SCAN_PREVIEW_INPUT_BYTES = 100 * 1024 * 1024
 PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
 MAX_PDF_INPUT_PASSWORD_BYTES = 1024
+MAX_CERTIFICATE_PASSPHRASE_BYTES = 4096
+SIGNATURE_REPORT_OPERATIONS = frozenset({"pdf.sign_certificate", "pdf.verify_signature"})
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=BASE_DIR / "templates")
+
+
+def _restrict_certificate_file_acl(path: Path) -> None:
+    """Restrict a Windows certificate upload to its service identity and SYSTEM."""
+    system_dir = Path(os.environ.get("SystemRoot") or r"C:\Windows") / "System32"
+    identity = subprocess.run(
+        [str(system_dir / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    sid = re.search(r"S-\d+(?:-\d+)+", identity.stdout)
+    if sid is None:
+        raise OSError("Could not determine the service identity SID")
+    subprocess.run(
+        [
+            str(system_dir / "icacls.exe"),
+            str(path),
+            "/inheritance:r",
+            "/grant:r",
+            f"*{sid.group(0)}:(F)",
+            "*S-1-5-18:(F)",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+
+
 PDF_COMING_SOON = [
     ("PDF para PDF/A", "PDF to PDF/A", "convert", 20),
 ]
@@ -155,6 +190,8 @@ SUPPORTED_OPERATIONS = frozenset(
         "pdf.crop",
         "pdf.edit",
         "pdf.sign",
+        "pdf.sign_certificate",
+        "pdf.verify_signature",
         "pdf.protect",
         "pdf.unlock",
         "pdf.redact",
@@ -507,6 +544,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def pdf_sign(request: Request):
         return TEMPLATES.TemplateResponse(
             request, "pdf-edit.html", {"request": request, "sign": True}
+        )
+
+    @app.get("/tools/pdf-sign-certificate", include_in_schema=False)
+    async def pdf_sign_certificate(request: Request):
+        return TEMPLATES.TemplateResponse(
+            request, "pdf-signature.html", {"request": request, "mode": "sign"}
+        )
+
+    @app.get("/tools/pdf-verify-signature", include_in_schema=False)
+    async def pdf_verify_signature(request: Request):
+        return TEMPLATES.TemplateResponse(
+            request, "pdf-signature.html", {"request": request, "mode": "verify"}
         )
 
     @app.get("/tools/pdf-redact", include_in_schema=False)
@@ -1048,6 +1097,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 },
             )
         validated_options: dict[str, Any] = {}
+        if operation in SIGNATURE_REPORT_OPERATIONS:
+            language = parsed_options.get("language", "pt-BR")
+            expected_extensions = {".pdf"} if operation == "pdf.verify_signature" else None
+            if (
+                set(parsed_options) - {"language"}
+                or language not in {"pt-BR", "en"}
+                or (
+                    expected_extensions is not None
+                    and (
+                        len(files) != 1
+                        or Path(safe_filename(files[0].filename or "document.pdf")).suffix.lower()
+                        not in expected_extensions
+                    )
+                )
+                or (
+                    operation == "pdf.sign_certificate"
+                    and (
+                        len(files) != 2
+                        or Path(safe_filename(files[0].filename or "document.pdf")).suffix.lower()
+                        != ".pdf"
+                        or Path(
+                            safe_filename(files[1].filename or "certificate.p12")
+                        ).suffix.lower()
+                        not in {".p12", ".pfx"}
+                    )
+                )
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_options",
+                            "message": (
+                                "Selecione os arquivos necessários e escolha um idioma válido."
+                            ),
+                        }
+                    },
+                )
+            validated_options["language"] = language
         if operation == "image.to_pdf":
             rotations = parsed_options.get("rotations", [0] * len(files))
             page_size = parsed_options.get("page_size", "a4")
@@ -1285,6 +1373,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "pdf.ocr",
             "pdf.summary",
             "pdf.translate",
+            "pdf.verify_signature",
         }
         if (
             (
@@ -1571,7 +1660,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     headers=Headers({"content-type": "text/html; charset=utf-8"}),
                 )
             ]
-        secret = form.get("password") if operation in {"pdf.protect", "pdf.unlock"} else None
+        if operation == "pdf.sign_certificate":
+            secret = form.get("password", "")
+        else:
+            secret = form.get("password") if operation in {"pdf.protect", "pdf.unlock"} else None
         raw_pdf_passwords = form.getlist("pdf_passwords")
         if operation in PDF_INPUT_PASSWORD_OPERATIONS:
             if len(raw_pdf_passwords) > len(files):
@@ -1604,6 +1696,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "message": "Senha inválida.",
                     }
                 },
+            )
+        if operation == "pdf.sign_certificate" and (
+            not isinstance(secret, str)
+            or "\0" in secret
+            or len(secret.encode("utf-8")) > MAX_CERTIFICATE_PASSPHRASE_BYTES
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail={"error": {"code": "invalid_options", "message": "Senha inválida."}},
             )
         watermark_kind: str | None = None
         if operation == "pdf.watermark":
@@ -2238,6 +2339,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 elif operation == "image.meme":
                     accepted_extensions.discard(".gif")
                 is_pdf_operation = operation.startswith("pdf.")
+                is_certificate_upload = operation == "pdf.sign_certificate" and index == 1
                 is_html_operation = operation in {"html.to_pdf", "html.to_image"}
                 if operation in FAMILIES and extension not in FAMILIES[operation]:
                     raise HTTPException(
@@ -2262,7 +2364,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         and index == 1
                     )
                 ) and extension in {".png", ".jpg", ".jpeg", ".webp"}
-                if is_pdf_operation and extension != ".pdf" and not is_watermark_image:
+                if is_certificate_upload and extension not in {".p12", ".pfx"}:
+                    raise HTTPException(
+                        status_code=415,
+                        detail={
+                            "error": {
+                                "code": "unsupported_format",
+                                "message": "Envie um certificado PKCS#12 (.p12 ou .pfx).",
+                            }
+                        },
+                    )
+                if (
+                    is_pdf_operation
+                    and not is_certificate_upload
+                    and extension != ".pdf"
+                    and not is_watermark_image
+                ):
                     raise HTTPException(
                         status_code=415,
                         detail={
@@ -2299,7 +2416,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                 destination = input_dir / f"{index}_{original_name}"
                 file_size = 0
-                with destination.open("xb") as target:
+                if is_certificate_upload:
+                    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    if os.name == "nt":
+                        os.close(descriptor)
+                        try:
+                            await run_in_threadpool(_restrict_certificate_file_acl, destination)
+                        except (OSError, subprocess.SubprocessError) as exc:
+                            destination.unlink(missing_ok=True)
+                            raise HTTPException(
+                                status_code=503,
+                                detail={
+                                    "error": {
+                                        "code": "service_unavailable",
+                                        "message": (
+                                            "Não foi possível proteger o certificado temporário."
+                                        ),
+                                    }
+                                },
+                            ) from exc
+                        target_context = destination.open("wb")
+                    else:
+                        target_context = os.fdopen(descriptor, "wb")
+                else:
+                    target_context = destination.open("xb")
+                with target_context as target:
                     while chunk := await upload.read(64 * 1024):
                         file_size += len(chunk)
                         total_size += len(chunk)
@@ -2321,6 +2462,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     "error": {
                                         "code": "file_too_large",
                                         "message": "O arquivo excede o limite configurado.",
+                                    }
+                                },
+                            )
+                        if is_certificate_upload and file_size > MAX_PKCS12_BYTES:
+                            raise HTTPException(
+                                status_code=413,
+                                detail={
+                                    "error": {
+                                        "code": "file_too_large",
+                                        "message": (
+                                            "O certificado PKCS#12 excede o limite de 4 MiB."
+                                        ),
                                     }
                                 },
                             )
@@ -2369,6 +2522,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     content_type = "application/octet-stream"
                 elif is_html_operation:
                     content_type = "text/html"
+                elif is_certificate_upload:
+                    content_type = "application/x-pkcs12"
                 elif is_pdf_operation and not is_watermark_image:
                     try:
                         page_count = (
@@ -2851,7 +3006,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response["files"] = [
                 {"name": item["name"], "size_bytes": item["size_bytes"]} for item in outputs
             ]
+            if job["operation"] in SIGNATURE_REPORT_OPERATIONS:
+                response["signature_report_url"] = f"/api/jobs/{normalized_id}/signature-report"
         return response
+
+    @app.get("/api/jobs/{job_id}/signature-report")
+    async def signature_report(job_id: str) -> FileResponse:
+        try:
+            normalized_id = str(UUID(job_id))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
+            ) from exc
+        job = get_job(settings.database_path, normalized_id)
+        if job is None or job["operation"] not in SIGNATURE_REPORT_OPERATIONS:
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
+            )
+        if job["state"] != "succeeded":
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "error": {
+                        "code": "job_not_ready",
+                        "message": "O relatório ainda está sendo preparado.",
+                    }
+                },
+            )
+        job_dir = (settings.jobs_dir / normalized_id).resolve()
+        output_dir = (job_dir / "output").resolve()
+        report_path = (output_dir / "signature-report.json").resolve()
+        if (
+            not job_dir.is_relative_to(settings.jobs_dir.resolve())
+            or not output_dir.is_relative_to(job_dir)
+            or not report_path.is_relative_to(output_dir)
+            or not report_path.is_file()
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
+            )
+        return FileResponse(
+            report_path,
+            filename="signature-report.json",
+            media_type="application/json",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/jobs/{job_id}/download")
     async def download(job_id: str) -> FileResponse:

@@ -26,6 +26,11 @@ from .html_ops import HtmlConversionError, convert_html, convert_html_to_images
 from .ocr_ops import MAX_OCR_PAGES, NoOcrTextError, OcrProcessingError, make_searchable_pdf
 from .pdf_archive import convert_pdfa
 from .pdf_image_order import image_order
+from .pdf_signatures import (
+    PdfSignatureError,
+    sign_pdf_with_certificate,
+    verify_pdf_signatures,
+)
 from .pdf_translation import (
     InvalidTranslatedPdfError,
     translate_pdf,
@@ -1207,6 +1212,34 @@ def process_pdf(
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    if operation == "pdf.sign_certificate":
+        if len(sources) != 2:
+            raise PdfSignatureError("invalid_signature_inputs")
+        try:
+            inspect_pdf(sources[0][0])
+        except InvalidPdfError:
+            raise PdfSignatureError("signature_pdf_invalid") from None
+        destination = output_dir / "signed.pdf"
+        report = output_dir / "signature-report.json"
+        sign_pdf_with_certificate(
+            sources[0][0],
+            sources[1][0],
+            destination,
+            report,
+            secret,
+            str(options.get("language", "en")),
+        )
+        return [destination], "application/pdf"
+    if operation == "pdf.verify_signature":
+        if len(sources) != 1:
+            raise PdfSignatureError("invalid_signature_inputs")
+        try:
+            inspect_pdf(sources[0][0])
+        except InvalidPdfError:
+            raise PdfSignatureError("signature_pdf_invalid") from None
+        report = output_dir / "signature-report.json"
+        verify_pdf_signatures(sources[0][0], report, str(options.get("language", "en")))
+        return [report], "application/json"
     if operation == "pdf.summary":
         if len(sources) != 1:
             raise InvalidPdfError

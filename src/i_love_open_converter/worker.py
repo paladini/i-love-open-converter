@@ -47,6 +47,7 @@ from .pdf_ops import (
     NoSpreadsheetDataError,
     NoSummaryTextError,
     PdfPasswordError,
+    PdfSignatureError,
     PowerPointConversionError,
     PowerPointUnavailableError,
     SummaryLimitError,
@@ -92,6 +93,131 @@ PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organi
 
 class CredentialHandoffExpired(Exception):
     """The in-memory password for an existing PDF password operation is gone."""
+
+
+def _remove_signing_certificate_input(settings: Settings, job: dict) -> bool:
+    job_root = (settings.jobs_dir / job["id"]).resolve()
+    input_root = (job_root / "input").resolve()
+    data_root = settings.data_dir.resolve()
+    successful = True
+    for artifact in job.get("artifacts", []):
+        if artifact.get("role") != "input":
+            continue
+        if os.path.splitext(artifact.get("name", ""))[1].lower() not in {".p12", ".pfx"}:
+            continue
+        path = (data_root / artifact["relative_path"]).resolve()
+        if not path.is_relative_to(input_root) or not path.is_relative_to(data_root):
+            continue
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            logger.error("Could not remove temporary certificate for job %s", job["id"])
+            successful = False
+    return successful
+
+
+def _signature_error_message(code: str, language: str) -> str:
+    messages = {
+        "certificate_too_large": (
+            "O certificado PKCS#12 excede o limite de 4 MiB."
+            if language == "pt-BR"
+            else "The PKCS#12 certificate exceeds the 4 MiB limit."
+        ),
+        "certificate_password_or_invalid": (
+            "Não foi possível ler o certificado PKCS#12. Confira o arquivo e a senha."
+            if language == "pt-BR"
+            else "Could not read the PKCS#12 certificate. Check the file and password."
+        ),
+        "certificate_private_key_missing": (
+            "O PKCS#12 não contém um certificado com chave privada."
+            if language == "pt-BR"
+            else "The PKCS#12 file does not contain a certificate with a private key."
+        ),
+        "certificate_algorithm_unsupported": (
+            "A chave não é compatível. Use RSA de 2048 a 4096 bits ou ECDSA P-256, P-384 ou P-521."
+            if language == "pt-BR"
+            else "Unsupported key. Use RSA from 2048 to 4096 bits or ECDSA P-256, P-384 or P-521."
+        ),
+        "certificate_key_mismatch": (
+            "A chave privada não corresponde ao certificado."
+            if language == "pt-BR"
+            else "The private key does not match the certificate."
+        ),
+        "certificate_not_yet_valid": (
+            "O certificado ainda não está válido."
+            if language == "pt-BR"
+            else "The certificate is not valid yet."
+        ),
+        "certificate_expired": (
+            "O certificado expirou." if language == "pt-BR" else "The certificate has expired."
+        ),
+        "certificate_key_usage_invalid": (
+            "O certificado não permite assinatura digital de documentos."
+            if language == "pt-BR"
+            else "The certificate does not allow digital document signing."
+        ),
+        "certificate_extended_key_usage_invalid": (
+            "O uso estendido do certificado não permite assinatura de documentos."
+            if language == "pt-BR"
+            else "The certificate's extended key usage does not allow document signing."
+        ),
+        "too_many_signatures": (
+            "O PDF contém mais de 100 assinaturas, acima do limite desta ferramenta."
+            if language == "pt-BR"
+            else "The PDF contains more than 100 signatures, above this tool's limit."
+        ),
+        "signature_pdf_invalid": (
+            "O PDF é inválido ou protegido por senha. Este fluxo não aceita PDFs protegidos."
+            if language == "pt-BR"
+            else (
+                "The PDF is invalid or password-protected. "
+                "This workflow does not support protected PDFs."
+            )
+        ),
+        "signature_validation_failed": (
+            "A assinatura gerada não passou na verificação local; nenhum PDF foi disponibilizado."
+            if language == "pt-BR"
+            else "The generated signature failed local verification; no PDF was made available."
+        ),
+        "signature_docmdp_rejected": (
+            "A análise local da política de certificação não permite esta alteração; "
+            "nenhum PDF foi disponibilizado."
+            if language == "pt-BR"
+            else (
+                "Local certification-policy analysis does not allow this change; "
+                "no PDF was made available."
+            )
+        ),
+        "signature_docmdp_undetermined": (
+            "Não foi possível determinar se a alteração respeita a política de certificação; "
+            "nenhum PDF foi disponibilizado."
+            if language == "pt-BR"
+            else (
+                "Could not determine whether this change follows the certification policy; "
+                "no PDF was made available."
+            )
+        ),
+        "certificate_cleanup_failed": (
+            "Não foi possível remover o certificado temporário; "
+            "o PDF assinado não foi disponibilizado."
+            if language == "pt-BR"
+            else (
+                "The temporary certificate could not be removed; "
+                "the signed PDF was not made available."
+            )
+        ),
+        "invalid_signature_inputs": (
+            "Selecione os arquivos PDF e PKCS#12 necessários."
+            if language == "pt-BR"
+            else "Select the required PDF and PKCS#12 files."
+        ),
+    }
+    return messages.get(
+        code,
+        "Não foi possível processar as assinaturas do PDF."
+        if language == "pt-BR"
+        else "Could not process the PDF signatures.",
+    )
 
 
 def process_one_job(settings: Settings) -> bool:
@@ -247,6 +373,8 @@ def process_one_job(settings: Settings) -> bool:
             "pdf.crop",
             "pdf.edit",
             "pdf.sign",
+            "pdf.sign_certificate",
+            "pdf.verify_signature",
             "pdf.protect",
             "pdf.unlock",
             "pdf.redact",
@@ -273,6 +401,7 @@ def process_one_job(settings: Settings) -> bool:
                 "pdf.organize",
                 "pdf.protect",
                 "pdf.unlock",
+                "pdf.sign_certificate",
             }:
                 try:
                     credentials = request_credentials(
@@ -280,7 +409,15 @@ def process_one_job(settings: Settings) -> bool:
                     )
                 except CredentialBrokerError:
                     credentials = None
-            if operation in {"pdf.protect", "pdf.unlock"} and not credentials:
+            if (
+                operation
+                in {
+                    "pdf.protect",
+                    "pdf.unlock",
+                    "pdf.sign_certificate",
+                }
+                and not credentials
+            ):
                 raise CredentialHandoffExpired
             secret = credentials.get("password") if credentials else None
             pdf_passwords = credentials.get("pdf_passwords") if credentials else None
@@ -317,6 +454,10 @@ def process_one_job(settings: Settings) -> bool:
                 destination = paths[0]
                 output_name = destination.name
             size_bytes = destination.stat().st_size
+            if job["operation"] == "pdf.sign_certificate" and not _remove_signing_certificate_input(
+                settings, job
+            ):
+                raise PdfSignatureError("certificate_cleanup_failed")
         else:
             raise UnsupportedImageError
         mark_succeeded(
@@ -709,7 +850,26 @@ def process_one_job(settings: Settings) -> bool:
             settings.database_path,
             job_id,
             "credential_handoff_expired",
-            "A senha temporária expirou. Envie o arquivo e a senha novamente.",
+            (
+                "A senha temporária do certificado expirou. Envie os arquivos e a senha novamente."
+                if job["options"].get("language") == "pt-BR"
+                else (
+                    "The temporary certificate password expired. "
+                    "Upload the files and password again."
+                )
+            )
+            if job["operation"] == "pdf.sign_certificate"
+            else "A senha temporária expirou. Envie o arquivo e a senha novamente.",
+            settings.job_retention_hours,
+        )
+        shutil.rmtree(job_dir / "output", ignore_errors=True)
+    except PdfSignatureError as exc:
+        language = job["options"].get("language", "en")
+        mark_failed(
+            settings.database_path,
+            job_id,
+            exc.code,
+            _signature_error_message(exc.code, language),
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
@@ -749,8 +909,13 @@ def process_one_job(settings: Settings) -> bool:
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except Exception:
-        if job["operation"] in {"pdf.protect", "pdf.unlock"}:
-            logger.error("Unexpected processing failure for password-protected job %s", job_id)
+        if job["operation"] in {
+            "pdf.protect",
+            "pdf.unlock",
+            "pdf.sign_certificate",
+            "pdf.verify_signature",
+        }:
+            logger.error("Unexpected sensitive PDF processing failure for job %s", job_id)
         else:
             logger.exception("Unexpected processing failure for job %s", job_id)
         mark_failed(
@@ -761,6 +926,9 @@ def process_one_job(settings: Settings) -> bool:
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
+    finally:
+        if job["operation"] == "pdf.sign_certificate":
+            _remove_signing_certificate_input(settings, job)
     return True
 
 

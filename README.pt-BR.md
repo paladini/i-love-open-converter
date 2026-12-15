@@ -86,7 +86,7 @@ Abra <http://localhost:8080>. O aplicativo web e o worker são serviços separad
 
 - Padrões: 100 MB por arquivo, 500 MB por requisição, 10 arquivos por job e retenção de 24 horas. Altere em `.env`.
 - A captura de URLs aceita recursos HTTP(S) públicos com limites; JavaScript e páginas autenticadas não são suportados. O worker processa arquivos offline.
-- Assinaturas em PDF são visuais. Confira ocultações e resumos antes de compartilhar.
+- O PDF oferece marcas visuais e assinaturas digitais com certificado PKCS#12. O verificador informa integridade criptográfica, alterações detectáveis e uma análise local da política de certificação, que pode divergir entre validadores. Ele não avalia confiança do certificado, revogação ou horário confiável. Marcas visuais são apenas aparência. Confira ocultações e resumos antes de compartilhar.
 - O app não inclui contas, analytics ou telemetria. Mantenha-o em rede confiável ou atrás de um proxy autenticado.
 
 Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose down` para conferir, investigar e parar os serviços sem apagar os arquivos.
