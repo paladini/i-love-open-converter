@@ -38,6 +38,7 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 - **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
 - **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
+- **Page numbers:** number all pages or a selected range, skip front matter, and alternate placement for facing pages.
 
 Supported formats depend on the selected tool. Processing stays on your server; the bundled PDF summarizer runs locally.
 

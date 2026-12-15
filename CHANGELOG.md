@@ -10,6 +10,7 @@ This changelog records user-facing changes included in each release.
 - Add A4, Letter, and image-dimension layout presets, orientation choices, and optional margins to Image to PDF and Scan to PDF.
 - PDF merge, split, and organize now accept password-protected inputs with a separate password for each source. Passwords are checked before queueing and handed to the worker once through a short-lived local in-memory broker; expired handoffs fail with a safe re-submit prompt.
 - Scan to PDF now previews each page, detects and corrects document perspective when confidence is high, and offers manual crop, rotation, and color, grayscale, or black-and-white output. Uncertain pages keep their original image unless adjusted.
+- **PDF page numbers:** choose all pages, an inclusive page range, or skip initial pages; optionally alternate odd and even page placement for facing-page layouts.
 
 ## [1.4.1] - 2026-12-14
 

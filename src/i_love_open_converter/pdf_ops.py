@@ -1051,17 +1051,42 @@ def _page_number_text(number: int, total: int, format_name: str, language: str) 
 
 def _apply_page_numbers(document, options: dict[str, Any]) -> None:
     position = str(options["position"])
-    horizontal = position.rsplit("_", 1)[1]
-    alignment = {"left": 0, "center": 1, "right": 2}[horizontal]
     font_size = int(options["font_size"])
     color = _rgb_color(str(options["color"]))
     total = document.page_count
     start = int(options["start"])
+    selection = str(options.get("page_selection", "all"))
+    if selection == "range":
+        selected_start = int(options["range_start"]) - 1
+        selected_end = int(options["range_end"])
+    elif selection == "skip_first":
+        selected_start = int(options["skip_first"])
+        selected_end = total
+    else:
+        selected_start = 0
+        selected_end = total
+
+    facing_pages = options.get("facing_pages", False)
+    vertical = position.split("_", 1)[0]
     for index, page in enumerate(document):
+        if index < selected_start:
+            continue
+        if index >= selected_end:
+            break
+        horizontal = position.rsplit("_", 1)[1]
+        if facing_pages:
+            horizontal = "right" if index % 2 == 0 else "left"
+        alignment = {"left": 0, "center": 1, "right": 2}[horizontal]
         text = _page_number_text(
-            index + start, total, str(options["format"]), str(options["language"])
+            index - selected_start + start,
+            total,
+            str(options["format"]),
+            str(options["language"]),
         )
-        box, _ = _anchor_rect(page, position, page.rect.width * 0.9, font_size * 1.8, margin=18)
+        page_position = f"{vertical}_{horizontal}"
+        box, _ = _anchor_rect(
+            page, page_position, page.rect.width * 0.9, font_size * 1.8, margin=18
+        )
         page.insert_textbox(
             box,
             text,

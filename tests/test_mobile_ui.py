@@ -748,6 +748,102 @@ def test_pdf_compression_profile_is_localized_and_submitted(settings, pdf_bytes)
             browser.close()
 
 
+def test_pdf_page_number_selection_options_and_errors_in_browser(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script(
+            """
+            localStorage.setItem("i-love-open-converter-language", "en");
+            window.__pageNumberOptions = [];
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = async (input, init) => {
+              if (String(input) === "/api/jobs" && init?.method === "POST") {
+                window.__pageNumberOptions.push(JSON.parse(init.body.get("options")));
+                if (window.__pageNumberOptions.length < 3) {
+                  const errorPayload = {error:{code:"page_range_out_of_bounds",page_count:2}};
+                  return new Response(JSON.stringify(errorPayload), {
+                    status: 422,
+                    headers: {"Content-Type": "application/json"},
+                  });
+                }
+                const job = {job_id:"page-numbers",status_url:"/api/jobs/page-numbers"};
+                return new Response(JSON.stringify(job), {
+                  status: 202,
+                  headers: {"Content-Type": "application/json"},
+                });
+              }
+              if (String(input) === "/api/jobs/page-numbers") {
+                return new Response(JSON.stringify({
+                  state:"succeeded",
+                  files:[{name:"numbered.pdf",size_bytes:100}],
+                  download_url:"/api/jobs/page-numbers/download",
+                }), {headers:{"Content-Type":"application/json"}});
+              }
+              return originalFetch(input, init);
+            };
+            """
+        )
+
+        try:
+            page.goto(f"{base_url}/tools/pdf-page-numbers", wait_until="networkidle")
+            page.locator("#pdf-file").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#continue-button").click()
+            expect(page.locator("#options-step")).to_be_visible()
+            expect(page.locator("#page-range-options")).to_be_hidden()
+            expect(page.locator("#skip-first-option")).to_be_hidden()
+
+            page.locator("#page-selection").select_option("range")
+            expect(page.locator("#page-range-options")).to_be_visible()
+            page.locator("#range-start").fill("1")
+            page.locator("#range-end").fill("3")
+            page.locator("#start").fill("7")
+            page.locator("#facing-pages").check()
+            page.locator("#submit-button").click()
+            expect(page.locator("#form-error")).to_have_text(
+                "The selection exceeds this 2-page PDF. Adjust the range "
+                "or number of pages to skip."
+            )
+
+            page.locator("#language").select_option("pt-BR")
+            page.locator("#page-selection").select_option("skip_first")
+            expect(page.locator("#page-range-options")).to_be_hidden()
+            expect(page.locator("#skip-first-option")).to_be_visible()
+            page.locator("#skip-first").fill("2")
+            page.locator("#start").fill("9")
+            page.locator("#submit-button").click()
+            expect(page.locator("#form-error")).to_have_text(
+                "A seleção excede o PDF, que tem 2 páginas. "
+                "Ajuste o intervalo ou a quantidade a pular."
+            )
+
+            page.locator("#language").select_option("en")
+            page.locator("#page-selection").select_option("all")
+            expect(page.locator("#skip-first-option")).to_be_hidden()
+            page.locator("#facing-pages").uncheck()
+            page.locator("#submit-button").click()
+            expect(page.locator("#download-link")).to_be_visible(timeout=5000)
+
+            options = page.evaluate("window.__pageNumberOptions")
+            assert options[0]["page_selection"] == "range"
+            assert options[0]["range_start"] == 1 and options[0]["range_end"] == 3
+            assert options[0]["start"] == 7 and options[0]["facing_pages"] is True
+            assert "skip_first" not in options[0]
+            assert options[1]["page_selection"] == "skip_first"
+            assert options[1]["skip_first"] == 2 and options[1]["start"] == 9
+            assert options[1]["facing_pages"] is True
+            assert "range_start" not in options[1] and "range_end" not in options[1]
+            assert options[2]["page_selection"] == "all"
+            assert options[2]["facing_pages"] is False
+            assert "range_start" not in options[2] and "skip_first" not in options[2]
+        finally:
+            context.close()
+            browser.close()
+
+
 def test_pdf_compression_accepts_multiple_files_in_selection_order(settings, pdf_bytes):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
