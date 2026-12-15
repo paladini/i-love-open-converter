@@ -31,6 +31,12 @@ from .pdf_signatures import (
     sign_pdf_with_certificate,
     verify_pdf_signatures,
 )
+from .pdf_text_edit import (
+    PdfTextEditError,
+    apply_pdf_text_edits,
+    document_has_accessibility_text,
+    validate_pdf_text_edit_options,
+)
 from .pdf_translation import (
     InvalidTranslatedPdfError,
     translate_pdf,
@@ -483,24 +489,8 @@ def validate_redactions(options: dict[str, Any], page_count: int) -> None:
 
 def _reject_accessibility_text(document) -> None:
     """Fail closed when PDF accessibility structures could retain redacted content."""
-    forbidden = re.compile(rb"/(?:ActualText|Alt|StructTreeRoot)\b")
-
-    def contains_forbidden(data: bytes) -> bool:
-        decoded = re.sub(rb"#([0-9a-fA-F]{2})", lambda match: bytes([int(match[1], 16)]), data)
-        return bool(forbidden.search(decoded))
-
-    for xref in range(1, document.xref_length()):
-        if contains_forbidden(document.xref_object(xref).encode("utf-8")):
-            raise InvalidPdfError("Accessibility content requires a different redaction method")
-        if document.xref_is_stream(xref):
-            subtype = document.xref_get_key(xref, "Subtype")
-            if subtype == ("name", "/Image"):
-                continue
-            stream = document.xref_stream(xref) or b""
-            if contains_forbidden(stream) or re.search(
-                rb"(?<![A-Za-z])(?:BDC|BMC)(?![A-Za-z])", stream
-            ):
-                raise InvalidPdfError("Accessibility content requires a different redaction method")
+    if document_has_accessibility_text(document):
+        raise InvalidPdfError("Accessibility content requires a different redaction method")
 
 
 def redact_pages(document, options: dict[str, Any]) -> None:
@@ -1213,6 +1203,18 @@ def process_pdf(
             )
             destination = output_dir / "edited.pdf"
             document.save(destination, garbage=3, deflate=True, use_objstms=True)
+        finally:
+            document.close()
+        return [destination], "application/pdf"
+    if operation == "pdf.edit_text":
+        if len(sources) != 1:
+            raise PdfTextEditError("invalid_options")
+        source, _ = sources[0]
+        document = _open_pdf(source)
+        try:
+            changes = validate_pdf_text_edit_options(options, document.page_count)
+            destination = output_dir / "edited-text.pdf"
+            apply_pdf_text_edits(document, changes, destination, output_dir)
         finally:
             document.close()
         return [destination], "application/pdf"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import sqlite3
 from dataclasses import replace
@@ -728,6 +729,157 @@ def test_pdf_edit_adds_requested_content(settings, pdf_bytes, jpeg_bytes, kind):
                 assert len(page.get_drawings()) == 1
             else:
                 assert list(page.annots())[0].info["content"] == "Example note"
+
+
+def test_existing_pdf_text_can_be_replaced_removed_and_previewed(settings):
+    source_document = pymupdf.open()
+    for page_number in (1, 2):
+        page = source_document.new_page(width=320, height=220)
+        page.insert_text((40, 70), f"Replace {page_number}", fontname="helv", fontsize=12)
+        page.insert_text((40, 120), "Keep this line", fontname="helv", fontsize=12)
+    source = source_document.tobytes()
+    source_document.close()
+
+    with TestClient(create_app(settings)) as client:
+        inspected = client.post(
+            "/api/pdf/text-runs",
+            data={"page": "1"},
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert inspected.status_code == 200
+        assert inspected.headers["cache-control"] == "no-store"
+        inspection = inspected.json()
+        assert inspection["status"] == "editable"
+        assert inspection["page_count"] == 2
+        assert inspection["runs"][0]["text"] == "Replace 1"
+        assert inspection["runs"][0]["can_replace"] is True
+        with Image.open(BytesIO(base64.b64decode(inspection["preview"]))) as preview:
+            assert preview.size[0] > 0 and preview.size[1] > 0
+
+        invalid = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.edit_text",
+                "options": json.dumps(
+                    {
+                        "changes": [
+                            {
+                                "page": 1,
+                                "run_index": 0,
+                                "text": "Changed",
+                                "rectangle": [0, 0, 1, 1],
+                            }
+                        ]
+                    }
+                ),
+            },
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert invalid.status_code == 422
+
+        submitted = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.edit_text",
+                "options": json.dumps(
+                    {
+                        "language": "en",
+                        "changes": [
+                            {"page": 1, "run_index": 0, "text": "Changed"},
+                            {"page": 2, "run_index": 0, "text": ""},
+                        ],
+                    }
+                ),
+            },
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert submitted.status_code == 202, submitted.text
+        assert process_one_job(settings)
+        status = client.get(submitted.json()["status_url"]).json()
+        assert status["state"] == "succeeded", status
+
+        for page_number in (1, 2):
+            preview = client.get(
+                f"/api/jobs/{submitted.json()['job_id']}/preview?page={page_number}"
+            )
+            assert preview.status_code == 200
+            assert preview.headers["content-type"] == "image/png"
+            assert preview.headers["cache-control"] == "no-store"
+        assert (
+            client.get(f"/api/jobs/{submitted.json()['job_id']}/preview?page=3").status_code == 422
+        )
+
+        download = client.get(status["download_url"])
+        assert download.status_code == 200
+        with pymupdf.open(stream=download.content, filetype="pdf") as result:
+            assert "Changed" in result[0].get_text()
+            assert "Replace 1" not in result[0].get_text()
+            assert "Keep this line" in result[0].get_text()
+            assert "Replace 2" not in result[1].get_text()
+            assert "Keep this line" in result[1].get_text()
+            streams = [
+                result.xref_stream(xref)
+                for xref in range(1, result.xref_length())
+                if result.xref_is_stream(xref)
+            ]
+            assert all(
+                b"Replace 1" not in stream and b"Replace 2" not in stream for stream in streams
+            )
+
+        other_job = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.edit", "options": json.dumps({"kind": "text"})},
+            files=_multipart("source.pdf", source, "application/pdf"),
+        )
+        assert other_job.status_code == 422
+        assert client.get("/api/jobs/not-a-uuid/preview?page=1").status_code == 404
+
+
+def test_pdf_text_run_inspection_explains_password_and_scanned_inputs(settings):
+    scanned = pymupdf.open()
+    scanned.new_page(width=120, height=120)
+    scanned_pdf = scanned.tobytes()
+    scanned.close()
+    protected = _encrypted_pdf("Protected", "secret")
+
+    with TestClient(create_app(settings)) as client:
+        scan_response = client.post(
+            "/api/pdf/text-runs",
+            data={"page": "1"},
+            files=_multipart("scan.pdf", scanned_pdf, "application/pdf"),
+        )
+        assert scan_response.status_code == 200
+        assert scan_response.json()["status"] == "no_text"
+        assert scan_response.json()["reason"] == "no_selectable_text"
+
+        protected_response = client.post(
+            "/api/pdf/text-runs",
+            data={"page": "1"},
+            files=_multipart("protected.pdf", protected, "application/pdf"),
+        )
+        assert protected_response.status_code == 422
+        assert protected_response.json()["error"]["code"] == "pdf_password_required"
+
+
+def test_pdf_text_edit_rejects_stale_run_indices_without_publishing_output(settings, pdf_bytes):
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={
+                "operation": "pdf.edit_text",
+                "options": json.dumps(
+                    {"changes": [{"page": 1, "run_index": 499, "text": "Changed"}]}
+                ),
+            },
+            files=_multipart("source.pdf", pdf_bytes, "application/pdf"),
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        status = client.get(submitted.json()["status_url"]).json()
+        assert status["state"] == "failed"
+        assert status["error"]["code"] == "stale_selection"
+        preview = client.get(f"/api/jobs/{submitted.json()['job_id']}/preview?page=1")
+        assert preview.status_code == 409
 
 
 def test_pdf_edit_accepts_webp_with_transparency(settings, pdf_bytes):

@@ -55,6 +55,7 @@ from .pdf_ops import (
     WordUnavailableError,
     process_pdf,
 )
+from .pdf_text_edit import PdfTextEditError
 from .pdf_translation import (
     NoTranslationTextError,
     TranslationLimitError,
@@ -219,6 +220,78 @@ def _signature_error_message(code: str, language: str) -> str:
     )
 
 
+def _pdf_text_edit_error_message(code: str, language: str) -> str:
+    messages = {
+        "invalid_options": (
+            "As alterações de texto enviadas são inválidas."
+            if language == "pt-BR"
+            else "The submitted text edits are invalid."
+        ),
+        "invalid_page": (
+            "A página selecionada não existe."
+            if language == "pt-BR"
+            else "The selected page does not exist."
+        ),
+        "signed_document": (
+            "Este PDF contém assinaturas digitais. A edição invalidaria essas assinaturas."
+            if language == "pt-BR"
+            else "This PDF contains digital signatures. Editing would invalidate them."
+        ),
+        "tagged_document": (
+            "Este PDF contém estrutura de acessibilidade que a edição não pode "
+            "atualizar com segurança."
+            if language == "pt-BR"
+            else "This PDF has accessibility structure that this editor cannot update safely."
+        ),
+        "unsafe_selection": (
+            "O trecho selecionado se sobrepõe a outro conteúdo e não pode ser "
+            "editado com segurança."
+            if language == "pt-BR"
+            else "The selected text overlaps other content and cannot be edited safely."
+        ),
+        "stale_selection": (
+            "O texto selecionado mudou. Escolha o trecho novamente."
+            if language == "pt-BR"
+            else "The selected text changed. Select it again."
+        ),
+        "unsupported_font": (
+            "A fonte do trecho não permite inserir os caracteres escolhidos."
+            if language == "pt-BR"
+            else "The selected font cannot insert those characters."
+        ),
+        "too_many_text_runs": (
+            "Esta página contém texto demais para editar aqui."
+            if language == "pt-BR"
+            else "This page has too many text runs to edit here."
+        ),
+        "replacement_too_wide": (
+            "O novo texto é mais largo que o espaço original. Use um texto menor."
+            if language == "pt-BR"
+            else "The replacement is wider than the original space. Use shorter text."
+        ),
+        "no_change": (
+            "O novo texto é igual ao texto atual."
+            if language == "pt-BR"
+            else "The replacement text is unchanged."
+        ),
+        "verification_failed": (
+            "Não foi possível confirmar a remoção do texto original. "
+            "O arquivo não foi disponibilizado."
+            if language == "pt-BR"
+            else (
+                "The original text could not be confirmed as removed. "
+                "The file was not made available."
+            )
+        ),
+    }
+    return messages.get(
+        code,
+        "Não foi possível editar este texto com segurança."
+        if language == "pt-BR"
+        else "This text could not be edited safely.",
+    )
+
+
 def process_one_job(settings: Settings) -> bool:
     job = claim_next_job(settings.database_path)
     if job is None:
@@ -370,6 +443,7 @@ def process_one_job(settings: Settings) -> bool:
             "pdf.organize",
             "pdf.crop",
             "pdf.edit",
+            "pdf.edit_text",
             "pdf.sign",
             "pdf.sign_certificate",
             "pdf.verify_signature",
@@ -850,6 +924,16 @@ def process_one_job(settings: Settings) -> bool:
             )
             if job["operation"] == "pdf.sign_certificate"
             else "A senha temporária expirou. Envie o arquivo e a senha novamente.",
+            settings.job_retention_hours,
+        )
+        shutil.rmtree(job_dir / "output", ignore_errors=True)
+    except PdfTextEditError as exc:
+        language = job["options"].get("language", "en")
+        mark_failed(
+            settings.database_path,
+            job_id,
+            exc.code,
+            _pdf_text_edit_error_message(exc.code, language),
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)

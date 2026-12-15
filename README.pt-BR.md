@@ -33,7 +33,7 @@ O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas par
 
 ## Recursos
 
-- **PDF:** comprimir e girar vários arquivos, organizar, editar, mesclar, dividir, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
+- **PDF:** comprimir e girar vários arquivos, organizar, adicionar conteúdo ou editar texto selecionável, mesclar, dividir, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
 - **Imagens:** converter, comprimir, redimensionar, recortar, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
 - **Documentos e web:** converter arquivos Office, renderizar páginas HTML e exportar PDFs para Markdown ou planilhas.
 - **Jornadas guiadas:** comece pelos atalhos de tarefas, pesquise o catálogo e continue em ferramentas compatíveis. Resultados compatíveis passam entre ferramentas no mesmo navegador, sem outra cópia no servidor.
@@ -53,7 +53,7 @@ Os formatos dependem da ferramenta escolhida. O processamento fica no seu servid
 | PSD (`.psd`) | Converter imagem achatada localmente | JPEG, PNG ou WebP |
 | HEIC, HEIF, HIF | Converter uma imagem estática localmente | JPEG |
 | RAW de câmera (.3fr, .ari, .arw, .bay, .cap, .cr2, .cr3, .crw, .dcr, .dcs, .dng, .drf, .eip, .erf, .fff, .gpr, .iiq, .k25, .kdc, .mdc, .mef, .mos, .mrw, .nef, .nrw, .orf, .pef, .ptx, .raf, .raw, .rw2, .rwl, .sr2, .srf, .srw) | Revelar localmente; suporte varia conforme a câmera | JPEG; até 100 MiB por arquivo |
-| PDF sem criptografia; PDF protegido por senha para mesclar, dividir ou organizar | Mesclar, dividir e organizar (informe a senha de cada arquivo protegido); editar, proteger, aplicar OCR, traduzir, reparar, comparar e ocultar conteúdo exigem arquivos sem criptografia | PDF |
+| PDF sem criptografia; PDF protegido por senha para mesclar, dividir ou organizar | Mesclar, dividir e organizar (informe a senha de cada arquivo protegido); adicionar conteúdo ou editar texto selecionável, proteger, aplicar OCR, traduzir, reparar, comparar e ocultar conteúdo exigem arquivos sem criptografia | PDF |
 | PDF com texto selecionável | Converter para documentos Office editáveis | DOCX, PPTX ou XLSX |
 | PDF digitalizado (até 20 páginas) | OCR local opcional antes da exportação para Word ou Excel | DOCX ou XLSX; layout e precisão do OCR variam |
 | PDF | Exportar para Markdown ou extrair imagens incorporadas | Arquivo ZIP |
