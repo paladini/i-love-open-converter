@@ -34,7 +34,7 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 ## Features
 
 - **PDF:** compress and rotate batches, visually select, reorder, and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), add content, edit selectable text, sign with a PKCS#12 certificate, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
-- **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. The full image fits without cropping; a forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
+- **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. Image-sized pages have a 3 pt minimum dimension for Acrobat compatibility; the full image fits without cropping or changing its aspect ratio. A forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
 - **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
 - **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
@@ -97,7 +97,7 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 | Setting | Default |
 | --- | --- |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.4.1` |
+| `IMAGE_TAG` | `1.5.0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |

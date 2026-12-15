@@ -4,16 +4,18 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-15
+
 ### Added
 
 - Added a selectable-text editing mode to PDF Edit. It replaces or removes supported text runs, blocks unsafe overlaps, and previews every changed page before download; scanned, signed, tagged, encrypted, or unsupported text remains unchanged with an explanation.
 - Added separate PKCS#12 certificate-backed PDF signing and signature integrity reports. Existing certification policies are checked before adding a signature. Certificate trust, revocation and trusted signing time are not evaluated.
 - Added visual PDF page extraction as one combined file or a ZIP with one PDF per selected page, plus thumbnail previews with drag and keyboard reordering in Organize PDF. Visual page lists support up to 1,000 pages, per-page ZIPs accept up to 1,000 selected pages, and manual-range guidance is available for larger documents.
-- Add A4, Letter, and image-dimension layout presets, orientation choices, and optional margins to Image to PDF and Scan to PDF.
-- PDF merge, split, and organize now accept password-protected inputs with a separate password for each source. Passwords are checked before queueing and handed to the worker once through a short-lived local in-memory broker; expired handoffs fail with a safe re-submit prompt.
-- Scan to PDF now previews each page, detects and corrects document perspective when confidence is high, and offers manual crop, rotation, and color, grayscale, or black-and-white output. Uncertain pages keep their original image unless adjusted.
-- **PDF page numbers:** choose all pages, an inclusive page range, or skip initial pages; optionally alternate odd and even page placement for facing-page layouts.
-- **Text-based PDF workflows:** locally detect PDFs without selectable text and recommend OCR for Word, Excel, Markdown, summaries, and translation. OCR stays opt-in and uses the same selected file and language settings.
+- Added A4, Letter, and image-dimension layout presets, orientation choices, and optional margins to Image to PDF and Scan to PDF.
+- Added password-protected inputs to PDF merge, split, and organize, with a separate password for each source. Passwords are checked before queueing and handed to the worker once through a short-lived local in-memory broker; expired handoffs fail with a safe re-submit prompt.
+- Added per-page previews, conservative perspective correction, manual crop and rotation, and color, grayscale, or black-and-white output to Scan to PDF. Uncertain pages keep their original image unless adjusted.
+- Added flexible PDF page numbering: choose all pages, an inclusive page range, or skip initial pages; optionally alternate odd and even page placement for facing-page layouts.
+- Added local scan detection and opt-in OCR recommendations for Word, Excel, Markdown, PDF summaries, and translation. OCR uses the selected file and language settings.
 
 ## [1.4.1] - 2026-12-14
 

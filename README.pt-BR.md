@@ -34,7 +34,7 @@ O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas par
 ## Recursos
 
 - **PDF:** comprimir e girar vários arquivos, selecionar, reordenar e organizar visualmente até 1.000 páginas, extrair as selecionadas em um PDF único ou em um ZIP com um arquivo por página (até 1.000 páginas), adicionar conteúdo, editar texto selecionável, assinar com certificado PKCS#12, mesclar, dividir por intervalos, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
-- **Imagem para PDF:** escolha A4, Carta (Letter) ou as dimensões da imagem, a orientação e as margens padrão ou sem margens. A imagem inteira é ajustada sem cortes; uma orientação forçada pode deixar espaço em branco. A4, orientação automática e margens padrão continuam como valores iniciais.
+- **Imagem para PDF:** escolha A4, Carta (Letter) ou as dimensões da imagem, a orientação e as margens padrão ou sem margens. Páginas com dimensões da imagem têm tamanho mínimo de 3 pt para compatibilidade com o Acrobat; a imagem inteira é ajustada sem cortes e sem alterar sua proporção. Uma orientação forçada pode deixar espaço em branco. A4, orientação automática e margens padrão continuam como valores iniciais.
 - **Imagens:** converter, comprimir, redimensionar, recortar, digitalizar páginas em PDF com recorte automático ou manual e ajustes de cor, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
 - **Documentos e web:** converter arquivos Office, renderizar páginas HTML e exportar PDFs para Markdown ou planilhas.
 - **Jornadas guiadas:** comece pelos atalhos de tarefas, pesquise o catálogo e continue em ferramentas compatíveis. Resultados compatíveis passam entre ferramentas no mesmo navegador, sem outra cópia no servidor.
@@ -97,7 +97,7 @@ Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose d
 | Configuração | Padrão |
 | --- | --- |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.4.1` |
+| `IMAGE_TAG` | `1.5.0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |
