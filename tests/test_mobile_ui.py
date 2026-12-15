@@ -682,6 +682,125 @@ def test_pdf_compression_accepts_multiple_files_in_selection_order(settings, pdf
             browser.close()
 
 
+def test_certificate_signing_report_is_localized_safe_and_mobile_friendly(settings):
+    report = {
+        "version": 1,
+        "signature_count": 1,
+        "signatures": [
+            {
+                "field_name": '<img src=x onerror="alert(1)">',
+                "signer": "<script>alert(1)</script>",
+                "integrity": "intact",
+                "coverage": "entire_file",
+                "changes_since_signature": "none_detected",
+                "trust": "not_evaluated",
+                "certificate_validity": "valid_at_processing_time",
+                "docmdp_status": "not_applicable",
+            }
+        ],
+        "trust": "not_evaluated",
+    }
+
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 360, "height": 900})
+        page = context.new_page()
+
+        def stub_job_api(route):
+            request_url = route.request.url
+            if route.request.method == "POST":
+                assert "pdf.sign_certificate" in (route.request.post_data or "")
+                route.fulfill(
+                    status=202,
+                    json={
+                        "job_id": "signature-ui",
+                        "status_url": "/api/jobs/signature-ui",
+                    },
+                )
+            elif request_url.endswith("/signature-report"):
+                route.fulfill(status=200, json=report, headers={"Cache-Control": "no-store"})
+            else:
+                route.fulfill(
+                    status=200,
+                    json={
+                        "state": "succeeded",
+                        "download_url": "/api/jobs/signature-ui/download",
+                        "signature_report_url": "/api/jobs/signature-ui/signature-report",
+                    },
+                )
+
+        try:
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-sign-certificate", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "document.pdf", "mimeType": "application/pdf", "buffer": b"pdf"}
+            )
+            page.locator("#certificate").set_input_files(
+                {
+                    "name": "signer.p12",
+                    "mimeType": "application/x-pkcs12",
+                    "buffer": b"pfx",
+                }
+            )
+            page.locator("#password").fill("temporary-passphrase")
+            page.locator("#submit").click()
+            expect(page.locator("#report")).to_be_visible(timeout=10000)
+            expect(page.locator("#download")).to_be_visible()
+            expect(page.locator("#report-download")).to_be_visible()
+            expect(page.locator("#signature-list")).to_contain_text(
+                '<img src=x onerror="alert(1)">'
+            )
+            expect(page.locator("#signature-list")).to_contain_text("<script>alert(1)</script>")
+            assert page.locator("#signature-list img, #signature-list script").count() == 0
+            page.locator("#language").select_option("pt-BR")
+            expect(page.locator("#report-summary")).to_contain_text(
+                "A nova assinatura está íntegra"
+            )
+            assert page.locator("html").get_attribute("lang") == "pt-BR"
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            assert page.locator("#password").input_value() == ""
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_certificate_upload_api_errors_use_the_selected_language(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 360, "height": 900})
+
+        def reject_upload(route):
+            route.fulfill(
+                status=415,
+                json={
+                    "error": {
+                        "code": "unsupported_format",
+                        "message": "Envie um certificado PKCS#12 válido.",
+                    }
+                },
+            )
+
+        try:
+            page.route("**/api/jobs", reject_upload)
+            page.goto(f"{base_url}/tools/pdf-sign-certificate", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "document.pdf", "mimeType": "application/pdf", "buffer": b"pdf"}
+            )
+            page.locator("#certificate").set_input_files(
+                {
+                    "name": "signer.p12",
+                    "mimeType": "application/x-pkcs12",
+                    "buffer": b"pfx",
+                }
+            )
+            page.locator("#submit").click()
+            expect(page.locator("#message")).to_have_text(
+                "Use a PDF and a PKCS#12 certificate (.p12 or .pfx)."
+            )
+        finally:
+            browser.close()
+
+
 def test_pdf_rotation_batch_preserves_selection_order(settings, pdf_bytes):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()

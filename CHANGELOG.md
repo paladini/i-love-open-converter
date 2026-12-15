@@ -6,6 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- Added separate PKCS#12 certificate-backed PDF signing and signature integrity reports. Existing certification policies are checked before adding a signature. Certificate trust, revocation and trusted signing time are not evaluated.
 - PDF merge, split, and organize now accept password-protected inputs with a separate password for each source. Passwords are checked before queueing and handed to the worker once through a short-lived local in-memory broker.
 
 ## [1.4.1] - 2026-12-14

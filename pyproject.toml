@@ -27,6 +27,8 @@ dependencies = [
   "sentencepiece==0.2.3",
   "psd-tools[composite]==1.27.0",
   "rawpy==0.28.0",
+  "pyhanko==0.38.2",
+  "cryptography==51.0.1",
 ]
 
 [dependency-groups]
