@@ -33,7 +33,7 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 
 ## Features
 
-- **PDF:** compress and rotate batches, organize, edit, merge, split, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
+- **PDF:** compress and rotate batches, visually select and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), edit, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
 - **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. The full image fits without cropping; a forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
 - **Images:** convert, compress, resize, crop, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.

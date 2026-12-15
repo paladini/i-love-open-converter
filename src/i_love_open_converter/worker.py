@@ -260,12 +260,20 @@ def process_one_job(settings: Settings) -> bool:
             paths, content_type = process_pdf(
                 job["operation"], sources, job["options"], output_dir, secret
             )
-            if len(paths) > 1 or job["operation"] in {
-                "pdf.split",
-                "pdf.to_image",
-                "pdf.extract_images",
-                "pdf.to_markdown",
-            }:
+            split_as_archive = (
+                job["operation"] == "pdf.split"
+                and job["options"].get("split_mode", "ranges") != "extract"
+            )
+            if (
+                len(paths) > 1
+                or split_as_archive
+                or job["operation"]
+                in {
+                    "pdf.to_image",
+                    "pdf.extract_images",
+                    "pdf.to_markdown",
+                }
+            ):
                 output_name = "converted-files.zip"
                 destination = output_dir / output_name
                 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
@@ -294,21 +302,27 @@ def process_one_job(settings: Settings) -> bool:
         )
     except HtmlUnavailableError:
         mark_failed(
-            settings.database_path, job_id, "html_unavailable",
+            settings.database_path,
+            job_id,
+            "html_unavailable",
             "HTML para PDF exige um worker Linux isolado da rede e do sistema de arquivos.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except HtmlExternalResourceError:
         mark_failed(
-            settings.database_path, job_id, "html_external_resource",
+            settings.database_path,
+            job_id,
+            "html_external_resource",
             "O HTML usa recursos externos. Incorpore-os como data URI e tente novamente.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except HtmlConversionError:
         mark_failed(
-            settings.database_path, job_id, "html_failed",
+            settings.database_path,
+            job_id,
+            "html_failed",
             "Não foi possível converter o HTML. Verifique o arquivo e os limites de processamento.",
             settings.job_retention_hours,
         )

@@ -84,6 +84,7 @@ MAX_SUMMARY_SENTENCES = 2_000
 MAX_SUMMARY_OUTPUT_SENTENCES = 12
 MAX_SUMMARY_CHARACTERS = 100_000
 MAX_SUMMARY_CHUNK_TOKENS = 440
+MAX_SPLIT_PAGE_OUTPUTS = 1_000
 
 
 @functools.lru_cache(maxsize=1)
@@ -854,7 +855,6 @@ def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
     if not value.strip():
         raise InvalidPdfError
     ranges: list[tuple[int, int]] = []
-    used: set[int] = set()
     for part in value.split(","):
         match = re.fullmatch(r"\s*(\d+)(?:\s*-\s*(\d+))?\s*", part)
         if not match:
@@ -863,11 +863,13 @@ def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
         last = int(match.group(2) or first)
         if first < 1 or last < first or last > page_count:
             raise InvalidPdfError
-        pages = set(range(first, last + 1))
-        if used.intersection(pages):
-            raise InvalidPdfError
-        used.update(pages)
         ranges.append((first - 1, last - 1))
+    ordered_ranges = sorted(ranges)
+    if any(
+        current[0] <= previous[1]
+        for previous, current in zip(ordered_ranges, ordered_ranges[1:], strict=False)
+    ):
+        raise InvalidPdfError
     return ranges
 
 
@@ -1200,9 +1202,14 @@ def process_pdf(
         try:
             for source, _ in sources:
                 documents.append(_open_pdf(source))
-            for file_number, page_number in options["pages"]:
+            pages = options["pages"]
+            last_source_use = {file_number: index for index, (file_number, _) in enumerate(pages)}
+            for index, (file_number, page_number) in enumerate(pages):
                 output.insert_pdf(
-                    documents[file_number - 1], from_page=page_number - 1, to_page=page_number - 1
+                    documents[file_number - 1],
+                    from_page=page_number - 1,
+                    to_page=page_number - 1,
+                    final=int(last_source_use[file_number] == index),
                 )
             destination = output_dir / "organized.pdf"
             output.save(destination, garbage=3, deflate=True, use_objstms=True)
@@ -1598,18 +1605,58 @@ def process_pdf(
             return [destination], "application/pdf"
 
         if operation == "pdf.split":
+            split_mode = options.get("split_mode", "ranges")
+            if not isinstance(split_mode, str) or split_mode not in {
+                "ranges",
+                "extract",
+                "pages",
+            }:
+                raise InvalidPdfError
+            ranges = validate_page_ranges(str(options.get("ranges", "")), document.page_count)
             outputs: list[Path] = []
-            for index, (first, last) in enumerate(
-                validate_page_ranges(str(options.get("ranges", "")), document.page_count), start=1
-            ):
+
+            if split_mode == "ranges":
+                page_ranges = ranges
+            else:
+                page_ranges = sorted(ranges)
+
+            if split_mode == "extract":
                 piece = pymupdf.open()
                 try:
-                    piece.insert_pdf(document, from_page=first, to_page=last)
-                    destination = output_dir / f"{Path(original_name).stem}-part-{index}.pdf"
+                    for index, (first, last) in enumerate(page_ranges):
+                        piece.insert_pdf(
+                            document,
+                            from_page=first,
+                            to_page=last,
+                            final=int(index == len(page_ranges) - 1),
+                        )
+                    destination = output_dir / f"{Path(original_name).stem}-extracted.pdf"
                     piece.save(destination, garbage=3, deflate=True, use_objstms=True)
                     outputs.append(destination)
                 finally:
                     piece.close()
+            elif split_mode == "pages":
+                stem = Path(original_name).stem
+                for first, last in page_ranges:
+                    for page_index in range(first, last + 1):
+                        piece = pymupdf.open()
+                        try:
+                            piece.insert_pdf(document, from_page=page_index, to_page=page_index)
+                            destination = output_dir / f"{stem}-page-{page_index + 1}.pdf"
+                            piece.save(destination, garbage=3, deflate=True, use_objstms=True)
+                            outputs.append(destination)
+                        finally:
+                            piece.close()
+            else:
+                for index, (first, last) in enumerate(page_ranges, start=1):
+                    piece = pymupdf.open()
+                    try:
+                        piece.insert_pdf(document, from_page=first, to_page=last)
+                        destination = output_dir / f"{Path(original_name).stem}-part-{index}.pdf"
+                        piece.save(destination, garbage=3, deflate=True, use_objstms=True)
+                        outputs.append(destination)
+                    finally:
+                        piece.close()
             return outputs, "application/pdf"
 
         if operation == "pdf.to_image":

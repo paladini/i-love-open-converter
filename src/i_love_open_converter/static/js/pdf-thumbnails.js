@@ -1,5 +1,6 @@
 (() => {
   const PAGE_WINDOW = 12;
+  const MAX_VISUAL_PAGES = 1000;
 
   const copy = {
     "pt-BR": {
@@ -11,6 +12,9 @@
       rotateRight: "Girar página {page} 90° à direita",
       pageLabel: "Pág. {page}",
       rotatedCount: "{count} página(s) girada(s)",
+      selectionLabel: "Seleção de páginas do PDF",
+      tooManyPagesSelect: "A lista visual exibe até {limit} páginas. Use intervalos manuais ou um PDF menor.",
+      tooManyPagesRotate: "A lista visual exibe até {limit} páginas. Para girar o documento inteiro, escolha uma rotação geral; para girar páginas individualmente, use um PDF menor.",
     },
     en: {
       loading: "Loading thumbnails…",
@@ -21,6 +25,9 @@
       rotateRight: "Rotate page {page} 90° right",
       pageLabel: "Page {page}",
       rotatedCount: "{count} page(s) rotated",
+      selectionLabel: "PDF page selection",
+      tooManyPagesSelect: "The visual page list supports up to {limit} pages. Use manual ranges or a smaller PDF.",
+      tooManyPagesRotate: "The visual page list supports up to {limit} pages. Use whole-document rotation or a smaller PDF.",
     },
   };
 
@@ -71,12 +78,16 @@
     let selected = new Set();
     let rotations = new Map();
     let lastClicked = null;
+    let visualPageLimitExceeded = false;
     const loadedWindows = new Set();
     const pendingWindows = new Set();
     const cardMap = new Map();
     let observer = null;
 
     const t = (key) => copy[currentLang][key] || copy["pt-BR"][key] || key;
+    const pageLimitMessage = () => t(
+      mode === "rotate" ? "tooManyPagesRotate" : "tooManyPagesSelect",
+    ).replace("{limit}", String(MAX_VISUAL_PAGES));
 
     container.replaceChildren();
     container.hidden = false;
@@ -87,17 +98,21 @@
     const status = document.createElement("span");
     status.className = "pdf-thumb-status";
     status.textContent = t("loading");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
 
     const actions = document.createElement("div");
     actions.className = "pdf-thumb-actions";
 
     const selectAllBtn = document.createElement("button");
     selectAllBtn.type = "button";
+    selectAllBtn.id = "pdf-thumb-select-all";
     selectAllBtn.className = "crop-aspect-btn";
     selectAllBtn.textContent = t("selectAll");
 
     const clearBtn = document.createElement("button");
     clearBtn.type = "button";
+    clearBtn.id = "pdf-thumb-clear-selection";
     clearBtn.className = "crop-aspect-btn";
     clearBtn.textContent = t("clearSelection");
 
@@ -108,10 +123,15 @@
 
     const grid = document.createElement("div");
     grid.className = "pdf-thumb-grid";
-    grid.setAttribute("role", "list");
+    grid.setAttribute("role", mode === "select" ? "group" : "list");
+    if (mode === "select") grid.setAttribute("aria-label", t("selectionLabel"));
     container.append(toolbar, grid);
 
     function updateStatus() {
+      if (visualPageLimitExceeded) {
+        status.textContent = pageLimitMessage();
+        return;
+      }
       if (!totalPages) {
         status.textContent = t("loading");
         return;
@@ -199,6 +219,13 @@
 
     function buildCards(count, firstThumbnails) {
       totalPages = count;
+      if (totalPages > MAX_VISUAL_PAGES) {
+        visualPageLimitExceeded = true;
+        status.textContent = pageLimitMessage();
+        actions.hidden = true;
+        grid.hidden = true;
+        return;
+      }
       if (mode === "select") {
         const parsed = parseRanges(initialRanges, totalPages);
         if (parsed && parsed.size) {
@@ -229,7 +256,11 @@
         if (mode === "select") card.type = "button";
         card.className = "pdf-thumb-card";
         card.dataset.page = String(p);
-        card.setAttribute("role", "listitem");
+        if (mode === "select") {
+          card.setAttribute("aria-label", t("pageLabel").replace("{page}", String(p)));
+        } else {
+          card.setAttribute("role", "listitem");
+        }
 
         const stage = document.createElement("div");
         stage.className = "pdf-thumb-stage";
@@ -343,7 +374,17 @@
         currentLang = nextLang === "en" ? "en" : "pt-BR";
         selectAllBtn.textContent = t("selectAll");
         clearBtn.textContent = t("clearSelection");
-        updateStatus();
+        if (mode === "select") grid.setAttribute("aria-label", t("selectionLabel"));
+        if (visualPageLimitExceeded) {
+          status.textContent = pageLimitMessage();
+        } else {
+          updateStatus();
+        }
+        cardMap.forEach((entry, page) => {
+          const label = t("pageLabel").replace("{page}", String(page));
+          entry.img.alt = label;
+          if (mode === "select") entry.card.setAttribute("aria-label", label);
+        });
       },
       getRotations() {
         const out = {};
@@ -351,6 +392,11 @@
           if (deg && deg !== 0) out[String(p)] = deg;
         }
         return out;
+      },
+      focusSelectAll() {
+        if (visualPageLimitExceeded) return false;
+        selectAllBtn.focus();
+        return true;
       },
       destroy() {
         destroyed = true;
