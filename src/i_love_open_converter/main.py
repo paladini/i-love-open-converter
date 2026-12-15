@@ -5,7 +5,6 @@ import json
 import logging
 import math
 import mimetypes
-import os
 import re
 import shutil
 import subprocess
@@ -57,7 +56,11 @@ from .ocr_ops import MAX_OCR_PAGES
 from .office_ops import FAMILIES
 from .pdf_archive import pdfa_available
 from .pdf_ops import (
+    MAX_SPLIT_PAGE_OUTPUTS,
     InvalidPdfError,
+    PdfPasswordError,
+    PdfPasswordInvalidError,
+    _open_pdf,
     inspect_pdf,
     inspect_protected_pdf,
     list_form_fields,
@@ -70,6 +73,24 @@ from .pdf_ops import (
 )
 from .psd_ops import InvalidPsdError, inspect_psd
 from .raw_ops import MAX_RAW_INPUT_BYTES, RAW_EXTENSIONS
+from .scan_ops import (
+    MAX_SCAN_PIXELS,
+    MAX_SCAN_SIDE,
+    SCAN_PRESETS,
+    InvalidScanImageError,
+    InvalidScanOptionsError,
+    inspect_scan_dimensions,
+    make_scan_preview,
+    validate_corners_for_image,
+    validate_normalized_corners,
+)
+from .secret_broker import (
+    CredentialBroker,
+    CredentialBrokerError,
+    CredentialCapacityError,
+    credential_socket_path,
+    remove_legacy_password_sidecars,
+)
 from .svg_ops import MAX_SVG_BYTES, InvalidSvgError, inspect_svg
 from .url_snapshot import (
     MAX_URL_TOTAL_BYTES,
@@ -82,6 +103,10 @@ from .url_snapshot import (
 logger = logging.getLogger(__name__)
 _URL_FETCH_SLOTS = threading.BoundedSemaphore(4)
 _PDF_FORM_OCR_SLOTS = threading.BoundedSemaphore(1)
+_SCAN_PREVIEW_SLOTS = threading.BoundedSemaphore(2)
+MAX_SCAN_PREVIEW_INPUT_BYTES = 100 * 1024 * 1024
+PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
+MAX_PDF_INPUT_PASSWORD_BYTES = 1024
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=BASE_DIR / "templates")
 PDF_COMING_SOON = [
@@ -167,6 +192,42 @@ class UploadLimitExceeded(Exception):
         super().__init__(message)
 
 
+def _validate_pdf_input_password(value: Any) -> str | None:
+    if value is None or value == "":
+        return None
+    if (
+        not isinstance(value, str)
+        or "\0" in value
+        or len(value.encode("utf-8")) > MAX_PDF_INPUT_PASSWORD_BYTES
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {"code": "invalid_options", "message": "Senha inválida."}},
+        )
+    return value
+
+
+def _pdf_password_http_error(
+    error: PdfPasswordError, filename: str | None, file_index: int
+) -> HTTPException:
+    name = safe_filename(filename or "document.pdf")
+    if isinstance(error, PdfPasswordInvalidError):
+        message = f'A senha do arquivo "{name}" não foi aceita. Confira a senha e tente novamente.'
+    else:
+        message = f'Informe a senha do arquivo "{name}" para continuar.'
+    return HTTPException(
+        status_code=422,
+        detail={
+            "error": {
+                "code": error.code,
+                "message": message,
+                "filename": name,
+                "file_index": file_index,
+            }
+        },
+    )
+
+
 class LimitedMultiPartParser(MultiPartParser):
     """Enforce file size limits while multipart bytes are still streaming in."""
 
@@ -181,7 +242,11 @@ class LimitedMultiPartParser(MultiPartParser):
         max_total_bytes: int,
     ) -> None:
         super().__init__(
-            headers, stream, max_files=max_files, max_fields=3, max_part_size=1024 * 1024
+            headers,
+            stream,
+            max_files=max_files,
+            max_fields=max_files * 2 + 8,
+            max_part_size=1024 * 1024,
         )
         self.max_file_bytes = max_file_bytes
         self.max_raw_file_bytes = max_raw_file_bytes
@@ -345,15 +410,22 @@ def _parse_integer_option(value: Any, minimum: int, maximum: int) -> int | None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    credential_broker = CredentialBroker(credential_socket_path(settings.data_dir))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         settings.prepare()
+        remove_legacy_password_sidecars(settings.jobs_dir)
         initialize(settings.database_path)
-        yield
+        credential_broker.start()
+        try:
+            yield
+        finally:
+            credential_broker.close()
 
     app = FastAPI(title="I Love Open Converter", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.settings = settings
+    app.state.credential_broker = credential_broker
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
     @app.exception_handler(HTTPException)
@@ -477,6 +549,84 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def scan_to_pdf(request: Request):
         return TEMPLATES.TemplateResponse(request, "scan-to-pdf.html", {"request": request})
 
+    @app.post("/api/scan/preview")
+    async def scan_preview_endpoint(request: Request):
+        if not _SCAN_PREVIEW_SLOTS.acquire(blocking=False):
+            raise HTTPException(
+                status_code=429,
+                detail={"error": {"code": "scan_preview_busy"}},
+                headers={"Retry-After": "1"},
+            )
+        form = None
+        try:
+            form = await parse_limited_upload_form(request, settings)
+            files = form.getlist("files")
+            preset = form.get("preset", "color")
+            raw_corners = form.get("corners")
+            raw_cleanup = form.get("cleanup")
+            if (
+                len(files) != 1
+                or not isinstance(files[0], UploadFile)
+                or not isinstance(preset, str)
+                or preset not in SCAN_PRESETS
+                or (
+                    raw_corners is not None
+                    and (not isinstance(raw_corners, str) or len(raw_corners) > 1024)
+                )
+                or (raw_cleanup is not None and raw_cleanup not in {"true", "false"})
+            ):
+                raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            upload = files[0]
+            max_input_bytes = min(
+                MAX_SCAN_PREVIEW_INPUT_BYTES,
+                settings.max_file_size_mb * 1024 * 1024,
+            )
+            if upload.size is None or upload.size > max_input_bytes:
+                raise HTTPException(status_code=413, detail={"error": {"code": "file_too_large"}})
+            await upload.seek(0)
+            corners = None
+            if raw_corners is not None:
+                try:
+                    parsed_corners = json.loads(raw_corners)
+                    corners = validate_normalized_corners(parsed_corners)
+                except (json.JSONDecodeError, InvalidScanOptionsError) as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_options"}}
+                    ) from exc
+            try:
+                preview = await run_in_threadpool(
+                    make_scan_preview,
+                    upload.file,
+                    corners=corners,
+                    preset=preset,
+                    cleanup=(raw_cleanup == "true") if raw_cleanup is not None else None,
+                )
+            except InvalidScanImageError as exc:
+                raise HTTPException(
+                    status_code=422, detail={"error": {"code": "invalid_scan_image"}}
+                ) from exc
+            except InvalidScanOptionsError as exc:
+                raise HTTPException(
+                    status_code=422, detail={"error": {"code": "invalid_options"}}
+                ) from exc
+            response_corners = json.dumps(preview.corners, separators=(",", ":"))
+            return Response(
+                content=preview.content,
+                media_type="image/jpeg" if preset != "black_white" else "image/png",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Scan-Corners": response_corners,
+                    "X-Scan-Confidence": preview.confidence,
+                },
+            )
+        finally:
+            try:
+                if form is not None:
+                    await form.close()
+            finally:
+                _SCAN_PREVIEW_SLOTS.release()
+
     @app.get("/tools/pdf-to-word", include_in_schema=False)
     async def pdf_to_word(request: Request):
         return TEMPLATES.TemplateResponse(request, "pdf-to-word.html", {"request": request})
@@ -541,17 +691,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             files = form.getlist("files")
             if len(files) != 1 or not isinstance(files[0], UploadFile):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_file"}})
+            password = _validate_pdf_input_password(form.get("password"))
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
                     shutil.copyfileobj(files[0].file, target)
                 try:
-                    count = inspect_pdf(path)
+                    count = inspect_pdf(path, password)
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return {"page_count": count}
+            return JSONResponse({"page_count": count}, headers={"Cache-Control": "no-store"})
         finally:
             await form.close()
 
@@ -571,22 +724,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 or int(page_value) < 1
             ):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            password = _validate_pdf_input_password(form.get("password"))
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
                     shutil.copyfileobj(files[0].file, target)
                 try:
-                    count = inspect_pdf(path)
+                    count = inspect_pdf(path, password)
                     page_number = int(page_value)
                     if page_number > count:
                         raise HTTPException(
                             status_code=422, detail={"error": {"code": "invalid_options"}}
                         )
-                    with pymupdf.open(path) as document:
+                    with _open_pdf(path, password) as document:
                         page = document[page_number - 1]
                         scale = min(1.0, 1000 / max(page.rect.width, page.rect.height))
                         pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
                         image = BytesIO(pixmap.tobytes("png"))
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
@@ -625,6 +781,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 or not 1 <= int(count_value) <= 24
             ):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            password = _validate_pdf_input_password(form.get("password"))
             start = int(start_value)
             window = int(count_value)
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
@@ -632,14 +789,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 with path.open("wb") as target:
                     shutil.copyfileobj(files[0].file, target)
                 try:
-                    total = inspect_pdf(path)
+                    total = inspect_pdf(path, password)
                     if start > total:
                         raise HTTPException(
                             status_code=422, detail={"error": {"code": "invalid_options"}}
                         )
                     end = min(total, start + window - 1)
                     thumbnails = []
-                    with pymupdf.open(path) as document:
+                    with _open_pdf(path, password) as document:
                         for page_number in range(start, end + 1):
                             page = document[page_number - 1]
                             scale = min(1.0, 200 / max(page.rect.width, page.rect.height))
@@ -652,6 +809,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             thumbnails.append(
                                 {"page": page_number, "src": f"data:image/jpeg;base64,{encoded}"}
                             )
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
@@ -660,7 +819,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return {"page_count": total, "start": start, "thumbnails": thumbnails}
+            return JSONResponse(
+                {"page_count": total, "start": start, "thumbnails": thumbnails},
+                headers={"Cache-Control": "no-store"},
+            )
         finally:
             await form.close()
 
@@ -857,19 +1019,85 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         validated_options: dict[str, Any] = {}
         if operation == "image.to_pdf":
             rotations = parsed_options.get("rotations", [0] * len(files))
+            page_size = parsed_options.get("page_size", "a4")
+            orientation = parsed_options.get("orientation", "auto")
+            margin = parsed_options.get("margin", "standard")
             if (
-                set(parsed_options) - {"rotations"}
+                set(parsed_options)
+                - {"rotations", "page_size", "orientation", "margin", "scan_pages"}
                 or not isinstance(rotations, list)
                 or len(rotations) != len(files)
                 or any(
                     type(value) is not int or value not in {0, 90, 180, 270} for value in rotations
                 )
+                or type(page_size) is not str
+                or page_size not in {"a4", "letter", "image"}
+                or type(orientation) is not str
+                or orientation not in {"auto", "portrait", "landscape"}
+                or type(margin) is not str
+                or margin not in {"standard", "none"}
             ):
                 raise HTTPException(
                     status_code=422,
-                    detail={"error": {"code": "invalid_options", "message": "Rotações inválidas."}},
+                    detail={
+                        "error": {
+                            "code": "invalid_options",
+                            "message": "Opções de página ou rotações inválidas.",
+                        }
+                    },
                 )
             validated_options["rotations"] = rotations
+            validated_options["page_size"] = page_size
+            validated_options["orientation"] = orientation
+            validated_options["margin"] = margin
+            if "scan_pages" in parsed_options:
+                scan_pages = parsed_options["scan_pages"]
+                if not isinstance(scan_pages, list) or len(scan_pages) != len(files):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={"error": {"code": "invalid_options"}},
+                    )
+                validated_scan_pages = []
+                for page_options in scan_pages:
+                    if (
+                        not isinstance(page_options, dict)
+                        or set(page_options) != {"cleanup", "preset", "corners"}
+                        or type(page_options["cleanup"]) is not bool
+                        or not isinstance(page_options["preset"], str)
+                        or page_options["preset"] not in SCAN_PRESETS
+                    ):
+                        raise HTTPException(
+                            status_code=422,
+                            detail={"error": {"code": "invalid_options"}},
+                        )
+                    raw_page_corners = page_options["corners"]
+                    if raw_page_corners is None:
+                        normalized_corners = None
+                    else:
+                        try:
+                            normalized_corners = validate_normalized_corners(raw_page_corners)
+                        except InvalidScanOptionsError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={"error": {"code": "invalid_options"}},
+                            ) from exc
+                    if page_options["cleanup"] and normalized_corners is None:
+                        raise HTTPException(
+                            status_code=422,
+                            detail={"error": {"code": "invalid_options"}},
+                        )
+                    validated_scan_pages.append(
+                        {
+                            "cleanup": page_options["cleanup"],
+                            "preset": page_options["preset"],
+                            "corners": (
+                                [[x, y] for x, y in normalized_corners]
+                                if normalized_corners is not None
+                                else None
+                            ),
+                        }
+                    )
+                validated_options["scan_pages"] = validated_scan_pages
         image_watermark_kind: str | None = None
         if operation == "image.watermark":
             image_watermark_kind = parsed_options.get("kind")
@@ -1304,6 +1532,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             ]
         secret = form.get("password") if operation in {"pdf.protect", "pdf.unlock"} else None
+        raw_pdf_passwords = form.getlist("pdf_passwords")
+        if operation in PDF_INPUT_PASSWORD_OPERATIONS:
+            if len(raw_pdf_passwords) > len(files):
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Senhas inválidas."}},
+                )
+            pdf_input_passwords = [
+                _validate_pdf_input_password(value) for value in raw_pdf_passwords
+            ]
+            pdf_input_passwords.extend([None] * (len(files) - len(pdf_input_passwords)))
+        else:
+            if raw_pdf_passwords:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Senhas inválidas."}},
+                )
+            pdf_input_passwords = []
         if operation in {"pdf.protect", "pdf.unlock"} and (
             not isinstance(secret, str)
             or not secret
@@ -1808,6 +2054,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
             validated_options["ranges"] = ranges
+            if "split_mode" in parsed_options:
+                split_mode = parsed_options["split_mode"]
+                if not isinstance(split_mode, str) or split_mode not in {
+                    "ranges",
+                    "extract",
+                    "pages",
+                }:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={"error": {"code": "invalid_options"}},
+                    )
+                validated_options["split_mode"] = split_mode
         if operation == "pdf.organize":
             pages = parsed_options.get("pages")
             if (
@@ -2078,7 +2336,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             if operation == "pdf.repair"
                             else inspect_protected_pdf(destination, secret)
                             if operation == "pdf.unlock"
-                            else inspect_pdf(destination)
+                            else inspect_pdf(
+                                destination,
+                                pdf_input_passwords[index]
+                                if operation in PDF_INPUT_PASSWORD_OPERATIONS
+                                else None,
+                            )
                         )
                         pdf_page_counts.append(page_count)
                         content_type = "application/pdf"
@@ -2097,6 +2360,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     }
                                 },
                             )
+                    except PdfPasswordError as exc:
+                        raise _pdf_password_http_error(exc, original_name, index) from exc
                     except InvalidPdfError as exc:
                         raise HTTPException(
                             status_code=422,
@@ -2120,7 +2385,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             )
                     if operation == "pdf.split":
                         try:
-                            validate_page_ranges(validated_options["ranges"], page_count)
+                            page_ranges = validate_page_ranges(
+                                validated_options["ranges"], page_count
+                            )
                         except InvalidPdfError as exc:
                             raise HTTPException(
                                 status_code=422,
@@ -2131,6 +2398,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     }
                                 },
                             ) from exc
+                        if (
+                            validated_options.get("split_mode") == "pages"
+                            and sum(last - first + 1 for first, last in page_ranges)
+                            > MAX_SPLIT_PAGE_OUTPUTS
+                        ):
+                            raise HTTPException(
+                                status_code=422,
+                                detail={
+                                    "error": {
+                                        "code": "page_limit_exceeded",
+                                        "message": (
+                                            "A extração por página aceita até 1.000 páginas "
+                                            "selecionadas por arquivo."
+                                        ),
+                                    }
+                                },
+                            )
                     if operation == "pdf.ocr" and page_count > MAX_OCR_PAGES:
                         raise HTTPException(
                             status_code=422,
@@ -2259,6 +2543,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 elif operation == "image.from_raw":
                     content_type = "image/x-camera-raw"
                 else:
+                    if operation == "image.to_pdf" and "scan_pages" in validated_options:
+                        try:
+                            width, height = inspect_scan_dimensions(destination)
+                            scan_config = validated_options["scan_pages"][index]
+                            if (
+                                width > MAX_SCAN_SIDE
+                                or height > MAX_SCAN_SIDE
+                                or width * height > MAX_SCAN_PIXELS
+                            ):
+                                raise InvalidScanImageError
+                            if scan_config["corners"] is not None:
+                                validate_corners_for_image(
+                                    validate_normalized_corners(scan_config["corners"]),
+                                    width,
+                                    height,
+                                )
+                        except InvalidScanImageError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={"error": {"code": "scan_image_too_large"}},
+                            ) from exc
+                        except InvalidScanOptionsError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={"error": {"code": "invalid_options"}},
+                            ) from exc
                     try:
                         image_format, content_type = inspect_image(destination)
                     except UnsupportedImageError as exc:
@@ -2422,12 +2732,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Páginas inválidas."}},
                 )
+            if operation in PDF_INPUT_PASSWORD_OPERATIONS:
+                # Keep only non-secret submission state in the job row so the
+                # worker can distinguish an expired handoff from no password.
+                # This server-owned value overwrites any similarly named input.
+                validated_options["_pdf_input_passwords_submitted"] = any(pdf_input_passwords)
+            credentials: dict[str, Any] = {}
             if secret is not None:
-                descriptor = os.open(
-                    job_dir / "secret", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
-                )
-                with os.fdopen(descriptor, "w", encoding="utf-8") as secret_file:
-                    secret_file.write(secret)
+                credentials["password"] = secret
+            if operation in PDF_INPUT_PASSWORD_OPERATIONS and any(pdf_input_passwords):
+                credentials["pdf_passwords"] = [password or "" for password in pdf_input_passwords]
+            if credentials:
+                try:
+                    credential_broker.register(job_id, credentials)
+                except CredentialCapacityError as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail={
+                            "error": {
+                                "code": "service_unavailable",
+                                "message": (
+                                    "Muitos documentos protegidos estão na fila. "
+                                    "Tente novamente em instantes."
+                                ),
+                            }
+                        },
+                    ) from exc
+                except CredentialBrokerError as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail={
+                            "error": {
+                                "code": "service_unavailable",
+                                "message": (
+                                    "Não foi possível iniciar o processamento protegido. "
+                                    "Tente novamente."
+                                ),
+                            }
+                        },
+                    ) from exc
             create_job(
                 settings.database_path,
                 job_id=job_id,
@@ -2437,6 +2780,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 artifacts=stored,
             )
         except Exception:
+            credential_broker.discard(job_id)
             shutil.rmtree(job_dir, ignore_errors=True)
             raise
         finally:

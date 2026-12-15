@@ -1046,6 +1046,36 @@ h1 span {
   gap: 2px;
 }
 
+.file-password-field {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.file-password-field input,
+.pdf-password-entry input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pdf-password-entry {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .selected-file-list li span {
   font-size: 12.5px;
   font-weight: 700;
@@ -1249,6 +1279,27 @@ h1 span {
 }
 
 .operation-options { display: flex; flex-wrap: wrap; gap: 11px; }
+.image-pdf-layout {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 11px;
+}
+.image-pdf-layout label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+.image-pdf-layout p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .operation-options label {
   flex: 1 1 135px;
   display: flex;
@@ -2412,6 +2463,42 @@ fieldset.option-grid legend {
   color: var(--ink-soft);
 }
 
+.split-mode-options {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.split-mode-options > strong {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.option-grid .split-mode-options label {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.split-mode-options input {
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+  accent-color: var(--pdf-accent);
+}
+
+.split-mode-options p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .option-grid label,
 .image-upload-option {
   display: flex;
@@ -2764,6 +2851,193 @@ fieldset.option-grid legend {
   cursor: not-allowed;
 }
 
+.scan-page-list {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-page {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.scan-page-header,
+.scan-page-toolbar,
+.scan-page-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.scan-page-header {
+  align-items: flex-start;
+}
+
+.scan-page-name {
+  font-size: 14px;
+}
+
+.scan-page-status {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.scan-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.scan-preview-card {
+  min-width: 0;
+  margin: 0;
+}
+
+.scan-preview-card figcaption {
+  margin-bottom: 7px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scan-crop-stage,
+.scan-result-stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f3f4f6;
+}
+
+.scan-crop-stage img,
+.scan-result-stage img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.scan-crop-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scan-crop-stage polygon {
+  fill: rgb(20 120 220 / 12%);
+  stroke: #1683e4;
+  stroke-width: 0.004;
+  vector-effect: non-scaling-stroke;
+}
+
+.scan-crop-handle {
+  position: absolute;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #1478dc;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.scan-crop-handle:active {
+  cursor: grabbing;
+}
+
+.scan-crop-handle:focus-visible,
+.scan-page-toolbar button:focus-visible,
+.scan-page-toolbar select:focus-visible {
+  outline: 3px solid #1478dc;
+  outline-offset: 2px;
+}
+
+.scan-result-stage {
+  display: grid;
+  place-items: center;
+}
+
+.scan-page-settings {
+  justify-content: flex-start;
+}
+
+.scan-original-option,
+.scan-preset-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scan-original-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.scan-preset-option select {
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.scan-reset-button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.scan-page-toolbar button:disabled,
+.scan-page-toolbar select:disabled,
+.scan-original-option input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.scan-guidance {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.scan-layout-options {
+  max-width: 700px;
+  margin: 20px auto 0;
+}
+
 .scan-disclosure,
 .ocr-disclosure {
   margin: 16px auto 0;
@@ -3109,15 +3383,23 @@ fieldset.option-grid legend {
     min-width: 0;
   }
   .scan-page {
-    grid-template-columns: 56px minmax(0, 1fr);
     gap: 8px;
   }
-  .scan-page img {
-    width: 56px;
-    height: 56px;
+
+  .scan-comparison {
+    grid-template-columns: minmax(0, 1fr);
   }
+
+  .scan-crop-stage,
+  .scan-result-stage {
+    max-width: 100%;
+  }
+
+  .scan-page-toolbar {
+    align-items: flex-start;
+  }
+
   .scan-page-controls {
-    grid-column: 1 / -1;
     justify-content: flex-start;
   }
   .site-footer {
@@ -3606,4 +3888,144 @@ fieldset.option-grid legend {
   background: var(--accent, var(--ink));
   border-color: var(--accent, var(--ink));
   color: #fff;
+}
+
+.pdf-organize-list {
+  display: grid;
+  gap: 10px;
+  max-height: 540px;
+  margin: 12px 0;
+  padding: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.pdf-organize-page {
+  display: grid;
+  grid-template-columns: minmax(74px, 100px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pdf-organize-page.is-dragging {
+  opacity: 0.55;
+}
+
+.pdf-organize-page.is-drop-target {
+  border-color: var(--pdf-accent);
+  box-shadow: 0 0 0 2px var(--pdf-soft);
+}
+
+.pdf-organize-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 128px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.pdf-organize-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.pdf-organize-preview img.is-loaded {
+  opacity: 1;
+}
+
+.pdf-organize-preview-placeholder {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pdf-organize-details {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pdf-organize-order {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.pdf-organize-source {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-organize-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pdf-organize-controls button {
+  min-width: 36px;
+  min-height: 38px;
+  padding: 5px 8px;
+}
+
+.pdf-organize-drag-handle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 36px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.pdf-organize-drag-handle:active {
+  cursor: grabbing;
+}
+
+.pdf-organize-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.pdf-organize-empty p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 560px) {
+  .pdf-organize-page {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .pdf-organize-preview {
+    height: 100px;
+  }
+
+  .pdf-organize-controls {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
 }

@@ -217,6 +217,12 @@ FORM_OPTION_OPERATIONS = {
         "image.editor",
     },
     ("index.html", "pdf-compression-profile"): {"pdf.compress"},
+    ("index.html", "image-pdf-page-size"): {"image.to_pdf"},
+    ("index.html", "image-pdf-orientation"): {"image.to_pdf"},
+    ("index.html", "image-pdf-margin"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-size"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-orientation"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-margin"): {"image.to_pdf"},
     ("index.html", "watermark-kind"): {"image.watermark"},
     ("index.html", "watermark-text"): {"image.watermark"},
     ("index.html", "watermark-position"): {"image.watermark"},
@@ -232,6 +238,9 @@ FORM_OPTION_OPERATIONS = {
     ("index.html", "quality"): {"image.compress", "image.crop", "image.watermark"},
     ("index.html", "degrees"): {"image.rotate"},
     ("index.html", "ranges"): {"pdf.rotate", "pdf.split", "pdf.to_image", "pdf.crop"},
+    ("index.html", "split-mode-ranges"): {"pdf.split"},
+    ("index.html", "split-mode-extract"): {"pdf.split"},
+    ("index.html", "split-mode-pages"): {"pdf.split"},
     ("index.html", "meme-top-text"): {"image.meme"},
     ("index.html", "meme-bottom-text"): {"image.meme"},
     ("index.html", "upscale-scale"): {"image.upscale"},
@@ -268,6 +277,8 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-forms.html", "new-type"): {"pdf.forms"},
     ("pdf-organize.html", "insert-ranges"): {"pdf.organize"},
     ("pdf-organize.html", "insert-position"): {"pdf.organize"},
+    ("pdf-organize.html", "primary-password"): {"pdf.organize"},
+    ("pdf-organize.html", "secondary-password"): {"pdf.organize"},
     ("pdf-password.html", "password"): {"pdf.protect", "pdf.unlock"},
     ("pdf-redact.html", "left"): {"pdf.redact"},
     ("pdf-redact.html", "top"): {"pdf.redact"},
@@ -333,6 +344,10 @@ FORMAT_PAIRS = tuple(
         for extension in (".html", ".htm", "public URL")
         for image_format in ("JPG", "SVG")
     ]
+    + [
+        ("image.to_pdf", image_format, "PDF", 13)
+        for image_format in ("JPEG", "PNG", "WebP", "BMP", "TIFF")
+    ]
 )
 
 DOCUMENTATION_ROWS = (
@@ -349,6 +364,7 @@ DOCUMENTATION_ROWS = (
     (("word", "powerpoint", "excel"), ("pdf",)),
     (("html", "url"), ("pdf",)),
     (("html", "url"), ("zip",)),
+    (("jpeg", "png", "webp", "bmp", "tiff"), ("pdf",)),
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -357,8 +373,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "37ca34df117d9daabf448bd5c5073bd5b3e95435ca7adf4beaee9d92cdfa8c8b",
-    "README.pt-BR.md": "db327836c3520f77d8b1a552dda9ec08495c703041babad13145ae209456ae0a",
+    "README.md": "3eed15d4f1f24860aa848ee9e0618e9d0dd7b5a69db64466003852c759cb7583",
+    "README.pt-BR.md": "35b8e630f45ab56b5050fe9bcb4f0e16a73e5000d53a09c08b480bf74422026d",
 }
 
 PDF_TOOL_ROUTES = {
@@ -457,6 +473,7 @@ EXPECTED_FORMAT_PAIRS = {
         for extension in ("html", "htm", "url")
         for image in ("jpg", "svg")
     ),
+    *((13, image, "pdf") for image in ("jpeg", "png", "webp", "bmp", "tiff")),
 }
 
 
