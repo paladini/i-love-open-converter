@@ -1230,31 +1230,65 @@ def process_pdf(
         output = pymupdf.open()
         try:
             rotations = options.get("rotations", [0] * len(sources))
-            if len(rotations) != len(sources):
-                raise InvalidPdfError
+            scan_pages = options.get("scan_pages")
             page_size = options.get("page_size", "a4")
             orientation = options.get("orientation", "auto")
             margin_option = options.get("margin", "standard")
+            if len(rotations) != len(sources):
+                raise InvalidPdfError
             for index, (source, _) in enumerate(sources):
                 rotation = rotations[index]
                 if type(rotation) is not int or rotation not in {0, 90, 180, 270}:
                     raise InvalidPdfError
-                image = pymupdf.open(source)
-                try:
-                    width, height = image[0].rect.width, image[0].rect.height
-                finally:
-                    image.close()
+                image_bytes = None
+                if scan_pages is not None:
+                    if not isinstance(scan_pages, list) or len(scan_pages) != len(sources):
+                        raise InvalidPdfError
+                    try:
+                        from .scan_ops import (
+                            InvalidScanImageError,
+                            InvalidScanOptionsError,
+                            prepare_scan_for_pdf,
+                        )
+
+                        scan_config = scan_pages[index]
+                        if scan_config["cleanup"] or scan_config["preset"] != "color":
+                            image_bytes, (width, height) = prepare_scan_for_pdf(
+                                os.fspath(source),
+                                cleanup=scan_config["cleanup"],
+                                corners=scan_config["corners"],
+                                preset=scan_config["preset"],
+                            )
+                        else:
+                            width = height = 0
+                    except InvalidScanImageError, InvalidScanOptionsError, KeyError, TypeError:
+                        raise InvalidPdfError from None
+                if image_bytes is None:
+                    image = pymupdf.open(source)
+                    try:
+                        width, height = image[0].rect.width, image[0].rect.height
+                    finally:
+                        image.close()
                 page_width, page_height = _image_to_pdf_page_size(
                     width, height, rotation, page_size, orientation
                 )
                 page = output.new_page(width=page_width, height=page_height)
                 margin = _image_to_pdf_margin(page_width, page_height, page_size, margin_option)
-                page.insert_image(
-                    pymupdf.Rect(margin, margin, page_width - margin, page_height - margin),
-                    filename=str(source),
-                    keep_proportion=True,
-                    rotate=rotation,
-                )
+                image_rect = pymupdf.Rect(margin, margin, page_width - margin, page_height - margin)
+                if image_bytes is None:
+                    page.insert_image(
+                        image_rect,
+                        filename=str(source),
+                        keep_proportion=True,
+                        rotate=rotation,
+                    )
+                else:
+                    page.insert_image(
+                        image_rect,
+                        stream=image_bytes,
+                        keep_proportion=True,
+                        rotate=rotation,
+                    )
             destination = output_dir / "images.pdf"
             output.save(destination, garbage=3, deflate=True, use_objstms=True)
         finally:

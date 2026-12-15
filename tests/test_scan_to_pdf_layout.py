@@ -88,6 +88,10 @@ def test_scan_layout_is_localized_and_submitted_with_order_and_rotation(serve_ap
                     "orientation": "portrait",
                     "margin": "none",
                     "rotations": [0, 90],
+                    "scan_pages": [
+                        {"cleanup": False, "preset": "color", "corners": None},
+                        {"cleanup": False, "preset": "color", "corners": None},
+                    ],
                 }
             ]
             assert submitted_filenames == ["second.png", "first.png"]

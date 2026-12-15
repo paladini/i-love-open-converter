@@ -7,6 +7,7 @@ This changelog records user-facing changes included in each release.
 ### Added
 
 - Add A4, Letter, and image-dimension layout presets, orientation choices, and optional margins to Image to PDF and Scan to PDF.
+- Scan to PDF now previews each page, detects and corrects document perspective when confidence is high, and offers manual crop, rotation, and color, grayscale, or black-and-white output. Uncertain pages keep their original image unless adjusted.
 
 ## [1.4.1] - 2026-12-14
 

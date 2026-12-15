@@ -2763,6 +2763,188 @@ fieldset.option-grid legend {
   cursor: not-allowed;
 }
 
+.scan-page-list {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-page {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.scan-page-header,
+.scan-page-toolbar,
+.scan-page-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.scan-page-header {
+  align-items: flex-start;
+}
+
+.scan-page-name {
+  font-size: 14px;
+}
+
+.scan-page-status {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.scan-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.scan-preview-card {
+  min-width: 0;
+  margin: 0;
+}
+
+.scan-preview-card figcaption {
+  margin-bottom: 7px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scan-crop-stage,
+.scan-result-stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f3f4f6;
+}
+
+.scan-crop-stage img,
+.scan-result-stage img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.scan-crop-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scan-crop-stage polygon {
+  fill: rgb(20 120 220 / 12%);
+  stroke: #1683e4;
+  stroke-width: 0.004;
+  vector-effect: non-scaling-stroke;
+}
+
+.scan-crop-handle {
+  position: absolute;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #1478dc;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.scan-crop-handle:active {
+  cursor: grabbing;
+}
+
+.scan-crop-handle:focus-visible,
+.scan-page-toolbar button:focus-visible,
+.scan-page-toolbar select:focus-visible {
+  outline: 3px solid #1478dc;
+  outline-offset: 2px;
+}
+
+.scan-result-stage {
+  display: grid;
+  place-items: center;
+}
+
+.scan-page-settings {
+  justify-content: flex-start;
+}
+
+.scan-original-option,
+.scan-preset-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scan-original-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.scan-preset-option select {
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.scan-reset-button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.scan-page-toolbar button:disabled,
+.scan-page-toolbar select:disabled,
+.scan-original-option input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.scan-guidance {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .scan-layout-options {
   max-width: 700px;
   margin: 20px auto 0;
@@ -3113,15 +3295,23 @@ fieldset.option-grid legend {
     min-width: 0;
   }
   .scan-page {
-    grid-template-columns: 56px minmax(0, 1fr);
     gap: 8px;
   }
-  .scan-page img {
-    width: 56px;
-    height: 56px;
+
+  .scan-comparison {
+    grid-template-columns: minmax(0, 1fr);
   }
+
+  .scan-crop-stage,
+  .scan-result-stage {
+    max-width: 100%;
+  }
+
+  .scan-page-toolbar {
+    align-items: flex-start;
+  }
+
   .scan-page-controls {
-    grid-column: 1 / -1;
     justify-content: flex-start;
   }
   .site-footer {

@@ -334,6 +334,10 @@ FORMAT_PAIRS = tuple(
         for extension in (".html", ".htm", "public URL")
         for image_format in ("JPG", "SVG")
     ]
+    + [
+        ("image.to_pdf", image_format, "PDF", 13)
+        for image_format in ("JPEG", "PNG", "WebP", "BMP", "TIFF")
+    ]
 )
 
 DOCUMENTATION_ROWS = (
@@ -350,6 +354,7 @@ DOCUMENTATION_ROWS = (
     (("word", "powerpoint", "excel"), ("pdf",)),
     (("html", "url"), ("pdf",)),
     (("html", "url"), ("zip",)),
+    (("jpeg", "png", "webp", "bmp", "tiff"), ("pdf",)),
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -358,8 +363,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "37ca34df117d9daabf448bd5c5073bd5b3e95435ca7adf4beaee9d92cdfa8c8b",
-    "README.pt-BR.md": "db327836c3520f77d8b1a552dda9ec08495c703041babad13145ae209456ae0a",
+    "README.md": "aaa002e3f746f27c58d55553f7a8651e05144dde1f0d04e5c98137c00f417aa2",
+    "README.pt-BR.md": "f42eae469b68178e07dc1d95bc09de706ee6f366e809f0d7413eb239ed83259f",
 }
 
 PDF_TOOL_ROUTES = {
@@ -458,6 +463,7 @@ EXPECTED_FORMAT_PAIRS = {
         for extension in ("html", "htm", "url")
         for image in ("jpg", "svg")
     ),
+    *((13, image, "pdf") for image in ("jpeg", "png", "webp", "bmp", "tiff")),
 }
 
 

@@ -6,6 +6,7 @@
   <title>Scan to PDF · I Love Open Converter</title>
   <link rel="stylesheet" href="/static/css/app.css">
   <script defer src="/static/js/tool-shell.js"></script>
+  <script defer src="/static/js/scan-image-metadata.js"></script>
   <script defer src="/static/js/scan-to-pdf.js"></script>
 </head>
 <body>
@@ -19,7 +20,7 @@
     <section class="pdf-tool-heading">
       <span class="pdf-tool-icon">▧</span>
       <h1 data-pt="Digitalize e transforme em PDF" data-en="Scan to PDF">Digitalize e transforme em PDF</h1>
-      <p data-pt="Capture páginas com a câmera do celular ou escolha imagens. Organize e gire cada página antes de criar o PDF." data-en="Capture pages with your phone camera or choose images. Arrange and rotate each page before creating the PDF.">Capture páginas com a câmera do celular ou escolha imagens. Organize e gire cada página antes de criar o PDF.</p>
+      <p data-pt="Capture páginas com a câmera ou escolha imagens. Ajuste o recorte, a aparência e a orientação antes de criar o PDF." data-en="Capture pages with your camera or choose images. Adjust the crop, appearance, and orientation before creating the PDF.">Capture páginas com a câmera ou escolha imagens. Ajuste o recorte, a aparência e a orientação antes de criar o PDF.</p>
     </section>
     <section class="pdf-tool-card">
       <label class="pdf-upload" for="page-input">
@@ -35,6 +36,7 @@
       </div>
       <p class="scan-disclosure" data-pt="A imagem inteira será ajustada sem cortes; uma orientação diferente pode deixar espaço em branco." data-en="The full image fits without cropping; a different page orientation may leave whitespace.">A imagem inteira será ajustada sem cortes; uma orientação diferente pode deixar espaço em branco.</p>
       <p id="empty-state" class="scan-empty-state" data-pt="Adicione pelo menos uma página para criar o PDF." data-en="Add at least one page to create a PDF.">Adicione pelo menos uma página para criar o PDF.</p>
+      <p id="scan-guidance" class="scan-guidance" role="status" aria-live="polite" hidden></p>
       <ol id="scan-pages" class="scan-page-list" aria-label="Páginas" hidden></ol>
       <button id="add-pages" type="button" class="secondary-button" data-pt="Adicionar mais páginas" data-en="Add more pages">Adicionar mais páginas</button>
       <p class="scan-disclosure" data-pt="Os arquivos são processados no servidor que você controla. A ordem exibida será a ordem das páginas no PDF." data-en="Files are processed on the server you control. The order shown here will be the page order in the PDF.">Os arquivos são processados no servidor que você controla. A ordem exibida será a ordem das páginas no PDF.</p>
