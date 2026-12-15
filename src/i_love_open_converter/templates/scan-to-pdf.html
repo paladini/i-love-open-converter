@@ -28,6 +28,12 @@
         <input id="page-input" type="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/tiff,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff" capture="environment" multiple>
         <span data-pt="JPG, PNG, WebP, BMP ou TIFF" data-en="JPG, PNG, WebP, BMP, or TIFF">JPG, PNG, WebP, BMP ou TIFF</span>
       </label>
+      <div class="operation-options scan-layout-options">
+        <label for="page-size"><span data-pt="Tamanho da página" data-en="Page size">Tamanho da página</span><select id="page-size"><option value="a4">A4</option><option value="letter" data-pt="Carta (Letter)" data-en="Letter">Carta (Letter)</option><option value="image" data-pt="Tamanho da imagem" data-en="Image dimensions">Tamanho da imagem</option></select></label>
+        <label for="page-orientation"><span data-pt="Orientação" data-en="Orientation">Orientação</span><select id="page-orientation"><option value="auto" data-pt="Automática" data-en="Automatic">Automática</option><option value="portrait" data-pt="Retrato" data-en="Portrait">Retrato</option><option value="landscape" data-pt="Paisagem" data-en="Landscape">Paisagem</option></select></label>
+        <label for="page-margin"><span data-pt="Margens" data-en="Margins">Margens</span><select id="page-margin"><option value="standard" data-pt="Padrão (28,35 pt)" data-en="Standard (28.35 pt)">Padrão (28,35 pt)</option><option value="none" data-pt="Sem margens" data-en="None">Sem margens</option></select></label>
+      </div>
+      <p class="scan-disclosure" data-pt="A imagem inteira será ajustada sem cortes; uma orientação diferente pode deixar espaço em branco." data-en="The full image fits without cropping; a different page orientation may leave whitespace.">A imagem inteira será ajustada sem cortes; uma orientação diferente pode deixar espaço em branco.</p>
       <p id="empty-state" class="scan-empty-state" data-pt="Adicione pelo menos uma página para criar o PDF." data-en="Add at least one page to create a PDF.">Adicione pelo menos uma página para criar o PDF.</p>
       <ol id="scan-pages" class="scan-page-list" aria-label="Páginas" hidden></ol>
       <button id="add-pages" type="button" class="secondary-button" data-pt="Adicionar mais páginas" data-en="Add more pages">Adicionar mais páginas</button>

@@ -6,6 +6,7 @@ const submit = document.querySelector('#submit');
 const message = document.querySelector('#message');
 const download = document.querySelector('#download');
 const language = document.querySelector('#language');
+const layoutFields = document.querySelectorAll('#page-size, #page-orientation, #page-margin');
 const strings = {
   'pt-BR': { page: 'Página', up: 'Subir página', down: 'Descer página', rotate: 'Girar página', remove: 'Remover página', empty: 'Adicione pelo menos uma página para criar o PDF.', queued: 'Na fila…', working: 'Criando seu PDF…', done: 'PDF pronto. Confira o resultado antes de usar.', error: 'Não foi possível criar o PDF. Confira as imagens e tente novamente.' },
   en: { page: 'Page', up: 'Move page up', down: 'Move page down', rotate: 'Rotate page', remove: 'Remove page', empty: 'Add at least one page to create a PDF.', queued: 'Queued…', working: 'Creating your PDF…', done: 'PDF ready. Review the result before using it.', error: 'Could not create the PDF. Check the images and try again.' },
@@ -45,6 +46,7 @@ function render() {
   emptyState.hidden = pages.length > 0;
   addButton.hidden = pages.length === 0;
   submit.disabled = busy || pages.length === 0;
+  layoutFields.forEach(field => { field.disabled = busy; });
   pages.forEach((page, index) => {
     const item = document.createElement('li');
     item.className = 'scan-page';
@@ -118,7 +120,12 @@ submit.addEventListener('click', async () => {
   render();
   const body = new FormData();
   body.append('operation', 'image.to_pdf');
-  body.append('options', JSON.stringify({ rotations: pages.map(page => page.rotation) }));
+  body.append('options', JSON.stringify({
+    page_size: document.querySelector('#page-size').value,
+    orientation: document.querySelector('#page-orientation').value,
+    margin: document.querySelector('#page-margin').value,
+    rotations: pages.map(page => page.rotation),
+  }));
   pages.forEach(page => body.append('files', page.file));
   try {
     const response = await fetch('/api/jobs', { method: 'POST', body });
