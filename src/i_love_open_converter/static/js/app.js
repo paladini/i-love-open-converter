@@ -70,6 +70,13 @@ const messages = {
     pdfPasswordLabel: "Senha do PDF (se protegido)", pdfPasswordRequired: "Informe a senha do PDF e tente novamente.",
     pdfPasswordInvalid: "A senha informada não foi aceita. Confira e tente novamente.",
     credentialHandoffExpired: "As senhas temporárias expiraram. Envie os arquivos novamente para continuar.",
+    splitModeLabel: "Saída das páginas selecionadas",
+    splitModeRanges: "Separar por intervalos (comportamento atual)",
+    splitModeExtract: "Um PDF com as páginas selecionadas",
+    splitModePages: "Um PDF por página selecionada (ZIP; até 1.000 páginas)",
+    splitOrderHint: "Intervalos seguem a ordem informada; as opções de extração seguem a ordem original do PDF.",
+    splitPageLimitExceeded: "A extração em PDFs separados aceita até 1.000 páginas selecionadas. Divida a seleção em grupos menores.",
+    splitEmptySelection: "Selecione páginas ou informe intervalos para continuar; use Selecionar todas quando a prévia estiver disponível.",
   },
   en: {
     localBadge: "100% local", languageLabel: "Language", brandHome: "I Love Open Converter — home", quickNavLabel: "Tool shortcuts",
@@ -144,6 +151,13 @@ const messages = {
     pdfPasswordLabel: "PDF password (if protected)", pdfPasswordRequired: "Enter the PDF password and try again.",
     pdfPasswordInvalid: "The password was not accepted. Check it and try again.",
     credentialHandoffExpired: "Temporary passwords expired. Upload the files again to continue.",
+    splitModeLabel: "Output for selected pages",
+    splitModeRanges: "Split by ranges (current behavior)",
+    splitModeExtract: "One PDF with the selected pages",
+    splitModePages: "One PDF per selected page (ZIP; up to 1,000 pages)",
+    splitOrderHint: "Ranges follow the order entered; extraction modes follow the original PDF order.",
+    splitPageLimitExceeded: "Per-page extraction accepts up to 1,000 selected pages. Split the selection into smaller groups.",
+    splitEmptySelection: "Select pages or enter ranges to continue; use Select all when previews are available.",
   },
 };
 
@@ -195,6 +209,7 @@ const cropInputs = ["crop-left", "crop-top", "crop-width", "crop-height"].map((i
 const pdfThumbnailPanel = document.querySelector("#pdf-thumbnail-grid");
 const watermarkPreviewPanel = document.querySelector("#watermark-preview-panel");
 const rangesInput = document.querySelector("#ranges");
+const splitModeGroup = document.querySelector('[data-option="split-output-mode"]');
 let pdfThumbGrid = null;
 let pdfPageRotations = {};
 let imageWatermarkPreview = null;
@@ -432,6 +447,7 @@ function selectTool(operation, userInitiated = false) {
   document.querySelector('[data-option="pdf-compression-profile"]').hidden = operation !== "pdf.compress";
   document.querySelector('[data-option="degrees"]').hidden = !["image.rotate", "pdf.rotate"].includes(operation);
   document.querySelector('[data-option="ranges"]').hidden = operation !== "pdf.split";
+  if (splitModeGroup) splitModeGroup.hidden = operation !== "pdf.split";
   document.querySelector('[data-option="meme-top"]').hidden = operation !== "image.meme";
   document.querySelector('[data-option="meme-bottom"]').hidden = operation !== "image.meme";
   if (operation === "image.meme") submitButton.querySelector("[data-i18n]").textContent = t("memeButton");
@@ -737,6 +753,14 @@ function refreshPdfThumbnailGrid() {
     mode: currentOperation === "pdf.split" ? "select" : "rotate",
     initialRanges: rangesInput ? rangesInput.value : "",
     lang: currentLanguage,
+    getPassword: () => pdfPasswordByFile.get(currentFiles[0]) || "",
+    onPasswordError: (code, fileIndex) => {
+      formError.textContent = t(apiErrorKey(code));
+      formError.hidden = false;
+      if (Number.isInteger(fileIndex)) {
+        selectedName.querySelector(`[data-pdf-password-index="${fileIndex}"]`)?.focus();
+      }
+    },
     onRangesChange: (value) => {
       if (rangesInput) rangesInput.value = value;
     },
@@ -840,6 +864,12 @@ function showFiles(files) {
         passwordInput.setAttribute("aria-label", `${t("pdfPasswordLabel")}: ${file.name}`);
         passwordInput.value = pdfPasswordByFile.get(file) || "";
         passwordInput.addEventListener("input", () => pdfPasswordByFile.set(file, passwordInput.value));
+        passwordInput.addEventListener("change", () => {
+          if (currentOperation === "pdf.split" && index === 0) {
+            clearError();
+            refreshPdfThumbnailGrid();
+          }
+        });
         passwordLabel.append(passwordInput);
         meta.append(passwordLabel);
       }
@@ -1094,6 +1124,9 @@ function showError(key, passwordFileIndex = null) {
 }
 
 function apiErrorKey(code) {
+  if (code === "page_limit_exceeded" && currentOperation === "pdf.split") {
+    return "splitPageLimitExceeded";
+  }
   const codes = {
     invalid_file: "invalidFile", unsupported_format: "unsupportedFormat", file_too_large: "fileTooLarge",
     request_too_large: "requestTooLarge", processing_failed: "processingFailed", invalid_options: "invalidOptions",
@@ -1509,6 +1542,12 @@ form.addEventListener("submit", async (event) => {
     fileInput.focus();
     return;
   }
+  if (currentOperation === "pdf.split" && !rangesInput.value.trim()) {
+    formError.textContent = t("splitEmptySelection");
+    formError.hidden = false;
+    if (!pdfThumbGrid?.focusSelectAll()) rangesInput.focus();
+    return;
+  }
   if (currentOperation === "image.blur_regions" && !blurRegions.length) {
     formError.textContent = t("blurRegionRequired"); formError.hidden = false; return;
   }
@@ -1587,7 +1626,11 @@ form.addEventListener("submit", async (event) => {
     if (Object.keys(pdfPageRotations).length > 0) options.rotations = pdfPageRotations;
     else options.degrees = document.querySelector("#degrees").value;
   }
-  if (currentOperation === "pdf.split") options.ranges = document.querySelector("#ranges").value;
+  if (currentOperation === "pdf.split") {
+    options.ranges = rangesInput.value;
+    const splitMode = document.querySelector('input[name="split-mode"]:checked')?.value || "ranges";
+    if (splitMode !== "ranges") options.split_mode = splitMode;
+  }
   if (currentOperation === "image.editor") {
     options.text = document.querySelector("#editor-text").value;
     options.text_size = document.querySelector("#editor-text-size").value;

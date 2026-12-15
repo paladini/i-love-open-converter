@@ -291,12 +291,20 @@ def process_one_job(settings: Settings) -> bool:
                 secret,
                 pdf_passwords,
             )
-            if len(paths) > 1 or job["operation"] in {
-                "pdf.split",
-                "pdf.to_image",
-                "pdf.extract_images",
-                "pdf.to_markdown",
-            }:
+            split_as_archive = (
+                job["operation"] == "pdf.split"
+                and job["options"].get("split_mode", "ranges") != "extract"
+            )
+            if (
+                len(paths) > 1
+                or split_as_archive
+                or job["operation"]
+                in {
+                    "pdf.to_image",
+                    "pdf.extract_images",
+                    "pdf.to_markdown",
+                }
+            ):
                 output_name = "converted-files.zip"
                 destination = output_dir / output_name
                 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
