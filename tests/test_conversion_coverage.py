@@ -217,6 +217,12 @@ FORM_OPTION_OPERATIONS = {
         "image.editor",
     },
     ("index.html", "pdf-compression-profile"): {"pdf.compress"},
+    ("index.html", "image-pdf-page-size"): {"image.to_pdf"},
+    ("index.html", "image-pdf-orientation"): {"image.to_pdf"},
+    ("index.html", "image-pdf-margin"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-size"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-orientation"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-margin"): {"image.to_pdf"},
     ("index.html", "watermark-kind"): {"image.watermark"},
     ("index.html", "watermark-text"): {"image.watermark"},
     ("index.html", "watermark-position"): {"image.watermark"},
@@ -232,6 +238,9 @@ FORM_OPTION_OPERATIONS = {
     ("index.html", "quality"): {"image.compress", "image.crop", "image.watermark"},
     ("index.html", "degrees"): {"image.rotate"},
     ("index.html", "ranges"): {"pdf.rotate", "pdf.split", "pdf.to_image", "pdf.crop"},
+    ("index.html", "split-mode-ranges"): {"pdf.split"},
+    ("index.html", "split-mode-extract"): {"pdf.split"},
+    ("index.html", "split-mode-pages"): {"pdf.split"},
     ("index.html", "meme-top-text"): {"image.meme"},
     ("index.html", "meme-bottom-text"): {"image.meme"},
     ("index.html", "upscale-scale"): {"image.upscale"},
@@ -268,6 +277,8 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-forms.html", "new-type"): {"pdf.forms"},
     ("pdf-organize.html", "insert-ranges"): {"pdf.organize"},
     ("pdf-organize.html", "insert-position"): {"pdf.organize"},
+    ("pdf-organize.html", "primary-password"): {"pdf.organize"},
+    ("pdf-organize.html", "secondary-password"): {"pdf.organize"},
     ("pdf-password.html", "password"): {"pdf.protect", "pdf.unlock"},
     ("pdf-redact.html", "left"): {"pdf.redact"},
     ("pdf-redact.html", "top"): {"pdf.redact"},
@@ -292,6 +303,11 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-tool.html", "opacity"): {"pdf.watermark"},
     ("pdf-tool.html", "number-format"): {"pdf.page_numbers"},
     ("pdf-tool.html", "start"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "page-selection"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "range-start"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "range-end"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "skip-first"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "facing-pages"): {"pdf.page_numbers"},
     ("pdf-translate.html", "direction"): {"pdf.translate"},
 }
 
@@ -337,6 +353,10 @@ FORMAT_PAIRS = tuple(
         for extension in (".html", ".htm", "public URL")
         for image_format in ("JPG", "SVG")
     ]
+    + [
+        ("image.to_pdf", image_format, "PDF", 13)
+        for image_format in ("JPEG", "PNG", "WebP", "BMP", "TIFF")
+    ]
 )
 
 DOCUMENTATION_ROWS = (
@@ -353,6 +373,7 @@ DOCUMENTATION_ROWS = (
     (("word", "powerpoint", "excel"), ("pdf",)),
     (("html", "url"), ("pdf",)),
     (("html", "url"), ("zip",)),
+    (("jpeg", "png", "webp", "bmp", "tiff"), ("pdf",)),
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -361,8 +382,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "a7c3cc34ada8afaf646e81dbb1dd6eacf28cc1949d9c1fbec1001975706fc02b",
-    "README.pt-BR.md": "73b2a9de5f3a7c17a89cfa867d31dda3589ba1a77f5ee00d9e92944ae83f0f78",
+    "README.md": "9b4a6c57f508b698e90df1649977652bcf8fa69f049bc146054c8507023a6785",
+    "README.pt-BR.md": "6222c38a20303ec14b5ae122ef87d1579d608abc885d512b9b41229122898988",
 }
 
 PDF_TOOL_ROUTES = {
@@ -464,6 +485,7 @@ EXPECTED_FORMAT_PAIRS = {
         for extension in ("html", "htm", "url")
         for image in ("jpg", "svg")
     ),
+    *((13, image, "pdf") for image in ("jpeg", "png", "webp", "bmp", "tiff")),
 }
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from io import BytesIO
 
@@ -21,6 +22,7 @@ def _png(color: tuple[int, int, int]) -> bytes:
 
 def test_drag_reorder_images_to_pdf_and_submit_order(serve_app, settings):
     posted_filenames: list[str] = []
+    posted_options: list[dict[str, object]] = []
 
     with serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -32,6 +34,9 @@ def test_drag_reorder_images_to_pdf_and_submit_order(serve_app, settings):
             if request.method == "POST":
                 body = request.post_data or ""
                 posted_filenames.extend(re.findall(r'filename="([^"]+)"', body))
+                options_match = re.search(r'name="options"\r\n\r\n(.*?)\r\n--', body, re.S)
+                if options_match:
+                    posted_options.append(json.loads(options_match.group(1)))
                 route.fulfill(status=202, json={"job_id": "job", "status_url": "/api/jobs/job"})
             else:
                 route.fulfill(
@@ -47,6 +52,20 @@ def test_drag_reorder_images_to_pdf_and_submit_order(serve_app, settings):
             page.route("**/api/jobs**", stub_job_api)
             page.goto(base_url, wait_until="networkidle")
             page.locator('[data-tool="image.to_pdf"]').click()
+            expect(page.locator('label[for="image-pdf-page-size"]')).to_contain_text("Page size")
+            expect(page.locator("#image-pdf-page-size")).to_be_visible()
+            assert page.locator("#image-pdf-page-size").input_value() == "a4"
+            assert page.locator("#image-pdf-orientation").input_value() == "auto"
+            assert page.locator("#image-pdf-margin").input_value() == "standard"
+            page.select_option("#language", "pt-BR")
+            expect(page.locator('label[for="image-pdf-page-size"]')).to_contain_text(
+                "Tamanho da página"
+            )
+            page.select_option("#language", "en")
+            expect(page.locator('label[for="image-pdf-page-size"]')).to_contain_text("Page size")
+            page.locator("#image-pdf-page-size").select_option("letter")
+            page.locator("#image-pdf-orientation").select_option("landscape")
+            page.locator("#image-pdf-margin").select_option("none")
             page.locator("#file-input").set_input_files(
                 [
                     {"name": "one.png", "mimeType": "image/png", "buffer": _png((200, 30, 30))},
@@ -80,6 +99,9 @@ def test_drag_reorder_images_to_pdf_and_submit_order(serve_app, settings):
             page.locator("#submit-button").click()
             expect(page.locator("#job-result")).to_be_visible()
             assert posted_filenames == ["two.png", "three.png", "one.png"]
+            assert posted_options == [
+                {"page_size": "letter", "orientation": "landscape", "margin": "none"}
+            ]
         finally:
             context.close()
             browser.close()

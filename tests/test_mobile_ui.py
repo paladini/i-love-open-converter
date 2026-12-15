@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import json
 import socket
 import threading
 import time
 from contextlib import contextmanager
+from io import BytesIO
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 import pytest
 import uvicorn
+from PIL import Image
 
 from i_love_open_converter.main import create_app
 
@@ -128,6 +131,167 @@ def test_home_conversion_flow_is_usable_at_360px(
             assert download_info.value.suggested_filename == "review.gif"
         finally:
             context.close()
+            browser.close()
+
+
+def test_pdf_organize_password_revalidation_preserves_selected_sources_and_pages(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page_requests = []
+
+        def inspect_pdf(route):
+            page_requests.append(route.request.post_data or "")
+            route.fulfill(status=200, json={"page_count": 2})
+
+        page.route("**/api/pdf/pages", inspect_pdf)
+        try:
+            page.goto(f"{base_url}/tools/pdf-organize", wait_until="networkidle")
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#primary").set_input_files(
+                    {"name": "primary.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary").set_input_files(
+                    {"name": "secondary.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            page.locator("#insert-ranges").fill("2")
+            page.locator("#insert-position").fill("2")
+            page.locator("#insert").click()
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).to_contain_text("secondary.pdf")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#primary-password").fill("updated-primary-password")
+                page.locator("#primary-password").press("Tab")
+            assert (
+                page.locator("#secondary").evaluate("input => input.files[0]?.name")
+                == "secondary.pdf"
+            )
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).to_contain_text("secondary.pdf")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary-password").fill("updated-secondary-password")
+                page.locator("#secondary-password").press("Tab")
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).to_contain_text("secondary.pdf")
+            assert len(page_requests) == 4
+            assert "updated-primary-password" in page_requests[2]
+            assert "updated-secondary-password" in page_requests[3]
+        finally:
+            browser.close()
+
+
+def test_pdf_organize_replacing_secondary_protected_file_discards_old_pages_and_retries(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page_requests = []
+        submitted_jobs = []
+
+        def inspect_pdf(route):
+            body = route.request.post_data or ""
+            page_requests.append(body)
+            if 'filename="replacement.pdf"' in body:
+                if "replacement-correct-password" in body:
+                    route.fulfill(status=200, json={"page_count": 1})
+                elif "replacement-wrong-password" in body:
+                    route.fulfill(
+                        status=422,
+                        json={"error": {"code": "pdf_password_invalid"}},
+                    )
+                else:
+                    route.fulfill(
+                        status=422,
+                        json={"error": {"code": "pdf_password_required"}},
+                    )
+            else:
+                route.fulfill(status=200, json={"page_count": 3})
+
+        def submit_job(route):
+            submitted_jobs.append(route.request.post_data or "")
+            route.fulfill(
+                status=202,
+                json={
+                    "job_id": "organize-retry",
+                    "status_url": "/api/jobs/organize-retry",
+                },
+            )
+
+        page.route("**/api/pdf/pages", inspect_pdf)
+        page.route("**/api/jobs", submit_job)
+        page.route(
+            "**/api/jobs/organize-retry",
+            lambda route: route.fulfill(
+                status=200,
+                json={"state": "succeeded", "download_url": "/download"},
+            ),
+        )
+        try:
+            page.goto(f"{base_url}/tools/pdf-organize", wait_until="networkidle")
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#primary").set_input_files(
+                    {"name": "primary.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary").set_input_files(
+                    {"name": "secondary-b.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            page.locator("#insert-ranges").fill("3")
+            page.locator("#insert-position").fill("2")
+            page.locator("#insert").click()
+            expect(page.locator("#pages li")).to_have_count(4)
+            expect(page.locator("#pages")).to_contain_text("secondary-b.pdf")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary").set_input_files(
+                    {
+                        "name": "replacement.pdf",
+                        "mimeType": "application/pdf",
+                        "buffer": b"%PDF",
+                    }
+                )
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).not_to_contain_text("secondary-b.pdf")
+            expect(page.locator("#submit")).to_be_disabled()
+            expect(page.locator("#message")).to_have_text("Enter this PDF password.")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary-password").fill("replacement-wrong-password")
+                page.locator("#secondary-password").press("Tab")
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).not_to_contain_text("secondary-b.pdf")
+            expect(page.locator("#submit")).to_be_disabled()
+            expect(page.locator("#message")).to_have_text(
+                "The password was not accepted. Check it and try again."
+            )
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary-password").fill("replacement-correct-password")
+                page.locator("#secondary-password").press("Tab")
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).not_to_contain_text("secondary-b.pdf")
+            expect(page.locator("#submit")).to_be_enabled()
+
+            page.locator("#insert-ranges").fill("1")
+            page.locator("#insert-position").fill("2")
+            page.locator("#insert").click()
+            expect(page.locator("#pages li")).to_have_count(4)
+            expect(page.locator("#pages")).to_contain_text("replacement.pdf")
+            page.locator("#submit").click()
+            expect(page.locator("#message")).to_have_text("Your PDF is ready.", timeout=5000)
+
+            assert len(page_requests) == 5
+            assert "replacement-correct-password" in page_requests[-1]
+            assert len(submitted_jobs) == 1
+            job = submitted_jobs[0]
+            assert 'filename="primary.pdf"' in job
+            assert 'filename="replacement.pdf"' in job
+            assert 'filename="secondary-b.pdf"' not in job
+            assert '{"pages":[[1,1],[2,1],[1,2],[1,3]]}' in job
+            assert "replacement-correct-password" in job
+        finally:
             browser.close()
 
 
@@ -579,6 +743,102 @@ def test_pdf_compression_profile_is_localized_and_submitted(settings, pdf_bytes)
             )
             page.locator("#submit-button").click()
             expect(page.locator("#job-result")).to_be_visible()
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_pdf_page_number_selection_options_and_errors_in_browser(settings, pdf_bytes):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script(
+            """
+            localStorage.setItem("i-love-open-converter-language", "en");
+            window.__pageNumberOptions = [];
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = async (input, init) => {
+              if (String(input) === "/api/jobs" && init?.method === "POST") {
+                window.__pageNumberOptions.push(JSON.parse(init.body.get("options")));
+                if (window.__pageNumberOptions.length < 3) {
+                  const errorPayload = {error:{code:"page_range_out_of_bounds",page_count:2}};
+                  return new Response(JSON.stringify(errorPayload), {
+                    status: 422,
+                    headers: {"Content-Type": "application/json"},
+                  });
+                }
+                const job = {job_id:"page-numbers",status_url:"/api/jobs/page-numbers"};
+                return new Response(JSON.stringify(job), {
+                  status: 202,
+                  headers: {"Content-Type": "application/json"},
+                });
+              }
+              if (String(input) === "/api/jobs/page-numbers") {
+                return new Response(JSON.stringify({
+                  state:"succeeded",
+                  files:[{name:"numbered.pdf",size_bytes:100}],
+                  download_url:"/api/jobs/page-numbers/download",
+                }), {headers:{"Content-Type":"application/json"}});
+              }
+              return originalFetch(input, init);
+            };
+            """
+        )
+
+        try:
+            page.goto(f"{base_url}/tools/pdf-page-numbers", wait_until="networkidle")
+            page.locator("#pdf-file").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            page.locator("#continue-button").click()
+            expect(page.locator("#options-step")).to_be_visible()
+            expect(page.locator("#page-range-options")).to_be_hidden()
+            expect(page.locator("#skip-first-option")).to_be_hidden()
+
+            page.locator("#page-selection").select_option("range")
+            expect(page.locator("#page-range-options")).to_be_visible()
+            page.locator("#range-start").fill("1")
+            page.locator("#range-end").fill("3")
+            page.locator("#start").fill("7")
+            page.locator("#facing-pages").check()
+            page.locator("#submit-button").click()
+            expect(page.locator("#form-error")).to_have_text(
+                "The selection exceeds this 2-page PDF. Adjust the range "
+                "or number of pages to skip."
+            )
+
+            page.locator("#language").select_option("pt-BR")
+            page.locator("#page-selection").select_option("skip_first")
+            expect(page.locator("#page-range-options")).to_be_hidden()
+            expect(page.locator("#skip-first-option")).to_be_visible()
+            page.locator("#skip-first").fill("2")
+            page.locator("#start").fill("9")
+            page.locator("#submit-button").click()
+            expect(page.locator("#form-error")).to_have_text(
+                "A seleção excede o PDF, que tem 2 páginas. "
+                "Ajuste o intervalo ou a quantidade a pular."
+            )
+
+            page.locator("#language").select_option("en")
+            page.locator("#page-selection").select_option("all")
+            expect(page.locator("#skip-first-option")).to_be_hidden()
+            page.locator("#facing-pages").uncheck()
+            page.locator("#submit-button").click()
+            expect(page.locator("#download-link")).to_be_visible(timeout=5000)
+
+            options = page.evaluate("window.__pageNumberOptions")
+            assert options[0]["page_selection"] == "range"
+            assert options[0]["range_start"] == 1 and options[0]["range_end"] == 3
+            assert options[0]["start"] == 7 and options[0]["facing_pages"] is True
+            assert "skip_first" not in options[0]
+            assert options[1]["page_selection"] == "skip_first"
+            assert options[1]["skip_first"] == 2 and options[1]["start"] == 9
+            assert options[1]["facing_pages"] is True
+            assert "range_start" not in options[1] and "range_end" not in options[1]
+            assert options[2]["page_selection"] == "all"
+            assert options[2]["facing_pages"] is False
+            assert "range_start" not in options[2] and "skip_first" not in options[2]
         finally:
             context.close()
             browser.close()
@@ -1166,6 +1426,252 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
 
             origin = urlsplit(base_url).netloc
             assert all(urlsplit(url).netloc == origin for url, _ in requests)
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_scan_to_pdf_keyboard_crop_presets_order_and_rotation(settings):
+    images = []
+    for name, color in (("red.jpg", (220, 30, 30)), ("green.jpg", (20, 190, 50))):
+        buffer = BytesIO()
+        Image.new("RGB", (320, 240), color).save(buffer, format="JPEG")
+        images.append({"name": name, "mimeType": "image/jpeg", "buffer": buffer.getvalue()})
+
+    submitted = {}
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 1000})
+        page = context.new_page()
+
+        def create_job(route):
+            submitted["body"] = route.request.post_data or ""
+            route.fulfill(
+                status=202,
+                json={"job_id": "scan-review", "status_url": "/api/jobs/scan-review"},
+            )
+
+        def job_status(route):
+            route.fulfill(
+                status=200,
+                json={
+                    "state": "succeeded",
+                    "files": [{"name": "scan.pdf", "size_bytes": 1024}],
+                    "download_url": "/api/jobs/scan-review/download",
+                },
+            )
+
+        try:
+            page.route("**/api/jobs", create_job)
+            page.route("**/api/jobs/*", job_status)
+            page.goto(f"{base_url}/tools/scan-to-pdf", wait_until="networkidle")
+            page.locator("#page-input").set_input_files(images)
+            cards = page.locator(".scan-page")
+            expect(cards).to_have_count(2)
+            expect(cards.nth(0).locator(".scan-page-status")).to_contain_text(
+                "could not be detected confidently"
+            )
+            expect(cards.nth(1).locator(".scan-page-status")).to_contain_text(
+                "could not be detected confidently"
+            )
+
+            for card in (cards.nth(0), cards.nth(1)):
+                corner = card.locator(".scan-crop-handle").nth(0)
+                corner.focus()
+                page.keyboard.press("ArrowRight")
+                expect(card.locator(".scan-page-status")).to_contain_text("Crop adjusted")
+
+            green_page = cards.nth(1)
+            green_page.get_by_label("Appearance for this page").select_option("grayscale")
+            green_page.get_by_role("button", name="Move page up").click()
+            cards.nth(0).get_by_role("button", name="Rotate page").click()
+            page.locator("#submit").click()
+            expect(page.locator("#message")).to_have_text(
+                "PDF ready. Review the result before using it."
+            )
+
+            body = submitted["body"]
+            marker = 'name="options"\r\n\r\n'
+            options_start = body.index(marker) + len(marker)
+            options_end = body.index("\r\n--", options_start)
+            options = json.loads(body[options_start:options_end])
+            assert options["rotations"] == [90, 0]
+            assert options["scan_pages"][0]["preset"] == "grayscale"
+            assert options["scan_pages"][0]["cleanup"] is True
+            assert options["scan_pages"][0]["corners"][0][0] > 0
+            assert options["scan_pages"][1]["corners"][0][0] > 0
+            assert body.index('filename="green.jpg"') < body.index('filename="red.jpg"')
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_scan_to_pdf_rejects_oversized_header_before_browser_bitmap_decode(settings):
+    oversized_jpeg = bytes.fromhex("ffd8ffc00011081f40177003011100021100031100")
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script(
+            "window.scanBitmapCalls = 0;"
+            "const original = window.createImageBitmap?.bind(window);"
+            "if (original) window.createImageBitmap = (...args) => {"
+            "window.scanBitmapCalls += 1; return original(...args); };"
+        )
+        try:
+            page.goto(f"{base_url}/tools/scan-to-pdf", wait_until="networkidle")
+            page.locator("#page-input").set_input_files(
+                {"name": "oversized.jpg", "mimeType": "image/jpeg", "buffer": oversized_jpeg}
+            )
+            card = page.locator(".scan-page")
+            expect(card.locator(".scan-page-status")).to_contain_text("40 megapixels")
+            expect(page.locator("#submit")).to_be_disabled()
+            assert page.evaluate("window.scanBitmapCalls") == 0
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_scan_to_pdf_keyboard_crop_respects_source_pixel_minimum(settings):
+    buffer = BytesIO()
+    Image.new("RGB", (320, 240), (50, 90, 180)).save(buffer, format="JPEG")
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        try:
+            page.goto(f"{base_url}/tools/scan-to-pdf", wait_until="networkidle")
+            page.locator("#page-input").set_input_files(
+                {"name": "small.jpg", "mimeType": "image/jpeg", "buffer": buffer.getvalue()}
+            )
+            card = page.locator(".scan-page")
+            expect(card.locator(".scan-page-status")).to_contain_text(
+                "could not be detected confidently"
+            )
+            corner = card.locator(".scan-crop-handle").nth(1)
+            corner.focus()
+            corner.evaluate(
+                "handle => { for (let index = 0; index < 100; index += 1) "
+                "handle.dispatchEvent(new KeyboardEvent('keydown', "
+                "{ key: 'ArrowLeft', bubbles: true })); }"
+            )
+            expect(card.locator(".scan-page-status")).to_contain_text("Crop adjusted")
+            left = (
+                card.locator(".scan-crop-handle")
+                .nth(1)
+                .evaluate("handle => Number.parseFloat(handle.style.left)")
+            )
+            assert left >= 5, left
+            assert left < 8, left
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_scan_to_pdf_uncertain_reset_shows_the_original_output_preview(settings):
+    buffer = BytesIO()
+    Image.new("RGB", (320, 240), (50, 90, 180)).save(buffer, format="JPEG")
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        try:
+            page.goto(f"{base_url}/tools/scan-to-pdf", wait_until="networkidle")
+            page.locator("#page-input").set_input_files(
+                {"name": "plain.jpg", "mimeType": "image/jpeg", "buffer": buffer.getvalue()}
+            )
+            card = page.locator(".scan-page")
+            expect(card.locator(".scan-page-status")).to_contain_text(
+                "could not be detected confidently"
+            )
+            card.locator(".scan-original-option input").uncheck()
+            preset = card.locator(".scan-preset-option select")
+            preset.select_option("grayscale")
+            original = card.locator(".scan-preview-card img").nth(0).get_attribute("src")
+            result = card.locator(".scan-preview-card img").nth(1)
+            assert original is not None
+            assert result.get_attribute("src") != original
+
+            card.get_by_role("button", name="Redetect crop").click()
+            expect(card.locator(".scan-original-option input")).to_be_checked()
+            expect(result).to_have_attribute("src", original)
+            expect(preset).to_be_disabled()
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_scan_to_pdf_uses_server_preview_when_browser_cannot_decode_tiff(settings):
+    buffer = BytesIO()
+    Image.new("RGB", (320, 240), (50, 90, 180)).save(buffer, format="TIFF")
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.add_init_script(
+            "const original = window.createImageBitmap.bind(window);"
+            "window.createImageBitmap = (image, ...options) => image.type === 'image/tiff'"
+            " ? Promise.reject(new Error('unsupported')) : original(image, ...options);"
+        )
+        preview_requests = []
+        page.on(
+            "request",
+            lambda request: (
+                preview_requests.append(request)
+                if request.url.endswith("/api/scan/preview") and request.method == "POST"
+                else None
+            ),
+        )
+        try:
+            page.goto(f"{base_url}/tools/scan-to-pdf", wait_until="networkidle")
+            page.locator("#page-input").set_input_files(
+                {"name": "plain.tiff", "mimeType": "image/tiff", "buffer": buffer.getvalue()}
+            )
+            card = page.locator(".scan-page")
+            expect(card.locator(".scan-page-status")).to_contain_text(
+                "could not be detected confidently"
+            )
+            expect(page.locator("#submit")).to_be_enabled()
+            assert len(preview_requests) == 1
+            assert (
+                card.locator(".scan-preview-card img")
+                .nth(0)
+                .evaluate("image => image.naturalWidth")
+                > 0
+            )
+        finally:
+            context.close()
+            browser.close()
+
+
+@pytest.mark.parametrize("orientation", [6, 8])
+def test_scan_to_pdf_resizes_proxy_after_exif_orientation(settings, orientation):
+    buffer = BytesIO()
+    image = Image.new("RGB", (2400, 1800), (50, 90, 180))
+    exif = Image.Exif()
+    exif[274] = orientation
+    image.save(buffer, format="JPEG", quality=85, exif=exif)
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        try:
+            page.goto(f"{base_url}/tools/scan-to-pdf", wait_until="networkidle")
+            page.locator("#page-input").set_input_files(
+                {"name": "portrait.jpg", "mimeType": "image/jpeg", "buffer": buffer.getvalue()}
+            )
+            card = page.locator(".scan-page")
+            expect(card.locator(".scan-page-status")).to_contain_text(
+                "could not be detected confidently"
+            )
+            crop_stage = card.locator(".scan-crop-stage").bounding_box()
+            assert crop_stage and crop_stage["height"] / crop_stage["width"] > 1.2
+            source_size = (
+                card.locator(".scan-preview-card img")
+                .nth(0)
+                .evaluate("image => [image.naturalWidth, image.naturalHeight]")
+            )
+            assert source_size[1] > source_size[0]
         finally:
             context.close()
             browser.close()

@@ -33,7 +33,26 @@ from .pdf_translation import (
 
 
 class InvalidPdfError(Exception):
-    """The input is not a readable, unencrypted PDF."""
+    """The input is not a readable PDF."""
+
+
+class PdfPasswordError(InvalidPdfError):
+    """A source PDF needs a password or the supplied password was rejected."""
+
+    code = "pdf_password_required"
+
+    def __init__(self, file_index: int | None = None, filename: str | None = None) -> None:
+        super().__init__(self.code)
+        self.file_index = file_index
+        self.filename = filename
+
+
+class PdfPasswordRequiredError(PdfPasswordError):
+    code = "pdf_password_required"
+
+
+class PdfPasswordInvalidError(PdfPasswordError):
+    code = "pdf_password_invalid"
 
 
 class NoEmbeddedImagesError(Exception):
@@ -84,6 +103,7 @@ MAX_SUMMARY_SENTENCES = 2_000
 MAX_SUMMARY_OUTPUT_SENTENCES = 12
 MAX_SUMMARY_CHARACTERS = 100_000
 MAX_SUMMARY_CHUNK_TOKENS = 440
+MAX_SPLIT_PAGE_OUTPUTS = 1_000
 
 
 @functools.lru_cache(maxsize=1)
@@ -802,15 +822,20 @@ def edit_page(page: pymupdf.Page, options: dict[str, Any], image_path: Path | No
         annotation.update()
 
 
-def inspect_pdf(path: Path) -> int:
+def _authenticate_pdf(document: pymupdf.Document, password: str | None) -> None:
+    if document.needs_pass and not document.authenticate(password or ""):
+        if not password:
+            raise PdfPasswordRequiredError
+        raise PdfPasswordInvalidError
+
+
+def inspect_pdf(path: Path, password: str | None = None) -> int:
     try:
         with pymupdf.open(path) as document:
-            if (
-                not document.is_pdf
-                or document.needs_pass
-                or document.is_repaired
-                or document.page_count < 1
-            ):
+            if not document.is_pdf:
+                raise InvalidPdfError
+            _authenticate_pdf(document, password)
+            if document.is_repaired or document.page_count < 1:
                 raise InvalidPdfError
             return document.page_count
     except InvalidPdfError:
@@ -862,24 +887,39 @@ def inspect_protected_pdf(path: Path, password: str) -> int:
         raise InvalidPdfError from exc
 
 
-def _open_pdf(path: Path):
+def _open_pdf(path: Path, password: str | None = None):
     document = pymupdf.open(path)
-    if (
-        not document.is_pdf
-        or document.needs_pass
-        or document.is_repaired
-        or document.page_count < 1
-    ):
+    try:
+        if not document.is_pdf:
+            raise InvalidPdfError
+        _authenticate_pdf(document, password)
+        if document.is_repaired or document.page_count < 1:
+            raise InvalidPdfError
+    except Exception:
         document.close()
-        raise InvalidPdfError
+        raise
     return document
+
+
+def _open_pdf_source(
+    source: Path,
+    filename: str,
+    file_index: int,
+    passwords: list[str] | None,
+):
+    password = passwords[file_index] if passwords and file_index < len(passwords) else None
+    try:
+        return _open_pdf(source, password)
+    except PdfPasswordError as exc:
+        exc.file_index = file_index
+        exc.filename = filename
+        raise
 
 
 def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
     if not value.strip():
         raise InvalidPdfError
     ranges: list[tuple[int, int]] = []
-    used: set[int] = set()
     for part in value.split(","):
         match = re.fullmatch(r"\s*(\d+)(?:\s*-\s*(\d+))?\s*", part)
         if not match:
@@ -888,11 +928,13 @@ def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
         last = int(match.group(2) or first)
         if first < 1 or last < first or last > page_count:
             raise InvalidPdfError
-        pages = set(range(first, last + 1))
-        if used.intersection(pages):
-            raise InvalidPdfError
-        used.update(pages)
         ranges.append((first - 1, last - 1))
+    ordered_ranges = sorted(ranges)
+    if any(
+        current[0] <= previous[1]
+        for previous, current in zip(ordered_ranges, ordered_ranges[1:], strict=False)
+    ):
+        raise InvalidPdfError
     return ranges
 
 
@@ -1034,17 +1076,42 @@ def _page_number_text(number: int, total: int, format_name: str, language: str) 
 
 def _apply_page_numbers(document, options: dict[str, Any]) -> None:
     position = str(options["position"])
-    horizontal = position.rsplit("_", 1)[1]
-    alignment = {"left": 0, "center": 1, "right": 2}[horizontal]
     font_size = int(options["font_size"])
     color = _rgb_color(str(options["color"]))
     total = document.page_count
     start = int(options["start"])
+    selection = str(options.get("page_selection", "all"))
+    if selection == "range":
+        selected_start = int(options["range_start"]) - 1
+        selected_end = int(options["range_end"])
+    elif selection == "skip_first":
+        selected_start = int(options["skip_first"])
+        selected_end = total
+    else:
+        selected_start = 0
+        selected_end = total
+
+    facing_pages = options.get("facing_pages", False)
+    vertical = position.split("_", 1)[0]
     for index, page in enumerate(document):
+        if index < selected_start:
+            continue
+        if index >= selected_end:
+            break
+        horizontal = position.rsplit("_", 1)[1]
+        if facing_pages:
+            horizontal = "right" if index % 2 == 0 else "left"
+        alignment = {"left": 0, "center": 1, "right": 2}[horizontal]
         text = _page_number_text(
-            index + start, total, str(options["format"]), str(options["language"])
+            index - selected_start + start,
+            total,
+            str(options["format"]),
+            str(options["language"]),
         )
-        box, _ = _anchor_rect(page, position, page.rect.width * 0.9, font_size * 1.8, margin=18)
+        page_position = f"{vertical}_{horizontal}"
+        box, _ = _anchor_rect(
+            page, page_position, page.rect.width * 0.9, font_size * 1.8, margin=18
+        )
         page.insert_textbox(
             box,
             text,
@@ -1064,12 +1131,65 @@ def apply_pdf_compression_profile(document: Any, profile: str) -> None:
         document.rewrite_images(dpi_threshold=150, dpi_target=96, quality=45)
 
 
+def _image_to_pdf_page_size(
+    width: float, height: float, rotation: int, page_size: str, orientation: str
+) -> tuple[float, float]:
+    """Return a safe page size for one image, using its post-rotation dimensions."""
+    if (
+        not math.isfinite(width)
+        or not math.isfinite(height)
+        or width <= 0
+        or height <= 0
+        or type(rotation) is not int
+        or rotation not in {0, 90, 180, 270}
+        or type(page_size) is not str
+        or page_size not in {"a4", "letter", "image"}
+        or type(orientation) is not str
+        or orientation not in {"auto", "portrait", "landscape"}
+    ):
+        raise InvalidPdfError
+
+    if rotation in {90, 270}:
+        width, height = height, width
+    landscape = orientation == "landscape" or (orientation == "auto" and width > height)
+
+    if page_size == "image":
+        page_width, page_height = width, height
+        if orientation != "auto" and landscape != (page_width > page_height):
+            page_width, page_height = page_height, page_width
+        scale = min(1.0, 14_400.0 / max(page_width, page_height))
+        return max(3.0, page_width * scale), max(3.0, page_height * scale)
+
+    if orientation == "auto":
+        landscape = width > height
+    if page_size == "letter":
+        return (792.0, 612.0) if landscape else (612.0, 792.0)
+    return (842.0, 595.0) if landscape else (595.0, 842.0)
+
+
+def _image_to_pdf_margin(
+    page_width: float, page_height: float, page_size: str, margin: str
+) -> float:
+    """Return the standard margin, shrinking it on very small image-sized pages."""
+    if type(margin) is not str:
+        raise InvalidPdfError
+    if margin == "none":
+        return 0.0
+    if margin != "standard":
+        raise InvalidPdfError
+    standard = 28.35
+    if page_size == "image":
+        return min(standard, min(page_width, page_height) / 4)
+    return standard
+
+
 def process_pdf(
     operation: str,
     sources: list[tuple[Path, str]],
     options: dict[str, Any],
     output_dir: Path,
     secret: str | None = None,
+    pdf_passwords: list[str] | None = None,
 ) -> tuple[list[Path], str]:
     """Run one document conversion; returned paths are ready-to-download artifacts."""
     if operation == "html.to_pdf":
@@ -1190,11 +1310,16 @@ def process_pdf(
         documents = []
         output = pymupdf.open()
         try:
-            for source, _ in sources:
-                documents.append(_open_pdf(source))
-            for file_number, page_number in options["pages"]:
+            for file_index, (source, filename) in enumerate(sources):
+                documents.append(_open_pdf_source(source, filename, file_index, pdf_passwords))
+            pages = options["pages"]
+            last_source_use = {file_number: index for index, (file_number, _) in enumerate(pages)}
+            for index, (file_number, page_number) in enumerate(pages):
                 output.insert_pdf(
-                    documents[file_number - 1], from_page=page_number - 1, to_page=page_number - 1
+                    documents[file_number - 1],
+                    from_page=page_number - 1,
+                    to_page=page_number - 1,
+                    final=int(last_source_use[file_number] == index),
                 )
             destination = output_dir / "organized.pdf"
             output.save(destination, garbage=3, deflate=True, use_objstms=True)
@@ -1206,8 +1331,8 @@ def process_pdf(
     if operation == "pdf.merge":
         merged = pymupdf.open()
         try:
-            for source, _ in sources:
-                document = _open_pdf(source)
+            for file_index, (source, filename) in enumerate(sources):
+                document = _open_pdf_source(source, filename, file_index, pdf_passwords)
                 try:
                     merged.insert_pdf(document)
                 finally:
@@ -1222,29 +1347,73 @@ def process_pdf(
         output = pymupdf.open()
         try:
             rotations = options.get("rotations", [0] * len(sources))
+            scan_pages = options.get("scan_pages")
+            page_size = options.get("page_size", "a4")
+            orientation = options.get("orientation", "auto")
+            margin_option = options.get("margin", "standard")
             if len(rotations) != len(sources):
                 raise InvalidPdfError
             for index, (source, _) in enumerate(sources):
                 rotation = rotations[index]
                 if type(rotation) is not int or rotation not in {0, 90, 180, 270}:
                     raise InvalidPdfError
-                image = pymupdf.open(source)
-                try:
-                    width, height = image[0].rect.width, image[0].rect.height
-                finally:
-                    image.close()
-                if rotation in {90, 270}:
-                    width, height = height, width
-                landscape = width > height
-                page_width, page_height = (842.0, 595.0) if landscape else (595.0, 842.0)
-                page = output.new_page(width=page_width, height=page_height)
-                margin = 28.35
-                page.insert_image(
-                    pymupdf.Rect(margin, margin, page_width - margin, page_height - margin),
-                    filename=str(source),
-                    keep_proportion=True,
-                    rotate=rotation,
+                image_bytes = None
+                if scan_pages is not None:
+                    if not isinstance(scan_pages, list) or len(scan_pages) != len(sources):
+                        raise InvalidPdfError
+                    try:
+                        from .scan_ops import (
+                            InvalidScanImageError,
+                            InvalidScanOptionsError,
+                            inspect_scan_dimensions,
+                            prepare_scan_for_pdf,
+                        )
+
+                        scan_config = scan_pages[index]
+                        if scan_config["cleanup"] or scan_config["preset"] != "color":
+                            image_bytes, (processed_width, processed_height) = prepare_scan_for_pdf(
+                                os.fspath(source),
+                                cleanup=scan_config["cleanup"],
+                                corners=scan_config["corners"],
+                                preset=scan_config["preset"],
+                            )
+                            source_pixel_width, source_pixel_height = inspect_scan_dimensions(
+                                source
+                            )
+                            with pymupdf.open(source) as original_image:
+                                source_rect = original_image[0].rect
+                                width = source_rect.width * processed_width / source_pixel_width
+                                height = source_rect.height * processed_height / source_pixel_height
+                        else:
+                            width = height = 0
+                    except InvalidScanImageError, InvalidScanOptionsError, KeyError, TypeError:
+                        raise InvalidPdfError from None
+                if image_bytes is None:
+                    image = pymupdf.open(source)
+                    try:
+                        width, height = image[0].rect.width, image[0].rect.height
+                    finally:
+                        image.close()
+                page_width, page_height = _image_to_pdf_page_size(
+                    width, height, rotation, page_size, orientation
                 )
+                page = output.new_page(width=page_width, height=page_height)
+                margin = _image_to_pdf_margin(page_width, page_height, page_size, margin_option)
+                image_rect = pymupdf.Rect(margin, margin, page_width - margin, page_height - margin)
+                if image_bytes is None:
+                    page.insert_image(
+                        image_rect,
+                        filename=str(source),
+                        keep_proportion=True,
+                        rotate=rotation,
+                    )
+                else:
+                    page.insert_image(
+                        image_rect,
+                        stream=image_bytes,
+                        keep_proportion=True,
+                        rotate=rotation,
+                    )
             destination = output_dir / "images.pdf"
             output.save(destination, garbage=3, deflate=True, use_objstms=True)
         finally:
@@ -1347,7 +1516,13 @@ def process_pdf(
         ocr_source = output_dir / "ocr-input.pdf"
         make_searchable_pdf(source, ocr_source, options["language"])
         source = ocr_source
-    document = _open_pdf(source)
+    if operation == "pdf.split":
+        try:
+            document = _open_pdf_source(source, original_name, 0, pdf_passwords)
+        except PdfPasswordError:
+            raise
+    else:
+        document = _open_pdf(source)
     try:
         if operation == "pdf.to_word":
             destination = output_dir / "converted.docx"
@@ -1588,18 +1763,58 @@ def process_pdf(
             return [destination], "application/pdf"
 
         if operation == "pdf.split":
+            split_mode = options.get("split_mode", "ranges")
+            if not isinstance(split_mode, str) or split_mode not in {
+                "ranges",
+                "extract",
+                "pages",
+            }:
+                raise InvalidPdfError
+            ranges = validate_page_ranges(str(options.get("ranges", "")), document.page_count)
             outputs: list[Path] = []
-            for index, (first, last) in enumerate(
-                validate_page_ranges(str(options.get("ranges", "")), document.page_count), start=1
-            ):
+
+            if split_mode == "ranges":
+                page_ranges = ranges
+            else:
+                page_ranges = sorted(ranges)
+
+            if split_mode == "extract":
                 piece = pymupdf.open()
                 try:
-                    piece.insert_pdf(document, from_page=first, to_page=last)
-                    destination = output_dir / f"{Path(original_name).stem}-part-{index}.pdf"
+                    for index, (first, last) in enumerate(page_ranges):
+                        piece.insert_pdf(
+                            document,
+                            from_page=first,
+                            to_page=last,
+                            final=int(index == len(page_ranges) - 1),
+                        )
+                    destination = output_dir / f"{Path(original_name).stem}-extracted.pdf"
                     piece.save(destination, garbage=3, deflate=True, use_objstms=True)
                     outputs.append(destination)
                 finally:
                     piece.close()
+            elif split_mode == "pages":
+                stem = Path(original_name).stem
+                for first, last in page_ranges:
+                    for page_index in range(first, last + 1):
+                        piece = pymupdf.open()
+                        try:
+                            piece.insert_pdf(document, from_page=page_index, to_page=page_index)
+                            destination = output_dir / f"{stem}-page-{page_index + 1}.pdf"
+                            piece.save(destination, garbage=3, deflate=True, use_objstms=True)
+                            outputs.append(destination)
+                        finally:
+                            piece.close()
+            else:
+                for index, (first, last) in enumerate(page_ranges, start=1):
+                    piece = pymupdf.open()
+                    try:
+                        piece.insert_pdf(document, from_page=first, to_page=last)
+                        destination = output_dir / f"{Path(original_name).stem}-part-{index}.pdf"
+                        piece.save(destination, garbage=3, deflate=True, use_objstms=True)
+                        outputs.append(destination)
+                    finally:
+                        piece.close()
             return outputs, "application/pdf"
 
         if operation == "pdf.to_image":
