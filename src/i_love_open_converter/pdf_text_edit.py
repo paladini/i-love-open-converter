@@ -306,18 +306,31 @@ def inspect_pdf_text_page(document: pymupdf.Document, page_number: int) -> dict[
         return {"status": "no_text", "reason": "no_selectable_text", "runs": []}
 
     signature_document = document_has_signature_fields(document)
+    if signature_document:
+        return {
+            "status": "unsupported",
+            "reason": "signed_document",
+            "runs": [
+                {
+                    "index": run.index,
+                    "text": run.text[:MAX_PDF_TEXT_RUN_CHARACTERS],
+                    "rectangle": _visible_rectangle(page, run.rectangle),
+                    "can_delete": False,
+                    "can_replace": False,
+                    "reason": "signed_document",
+                }
+                for run in runs
+            ],
+        }
+
     tagged_document = document_has_accessibility_text(document)
-    document_reason = (
-        "signed_document" if signature_document else "tagged_document" if tagged_document else None
-    )
+    document_reason = "tagged_document" if tagged_document else None
     font_cache: dict[tuple[int, str], _FontSpec | None] = {}
     obstacles = _page_obstacles(page)
     result = []
     for run in runs:
         reason = None
-        if signature_document:
-            reason = "signed_document"
-        elif tagged_document:
+        if tagged_document:
             reason = "tagged_document"
         else:
             reason = _text_run_block_reason(run, runs, {run.index}, obstacles)

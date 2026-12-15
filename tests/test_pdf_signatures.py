@@ -222,6 +222,43 @@ def test_certificate_signature_and_verification_job_flow(settings, caplog, key_t
         assert modified_report["signatures"][0]["changes_since_signature"] == "detected"
 
 
+def test_certificate_signed_pdf_text_inspection_explains_signature(settings):
+    passphrase = "secret-passphrase"
+    bundle = _certificate_bundle(password=passphrase)
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.sign_certificate", "password": passphrase},
+            files=_certificate_upload(bundle),
+        )
+        assert submitted.status_code == 202, submitted.text
+        assert process_one_job(settings)
+
+        status = client.get(submitted.json()["status_url"]).json()
+        assert status["state"] == "succeeded", status
+        signed_pdf = client.get(status["download_url"])
+        assert signed_pdf.status_code == 200
+
+        inspection = client.post(
+            "/api/pdf/text-runs",
+            data={"page": "1"},
+            files={"files": ("signed.pdf", signed_pdf.content, "application/pdf")},
+        )
+
+    assert inspection.status_code == 200, inspection.json()
+    result = inspection.json()
+    assert result["reason"] == "signed_document"
+    assert result["status"] == "unsupported"
+    assert result["runs"]
+    assert all(
+        run["can_delete"] is False
+        and run["can_replace"] is False
+        and run["reason"] == "signed_document"
+        for run in result["runs"]
+    )
+
+
 def test_certificate_signature_rejects_bad_password_and_removes_temporary_input(settings):
     bundle = _certificate_bundle(password="correct-password")
     with TestClient(create_app(settings)) as client:
