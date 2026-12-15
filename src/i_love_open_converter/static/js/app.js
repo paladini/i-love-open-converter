@@ -35,6 +35,9 @@ const messages = {
     imageToPdfHint: "Uma página para cada imagem", cropImageTitle: "Recortar imagem", cropImageHint: "Defina uma área em pixels", cropVisualLabel: "Área de recorte visual", cropVisualInstructions: "Arraste a caixa ou as alças para ajustar a área de recorte.", cropAspectLabel: "Proporção", cropAspectFree: "Livre", cropLeftLabel: "Esquerda (px)", cropTopLabel: "Topo (px)", cropWidthLabel: "Largura do recorte (px)", cropHeightLabel: "Altura do recorte (px)", cropOutOfBounds: "O recorte precisa caber dentro de cada imagem.", watermarkImageTitle: "Marcar imagem", watermarkImageHint: "Texto ou imagem sobre suas fotos", watermarkModeLabel: "Tipo de marca d'água", watermarkTextMode: "Texto", watermarkOverlayMode: "Imagem", watermarkTextLabel: "Texto da marca d'água", watermarkFileLabel: "Imagem da marca d'água (PNG, JPG ou WebP)", watermarkPositionLabel: "Posição", watermarkOpacityLabel: "Transparência (%)", positionTopLeft: "Superior esquerda", positionTopCenter: "Superior central", positionTopRight: "Superior direita", positionCenterLeft: "Centro esquerda", positionCenter: "Centro", positionCenterRight: "Centro direita", positionBottomLeft: "Inferior esquerda", positionBottomCenter: "Inferior central", positionBottomRight: "Inferior direita", watermarkTitle: "Marca d’água", watermarkHint: "Texto ou imagem em cada página", pageNumbersTitle: "Números de página", pageNumbersHint: "Adicione números de página", rangesLabel: "Intervalos (ex.: 1-3,5)", memeTitle: "Criar meme", memeHint: "Adicione legendas à sua imagem", memeTopLabel: "Texto superior", memeBottomLabel: "Texto inferior", memeTextPlaceholder: "Digite sua legenda (até 300 caracteres)", memeButton: "Criar meme", upscaleTitle: "Melhorar imagem", upscaleHint: "Ampliação local em 2× ou 4×; saída de até 40 MP, sem IA.", upscaleScaleLabel: "Escala", upscaleLimit: "Usamos interpolação Lanczos e nitidez leve. A ampliação não cria detalhes que não existem no original.", upscaleDimensions: "Saída estimada: {width} × {height} px ({megapixels} MP).", removeBackgroundTitle: "Remover fundo", removeBackgroundHint: "Remoção local com IA; PNG transparente até 40 MP.", removeBackgroundNote: "O modelo funciona localmente. O resultado depende da imagem e pode não remover todas as bordas com perfeição.", blurFacesTitle: "Desfocar cara", blurFacesHint: "Desfoque frontal e de perfil local; até 40 MP.", blurFacesNote: "A detecção pode não encontrar todos os rostos. Revise a imagem antes de compartilhar.", noFacesDetected: "Nenhum rosto foi detectado. Revise a imagem e tente novamente.", blurPlatesTitle: "Desfocar placas", blurPlatesHint: "Detecção local até 40 MP; selecione uma imagem.", blurPlatesNote: "A detecção automática pode não encontrar todas as placas. Revise a imagem antes de compartilhar.", noPlatesDetected: "Nenhuma placa foi detectada. Confira a imagem ou selecione as regiões manualmente.", blurRegionsTitle: "Desfocar objetos", blurRegionsHint: "Marque regiões manualmente em uma imagem de até 40 MP.", blurRegionsNote: "Marque as áreas que deseja ocultar na prévia. Apenas as regiões selecionadas serão desfocadas.", blurRegionsLabel: "Seleção de regiões", blurRegionsPreviewLabel: "Prévia da imagem para seleção de regiões", blurRegionsInstructions: "Arraste sobre a imagem para marcar uma região. O máximo é 20 regiões.", blurRegionsClear: "Limpar regiões", blurRegionsSelected: "Regiões selecionadas: {count}/20", blurRegionRemove: "Remover região {index}", blurRegionTooSmall: "A região precisa ter pelo menos 4 pixels de largura e altura.", blurRegionLimit: "Você pode marcar até 20 regiões.", blurRegionRequired: "Marque pelo menos uma região na imagem.", previewFailed: "Não foi possível abrir a prévia desta imagem.",
     imageDropTitle: "Solte suas imagens aqui", pdfDropTitle: "Solte seus PDFs aqui",
     pdfConvertButton: "Processar PDF", imageToPdfButton: "Criar PDF",
+    imagePdfPageSizeLabel: "Tamanho da página", imagePdfPageA4: "A4", imagePdfPageLetter: "Carta (Letter)", imagePdfPageImage: "Tamanho da imagem",
+    imagePdfOrientationLabel: "Orientação", imagePdfOrientationAuto: "Automática", imagePdfOrientationPortrait: "Retrato", imagePdfOrientationLandscape: "Paisagem",
+    imagePdfMarginLabel: "Margens", imagePdfMarginStandard: "Padrão (28,35 pt)", imagePdfMarginNone: "Sem margens", imagePdfFitNote: "A imagem inteira será ajustada sem cortes; uma orientação diferente pode deixar espaço em branco.",
     comingSoon: "Em breve", soon: "Em breve", selectedTool: "FERRAMENTA SELECIONADA",
     widthLabel: "Largura (px)", heightLabel: "Altura (px)",
     resizeModeLabel: "Modo de redimensionamento", resizeByPixels: "Por pixels", resizeByPercent: "Por porcentagem",
@@ -116,6 +119,9 @@ const messages = {
     blurFacesTitle: "Blur faces", blurFacesHint: "Blur frontal and profile faces locally; up to 40 MP.", blurFacesNote: "Detection may miss faces. Review the image before sharing.", noFacesDetected: "No faces were detected. Review the image and try again.", blurPlatesTitle: "Blur license plates", blurPlatesHint: "Local detection up to 40 MP; choose one image.", blurPlatesNote: "Automatic detection may miss plates. Review the image before sharing.", noPlatesDetected: "No plate was detected. Check the image or select regions manually.", blurRegionsTitle: "Blur objects", blurRegionsHint: "Mark regions manually on one image up to 40 MP.", blurRegionsNote: "Mark the areas you want to hide on the preview. Only selected regions are blurred.", blurRegionsLabel: "Region selection", blurRegionsPreviewLabel: "Image preview for region selection", blurRegionsInstructions: "Drag over the image to mark a region. You can mark up to 20 regions.", blurRegionsClear: "Clear regions", blurRegionsSelected: "Selected regions: {count}/20", blurRegionRemove: "Remove region {index}", blurRegionTooSmall: "A region must be at least 4 pixels wide and high.", blurRegionLimit: "You can mark up to 20 regions.", blurRegionRequired: "Mark at least one region on the image.", previewFailed: "This image preview could not be opened.",
     imageDropTitle: "Drop your images here", pdfDropTitle: "Drop your PDFs here",
     pdfConvertButton: "Process PDF", imageToPdfButton: "Create PDF",
+    imagePdfPageSizeLabel: "Page size", imagePdfPageA4: "A4", imagePdfPageLetter: "Letter", imagePdfPageImage: "Image dimensions",
+    imagePdfOrientationLabel: "Orientation", imagePdfOrientationAuto: "Automatic", imagePdfOrientationPortrait: "Portrait", imagePdfOrientationLandscape: "Landscape",
+    imagePdfMarginLabel: "Margins", imagePdfMarginStandard: "Standard (28.35 pt)", imagePdfMarginNone: "None", imagePdfFitNote: "The full image fits without cropping; a different page orientation may leave whitespace.",
     comingSoon: "Coming soon", soon: "Soon", selectedTool: "SELECTED TOOL",
     widthLabel: "Width (px)", heightLabel: "Height (px)",
     resizeModeLabel: "Resize mode", resizeByPixels: "By pixels", resizeByPercent: "By percentage",
@@ -445,6 +451,7 @@ function selectTool(operation, userInitiated = false) {
   document.querySelector('[data-option="quality"]').hidden = operation !== "image.compress"
     && !(operation === "image.crop" && ["JPEG", "WEBP"].includes(outputFormat.value));
   document.querySelector('[data-option="pdf-compression-profile"]').hidden = operation !== "pdf.compress";
+  document.querySelector('[data-option="image-pdf-layout"]').hidden = operation !== "image.to_pdf";
   document.querySelector('[data-option="degrees"]').hidden = !["image.rotate", "pdf.rotate"].includes(operation);
   document.querySelector('[data-option="ranges"]').hidden = operation !== "pdf.split";
   if (splitModeGroup) splitModeGroup.hidden = operation !== "pdf.split";
@@ -1581,7 +1588,9 @@ form.addEventListener("submit", async (event) => {
   const body = new FormData();
   const options = currentOperation === "pdf.compress"
     ? { profile: document.querySelector("#pdf-compression-profile").value }
-    : { format: outputFormat.value };
+    : currentOperation === "image.to_pdf"
+      ? {}
+      : { format: outputFormat.value };
   if (currentOperation === "image.blur_regions") options.regions = blurRegions;
   if (currentOperation === "image.meme") {
     options.top_text = document.querySelector("#meme-top-text").value;
@@ -1630,6 +1639,11 @@ form.addEventListener("submit", async (event) => {
     options.ranges = rangesInput.value;
     const splitMode = document.querySelector('input[name="split-mode"]:checked')?.value || "ranges";
     if (splitMode !== "ranges") options.split_mode = splitMode;
+  }
+  if (currentOperation === "image.to_pdf") {
+    options.page_size = document.querySelector("#image-pdf-page-size").value;
+    options.orientation = document.querySelector("#image-pdf-orientation").value;
+    options.margin = document.querySelector("#image-pdf-margin").value;
   }
   if (currentOperation === "image.editor") {
     options.text = document.querySelector("#editor-text").value;

@@ -39,6 +39,14 @@ def _encrypted_pdf(text: str, password: str) -> bytes:
     return source
 
 
+def _image_rect_on_page(page):
+    images = page.get_images(full=True)
+    assert images
+    rectangles = page.get_image_rects(images[0][0])
+    assert len(rectangles) == 1
+    return rectangles[0]
+
+
 def test_extract_images_deduplicates_and_preserves_transparency(settings, pdf_bytes):
     image = BytesIO()
     Image.new("RGBA", (8, 8), (255, 0, 0, 80)).save(image, format="PNG")
@@ -2537,6 +2545,143 @@ def test_static_images_become_a4_pdf_and_invalid_pdf_is_rejected(settings, jpeg_
         )
         assert invalid.status_code == 422
         assert invalid.json()["error"]["code"] == "invalid_file"
+
+
+def test_image_to_pdf_layout_presets_preserve_fit_and_defaults(settings, jpeg_bytes):
+    wide = BytesIO()
+    Image.new("RGB", (16, 12), (220, 30, 30)).save(wide, format="PNG", dpi=(72, 72))
+    wide_bytes = wide.getvalue()
+
+    small = BytesIO()
+    Image.new("RGB", (10, 20), (30, 180, 30)).save(small, format="PNG", dpi=(72, 72))
+    small_bytes = small.getvalue()
+
+    huge = BytesIO()
+    Image.new("RGB", (20_000, 1), (30, 30, 180)).save(huge, format="PNG")
+    huge_bytes = huge.getvalue()
+
+    def make_pdf(client, settings, entries, options):
+        created = client.post(
+            "/api/jobs",
+            data={"operation": "image.to_pdf", "options": json.dumps(options)},
+            files=[("files", entry) for entry in entries],
+        )
+        assert created.status_code == 202
+        assert process_one_job(settings)
+        return client.get(f"/api/jobs/{created.json()['job_id']}/download").content
+
+    def submit(entries, options):
+        return make_pdf(client, settings, entries, options)
+
+    with TestClient(create_app(settings)) as client:
+        omitted = submit([("wide.png", wide_bytes, "image/png")], {})
+        explicit_defaults = submit(
+            [("wide.png", wide_bytes, "image/png")],
+            {"page_size": "a4", "orientation": "auto", "margin": "standard"},
+        )
+        with (
+            pymupdf.open(stream=omitted, filetype="pdf") as old_default,
+            pymupdf.open(stream=explicit_defaults, filetype="pdf") as explicit_default,
+        ):
+            assert tuple(old_default[0].rect) == pytest.approx(tuple(explicit_default[0].rect))
+            assert tuple(_image_rect_on_page(old_default[0])) == pytest.approx(
+                tuple(_image_rect_on_page(explicit_default[0]))
+            )
+            assert old_default[0].rect.width == 842
+            assert old_default[0].rect.height == 595
+            default_rect = _image_rect_on_page(old_default[0])
+            assert default_rect.y0 == pytest.approx(28.35, abs=1e-3)
+            assert default_rect.width / default_rect.height == pytest.approx(16 / 12)
+            assert default_rect.x0 + default_rect.x1 == pytest.approx(old_default[0].rect.width)
+
+        letter = submit(
+            [("wide.png", wide_bytes, "image/png")],
+            {"page_size": "letter", "orientation": "portrait", "margin": "none"},
+        )
+        with pymupdf.open(stream=letter, filetype="pdf") as document:
+            page = document[0]
+            rectangle = _image_rect_on_page(page)
+            assert (page.rect.width, page.rect.height) == (612, 792)
+            assert rectangle.width / rectangle.height == pytest.approx(16 / 12)
+            assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+            assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+
+        image_pages = submit(
+            [
+                ("wide.png", wide_bytes, "image/png"),
+                ("small.png", small_bytes, "image/png"),
+            ],
+            {
+                "page_size": "image",
+                "orientation": "auto",
+                "margin": "standard",
+                "rotations": [90, 0],
+            },
+        )
+        with pymupdf.open(stream=image_pages, filetype="pdf") as document:
+            assert document.page_count == 2
+            first, second = document[0], document[1]
+            assert (first.rect.width, first.rect.height) == pytest.approx((12, 16))
+            assert (second.rect.width, second.rect.height) == pytest.approx((10, 20))
+            for page in (first, second):
+                rectangle = _image_rect_on_page(page)
+                margin = min(28.35, min(page.rect.width, page.rect.height) / 4)
+                assert rectangle.x0 >= margin - 1e-5
+                assert rectangle.y0 >= margin - 1e-5
+                assert rectangle.x1 <= page.rect.width - margin + 1e-5
+                assert rectangle.y1 <= page.rect.height - margin + 1e-5
+                assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+                assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+            first_rect = _image_rect_on_page(first)
+            assert first_rect.width / first_rect.height == pytest.approx(12 / 16)
+            second_rect = _image_rect_on_page(second)
+            assert second_rect.width / second_rect.height == pytest.approx(10 / 20)
+
+        forced_image_orientation = submit(
+            [("wide.png", wide_bytes, "image/png")],
+            {"page_size": "image", "orientation": "portrait", "margin": "none"},
+        )
+        with pymupdf.open(stream=forced_image_orientation, filetype="pdf") as document:
+            page = document[0]
+            rectangle = _image_rect_on_page(page)
+            assert (page.rect.width, page.rect.height) == pytest.approx((12, 16))
+            assert rectangle.width / rectangle.height == pytest.approx(16 / 12)
+            assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+            assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+
+        capped = submit(
+            [("panorama.png", huge_bytes, "image/png")],
+            {"page_size": "image", "orientation": "auto", "margin": "none"},
+        )
+        with pymupdf.open(stream=capped, filetype="pdf") as document:
+            page = document[0]
+            rectangle = _image_rect_on_page(page)
+            assert max(page.rect.width, page.rect.height) == pytest.approx(14_400)
+            assert min(page.rect.width, page.rect.height) == pytest.approx(3)
+            assert rectangle.width / rectangle.height == pytest.approx(20_000)
+            assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+            assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+
+
+def test_image_to_pdf_rejects_invalid_layout_options_before_queueing(settings, jpeg_bytes):
+    invalid_options = [
+        {"page_size": "custom"},
+        {"page_size": None},
+        {"orientation": 0},
+        {"margin": "bleed"},
+        {"unknown": True},
+    ]
+    with TestClient(create_app(settings)) as client:
+        for options in invalid_options:
+            response = client.post(
+                "/api/jobs",
+                data={"operation": "image.to_pdf", "options": json.dumps(options)},
+                files=_multipart("page.jpg", jpeg_bytes),
+            )
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "invalid_options"
+        with sqlite3.connect(settings.database_path) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
 
 
 def test_scan_to_pdf_page_is_available(settings):
