@@ -25,6 +25,18 @@ def _multipart(filename: str, content: bytes, content_type: str = "image/jpeg"):
     return {"files": (filename, content, content_type)}
 
 
+def _encrypted_pdf(text: str, password: str) -> bytes:
+    document = pymupdf.open()
+    document.new_page().insert_text((20, 40), text)
+    source = document.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        owner_pw=f"owner-{password}",
+        user_pw=password,
+    )
+    document.close()
+    return source
+
+
 def test_extract_images_deduplicates_and_preserves_transparency(settings, pdf_bytes):
     image = BytesIO()
     Image.new("RGBA", (8, 8), (255, 0, 0, 80)).save(image, format="PNG")
@@ -787,6 +799,151 @@ def test_password_protection_and_unlock_do_not_store_password_in_job_options(
         assert password not in caplog.text
 
 
+def test_web_startup_removes_legacy_password_sidecars(settings):
+    settings.prepare()
+    job_id = "5aa57bb1-c66a-463f-938d-c229e83c1729"
+    job_dir = settings.jobs_dir / job_id
+    job_dir.mkdir()
+    sidecar = job_dir / "secret"
+    sidecar.write_text("legacy-password", encoding="utf-8")
+
+    with TestClient(create_app(settings)):
+        assert not sidecar.exists()
+
+
+@pytest.mark.parametrize(
+    "password,code",
+    [(None, "pdf_password_required"), ("wrong-password", "pdf_password_invalid")],
+)
+def test_merge_rejects_missing_or_invalid_pdf_password_before_queueing(settings, password, code):
+    protected = _encrypted_pdf("Protected source", "correct-password")
+    multipart = [
+        ("files", ("first.pdf", protected, "application/pdf")),
+        ("files", ("second.pdf", protected, "application/pdf")),
+    ]
+    if password is not None:
+        multipart.extend(
+            [
+                ("pdf_passwords", (None, password)),
+                ("pdf_passwords", (None, "correct-password")),
+            ]
+        )
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.merge"},
+            files=multipart,
+        )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == code
+    assert response.json()["error"]["filename"] == "first.pdf"
+    assert response.json()["error"]["file_index"] == 0
+
+
+def test_merge_reports_the_second_file_when_its_password_is_wrong(settings, pdf_bytes):
+    protected = _encrypted_pdf("Protected second source", "correct-password")
+    multipart = [
+        ("files", ("first.pdf", pdf_bytes, "application/pdf")),
+        ("files", ("second.pdf", protected, "application/pdf")),
+        ("pdf_passwords", (None, "")),
+        ("pdf_passwords", (None, "wrong-password")),
+    ]
+    with TestClient(create_app(settings)) as client:
+        response = client.post("/api/jobs", data={"operation": "pdf.merge"}, files=multipart)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "pdf_password_invalid"
+    assert response.json()["error"]["filename"] == "second.pdf"
+    assert response.json()["error"]["file_index"] == 1
+
+
+@pytest.mark.parametrize("operation", ["pdf.merge", "pdf.organize"])
+def test_multi_source_pdf_workflows_use_each_input_password_and_keep_it_ephemeral(
+    settings, operation, caplog
+):
+    first_password = "first-file-password"
+    second_password = "second-file-password"
+    first = _encrypted_pdf("First protected page", first_password)
+    second = _encrypted_pdf("Second protected page", second_password)
+    multipart = [
+        ("files", ("first.pdf", first, "application/pdf")),
+        ("files", ("second.pdf", second, "application/pdf")),
+        ("pdf_passwords", (None, first_password)),
+        ("pdf_passwords", (None, second_password)),
+    ]
+    data = {"operation": operation}
+    if operation == "pdf.organize":
+        data["options"] = json.dumps({"pages": [[1, 1], [2, 1]]})
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post("/api/jobs", data=data, files=multipart)
+        assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+        with sqlite3.connect(settings.database_path) as connection:
+            options = connection.execute(
+                "SELECT options_json FROM conversion_jobs WHERE id = ?", (job_id,)
+            ).fetchone()[0]
+        assert first_password not in options
+        assert second_password not in options
+        assert not (settings.jobs_dir / job_id / "secret").exists()
+        assert process_one_job(settings)
+        downloaded = client.get(submitted.json()["status_url"] + "/download")
+        assert downloaded.status_code == 200
+        with pymupdf.open(stream=downloaded.content, filetype="pdf") as result:
+            assert [page.get_text().strip() for page in result] == [
+                "First protected page",
+                "Second protected page",
+            ]
+        assert client.app.state.credential_broker._take(job_id) is None
+    assert first_password not in caplog.text
+    assert second_password not in caplog.text
+
+
+def test_merge_accepts_mixed_unencrypted_and_password_protected_sources(settings, pdf_bytes):
+    password = "only-second-file-password"
+    protected = _encrypted_pdf("Protected second page", password)
+    multipart = [
+        ("files", ("plain.pdf", pdf_bytes, "application/pdf")),
+        ("files", ("protected.pdf", protected, "application/pdf")),
+        ("pdf_passwords", (None, "")),
+        ("pdf_passwords", (None, password)),
+    ]
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post("/api/jobs", data={"operation": "pdf.merge"}, files=multipart)
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        downloaded = client.get(submitted.json()["status_url"] + "/download")
+        with pymupdf.open(stream=downloaded.content, filetype="pdf") as result:
+            assert [page.get_text().strip() for page in result] == [
+                "Test page 1",
+                "Test page 2",
+                "Protected second page",
+            ]
+
+
+def test_split_pdf_accepts_password_and_returns_unencrypted_pages(settings):
+    password = "split-password"
+    protected = _encrypted_pdf("Protected split page", password)
+    multipart = [
+        ("files", ("protected.pdf", protected, "application/pdf")),
+        ("pdf_passwords", (None, password)),
+    ]
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.split", "options": '{"ranges":"1"}'},
+            files=multipart,
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        downloaded = client.get(submitted.json()["status_url"] + "/download")
+        with ZipFile(BytesIO(downloaded.content)) as archive:
+            assert archive.namelist() == ["protected-part-1.pdf"]
+            with pymupdf.open(stream=archive.read(archive.namelist()[0]), filetype="pdf") as result:
+                assert not result.needs_pass
+                assert result[0].get_text().strip() == "Protected split page"
+
+
 def test_visual_signature_adds_an_image_to_selected_page(settings, pdf_bytes, jpeg_bytes):
     options = {"kind": "image", "page": 2, "rectangle": [0.1, 0.1, 0.9, 0.7], "color": "#000000"}
     uploads = [
@@ -845,6 +1002,28 @@ def test_password_job_recovers_after_interruption(settings, pdf_bytes):
         assert process_one_job(settings)
         assert not (settings.jobs_dir / job_id / "secret").exists()
         assert client.get(submitted.json()["status_url"]).json()["state"] == "succeeded"
+
+
+def test_password_job_fails_safely_after_web_broker_restart(settings, pdf_bytes):
+    password = "restart-only-secret"
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.protect", "password": password},
+            files=_multipart("source.pdf", pdf_bytes, "application/pdf"),
+        )
+        assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+        assert claim_next_job(settings.database_path)["id"] == job_id
+
+    assert recover_interrupted_jobs(settings) == 1
+    with TestClient(create_app(settings)) as client:
+        assert process_one_job(settings)
+        state = client.get(submitted.json()["status_url"]).json()
+        assert state["state"] == "failed"
+        assert state["error"]["code"] == "credential_handoff_expired"
+        assert password not in json.dumps(state)
+        assert not (settings.jobs_dir / job_id / "secret").exists()
 
 
 def test_redaction_removes_content_and_keeps_other_page_text(settings):

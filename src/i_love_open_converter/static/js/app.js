@@ -67,6 +67,9 @@ const messages = {
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
     conversionFailed: "A conversão falhou. Verifique o arquivo e tente novamente.",
+    pdfPasswordLabel: "Senha do PDF (se protegido)", pdfPasswordRequired: "Informe a senha do PDF e tente novamente.",
+    pdfPasswordInvalid: "A senha informada não foi aceita. Confira e tente novamente.",
+    credentialHandoffExpired: "As senhas temporárias expiraram. Envie os arquivos novamente para continuar.",
   },
   en: {
     localBadge: "100% local", languageLabel: "Language", brandHome: "I Love Open Converter — home", quickNavLabel: "Tool shortcuts",
@@ -138,6 +141,9 @@ const messages = {
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
     conversionFailed: "Conversion failed. Check the file and try again.",
+    pdfPasswordLabel: "PDF password (if protected)", pdfPasswordRequired: "Enter the PDF password and try again.",
+    pdfPasswordInvalid: "The password was not accepted. Check it and try again.",
+    credentialHandoffExpired: "Temporary passwords expired. Upload the files again to continue.",
   },
 };
 
@@ -218,6 +224,7 @@ let imageCropAspectRatio = NaN;
 let previewObjectUrls = [];
 let appendNextSelection = false;
 let activeCategory = "all";
+const pdfPasswordByFile = new WeakMap();
 const languageSelect = document.querySelector("#language");
 let currentFiles = [];
 let currentOperation = "image.convert";
@@ -362,6 +369,11 @@ function selectTool(operation, userInitiated = false) {
   if (!operationTitles[operation]) operation = "image.convert";
   if (converterPanel) converterPanel.hidden = false;
   if (currentOperation !== operation) {
+    selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+      const file = currentFiles[Number(input.dataset.pdfPasswordIndex)];
+      if (file) pdfPasswordByFile.set(file, "");
+      input.value = "";
+    });
     clearInterval(pollTimer);
     jobStatus.hidden = true;
     jobResult.hidden = true;
@@ -614,7 +626,7 @@ function createSheetPlaceholder(file) {
 
 function bindFileCardDrag(item, fromIndex) {
   item.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || event.target.closest("button")) return;
+    if (event.button !== 0 || event.target.closest("button, input, label")) return;
     if (event.pointerType === "mouse") event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
@@ -748,6 +760,10 @@ function showFiles(files) {
     formError.hidden = false;
     return;
   }
+  selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+    const previousFile = currentFiles[Number(input.dataset.pdfPasswordIndex)];
+    if (previousFile) pdfPasswordByFile.set(previousFile, input.value);
+  });
   revokePreviewUrls();
   currentFiles = incoming;
   if (currentOperation === "image.blur_regions") void loadBlurRegionPreview();
@@ -810,6 +826,23 @@ function showFiles(files) {
         ? `#${index + 1} · ${formatBytes(file.size || 0)}`
         : formatBytes(file.size || 0);
       meta.append(name, sizeSub);
+
+      if (["pdf.merge", "pdf.split"].includes(currentOperation)) {
+        const passwordLabel = document.createElement("label");
+        passwordLabel.className = "file-password-field";
+        passwordLabel.textContent = t("pdfPasswordLabel");
+        const passwordInput = document.createElement("input");
+        passwordInput.type = "password";
+        passwordInput.autocomplete = "off";
+        passwordInput.spellcheck = false;
+        passwordInput.maxLength = 1024;
+        passwordInput.dataset.pdfPasswordIndex = String(index);
+        passwordInput.setAttribute("aria-label", `${t("pdfPasswordLabel")}: ${file.name}`);
+        passwordInput.value = pdfPasswordByFile.get(file) || "";
+        passwordInput.addEventListener("input", () => pdfPasswordByFile.set(file, passwordInput.value));
+        passwordLabel.append(passwordInput);
+        meta.append(passwordLabel);
+      }
 
       item.append(previewBox, meta);
 
@@ -1044,7 +1077,7 @@ function clearError() {
   formError.textContent = "";
 }
 
-function showError(key) {
+function showError(key, passwordFileIndex = null) {
   currentErrorKey = key;
   currentStatusKey = null;
   clearInterval(pollTimer);
@@ -1055,6 +1088,9 @@ function showError(key) {
   resetButton.hidden = false;
   formError.hidden = true;
   submitButton.disabled = false;
+  if (Number.isInteger(passwordFileIndex)) {
+    selectedName.querySelector(`[data-pdf-password-index="${passwordFileIndex}"]`)?.focus();
+  }
 }
 
 function apiErrorKey(code) {
@@ -1065,6 +1101,8 @@ function apiErrorKey(code) {
     crop_out_of_bounds: "cropOutOfBounds", no_plates_detected: "noPlatesDetected",
     svg_unavailable: "svgUnavailable", psd_unavailable: "psdUnavailable",
     heic_unavailable: "heicUnavailable", raw_unavailable: "rawUnavailable", image_too_large: "heicTooLarge", raw_image_too_large: "rawTooLarge",
+    pdf_password_required: "pdfPasswordRequired", pdf_password_invalid: "pdfPasswordInvalid",
+    credential_handoff_expired: "credentialHandoffExpired",
   };
   return codes[code] || "genericError";
 }
@@ -1378,7 +1416,7 @@ async function pollJob(statusUrl) {
       return;
     }
     if (payload.state === "failed") {
-      showError(apiErrorKey(payload.error?.code));
+      showError(apiErrorKey(payload.error?.code), payload.error?.file_index);
       return;
     }
     if (payload.state === "succeeded") {
@@ -1568,6 +1606,11 @@ form.addEventListener("submit", async (event) => {
   body.append("operation", currentOperation);
   body.append("options", JSON.stringify(options));
   currentFiles.forEach((file) => body.append("files", file, file.name));
+  if (["pdf.merge", "pdf.split"].includes(currentOperation)) {
+    selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+      body.append("pdf_passwords", input.value);
+    });
+  }
   if (currentOperation === "image.watermark" && watermarkKind.value === "image" && watermarkImage.files[0]) {
     const overlay = watermarkImage.files[0];
     body.append("watermark_image", overlay, overlay.name);
@@ -1577,12 +1620,18 @@ form.addEventListener("submit", async (event) => {
     const payload = await response.json();
     if (!response.ok) {
       const error = new Error(payload.error?.code || "genericError");
+      error.fileIndex = payload.error?.file_index;
       throw error;
     }
+    selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+      input.value = "";
+      const file = currentFiles[Number(input.dataset.pdfPasswordIndex)];
+      if (file) pdfPasswordByFile.set(file, "");
+    });
     pollTimer = setInterval(() => pollJob(payload.status_url), 1000);
     await pollJob(payload.status_url);
   } catch (error) {
-    showError(apiErrorKey(error.message));
+    showError(apiErrorKey(error.message), error.fileIndex);
   }
 });
 
@@ -1590,6 +1639,8 @@ resetButton.addEventListener("click", () => {
   clearInterval(pollTimer);
   form.reset();
   fileInput.value = "";
+  currentFiles.forEach((file) => pdfPasswordByFile.set(file, ""));
+  selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => { input.value = ""; });
   showFiles([]);
   jobStatus.hidden = true;
   currentStatusKey = null;

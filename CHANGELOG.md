@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Added
+
+- PDF merge, split, and organize now accept password-protected inputs with a separate password for each source. Passwords are checked before queueing and handed to the worker once through a short-lived local in-memory broker.
+
 ## [1.4.1] - 2026-12-14
 
 ### Fixed

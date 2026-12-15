@@ -131,6 +131,55 @@ def test_home_conversion_flow_is_usable_at_360px(
             browser.close()
 
 
+def test_pdf_organize_password_revalidation_preserves_selected_sources_and_pages(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page_requests = []
+
+        def inspect_pdf(route):
+            page_requests.append(route.request.post_data or "")
+            route.fulfill(status=200, json={"page_count": 2})
+
+        page.route("**/api/pdf/pages", inspect_pdf)
+        try:
+            page.goto(f"{base_url}/tools/pdf-organize", wait_until="networkidle")
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#primary").set_input_files(
+                    {"name": "primary.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary").set_input_files(
+                    {"name": "secondary.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            page.locator("#insert-ranges").fill("2")
+            page.locator("#insert-position").fill("2")
+            page.locator("#insert").click()
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).to_contain_text("secondary.pdf")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#primary-password").fill("updated-primary-password")
+                page.locator("#primary-password").press("Tab")
+            assert (
+                page.locator("#secondary").evaluate("input => input.files[0]?.name")
+                == "secondary.pdf"
+            )
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).to_contain_text("secondary.pdf")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary-password").fill("updated-secondary-password")
+                page.locator("#secondary-password").press("Tab")
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).to_contain_text("secondary.pdf")
+            assert len(page_requests) == 4
+            assert "updated-primary-password" in page_requests[2]
+            assert "updated-secondary-password" in page_requests[3]
+        finally:
+            browser.close()
+
+
 def test_home_shows_neutral_chooser_and_starter_actions(settings):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()

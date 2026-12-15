@@ -268,6 +268,8 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-forms.html", "new-type"): {"pdf.forms"},
     ("pdf-organize.html", "insert-ranges"): {"pdf.organize"},
     ("pdf-organize.html", "insert-position"): {"pdf.organize"},
+    ("pdf-organize.html", "primary-password"): {"pdf.organize"},
+    ("pdf-organize.html", "secondary-password"): {"pdf.organize"},
     ("pdf-password.html", "password"): {"pdf.protect", "pdf.unlock"},
     ("pdf-redact.html", "left"): {"pdf.redact"},
     ("pdf-redact.html", "top"): {"pdf.redact"},
@@ -352,8 +354,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "37ca34df117d9daabf448bd5c5073bd5b3e95435ca7adf4beaee9d92cdfa8c8b",
-    "README.pt-BR.md": "db327836c3520f77d8b1a552dda9ec08495c703041babad13145ae209456ae0a",
+    "README.md": "03680cbedc2c69813bbc0ba357571568e363e3fed387c10bb3e50012208cbd3c",
+    "README.pt-BR.md": "7272e643e9df2cf401bea6cfad4e4d74620f391c015b094a45fd5380f66a8763",
 }
 
 PDF_TOOL_ROUTES = {

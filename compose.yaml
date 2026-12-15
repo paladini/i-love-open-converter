@@ -7,6 +7,7 @@ services:
       - "${APP_PORT:-8080}:8080"
     environment: &app-environment
       DATA_DIR: /data
+      PDF_CREDENTIAL_SOCKET: /run/i-love-open-converter/secret.sock
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-100}
       MAX_TOTAL_UPLOAD_MB: ${MAX_TOTAL_UPLOAD_MB:-500}
       MAX_FILES_PER_JOB: ${MAX_FILES_PER_JOB:-10}
@@ -16,6 +17,7 @@ services:
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./data:/data
+      - pdf_credential_ipc:/run/i-love-open-converter
     user: "${PUID:-1000}:${PGID:-1000}"
     cap_drop:
       - ALL
@@ -50,6 +52,7 @@ services:
       OFFICE_NETWORK_ISOLATED: "1"
     volumes:
       - ./data:/data
+      - pdf_credential_ipc:/run/i-love-open-converter
     user: "${PUID:-1000}:${PGID:-1000}"
     cap_drop:
       - ALL
@@ -58,3 +61,11 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+volumes:
+  pdf_credential_ipc:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,uid=${PUID:-1000},gid=${PGID:-1000},mode=0700"

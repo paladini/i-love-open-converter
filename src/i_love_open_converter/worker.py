@@ -17,7 +17,7 @@ from .database import (
     mark_succeeded,
     requeue_interrupted_jobs,
 )
-from .files import safe_stem
+from .files import safe_filename, safe_stem
 from .heic_ops import (
     HeicConversionError,
     HeicImageTooLargeError,
@@ -46,6 +46,7 @@ from .pdf_ops import (
     NoEmbeddedImagesError,
     NoSpreadsheetDataError,
     NoSummaryTextError,
+    PdfPasswordError,
     PowerPointConversionError,
     PowerPointUnavailableError,
     SummaryLimitError,
@@ -72,6 +73,12 @@ from .raw_ops import (
     RawUnavailableError,
     convert_raw_to_jpeg,
 )
+from .secret_broker import (
+    CredentialBrokerError,
+    credential_socket_path,
+    remove_legacy_password_sidecars,
+    request_credentials,
+)
 from .svg_ops import (
     InvalidSvgError,
     SvgConversionError,
@@ -80,6 +87,10 @@ from .svg_ops import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class CredentialHandoffExpired(Exception):
+    """The in-memory password for an existing PDF password operation is gone."""
 
 
 def process_one_job(settings: Settings) -> bool:
@@ -252,13 +263,32 @@ def process_one_job(settings: Settings) -> bool:
                     raise InvalidPdfError
                 sources.append((source, artifact["name"]))
             output_dir = job_dir / "output"
-            secret = (
-                (job_dir / "secret").read_text(encoding="utf-8")
-                if job["operation"] in {"pdf.protect", "pdf.unlock"}
-                else None
-            )
+            operation = job["operation"]
+            credentials = None
+            if operation in {
+                "pdf.merge",
+                "pdf.split",
+                "pdf.organize",
+                "pdf.protect",
+                "pdf.unlock",
+            }:
+                try:
+                    credentials = request_credentials(
+                        credential_socket_path(settings.data_dir), job_id
+                    )
+                except CredentialBrokerError:
+                    credentials = None
+            if operation in {"pdf.protect", "pdf.unlock"} and not credentials:
+                raise CredentialHandoffExpired
+            secret = credentials.get("password") if credentials else None
+            pdf_passwords = credentials.get("pdf_passwords") if credentials else None
             paths, content_type = process_pdf(
-                job["operation"], sources, job["options"], output_dir, secret
+                operation,
+                sources,
+                job["options"],
+                output_dir,
+                secret,
+                pdf_passwords,
             )
             if len(paths) > 1 or job["operation"] in {
                 "pdf.split",
@@ -658,6 +688,32 @@ def process_one_job(settings: Settings) -> bool:
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
+    except CredentialHandoffExpired:
+        mark_failed(
+            settings.database_path,
+            job_id,
+            "credential_handoff_expired",
+            "A senha temporária expirou. Envie o arquivo e a senha novamente.",
+            settings.job_retention_hours,
+        )
+        shutil.rmtree(job_dir / "output", ignore_errors=True)
+    except PdfPasswordError as exc:
+        filename = safe_filename(exc.filename or "document.pdf")
+        if exc.code == "pdf_password_invalid":
+            message = (
+                f'A senha do arquivo "{filename}" não foi aceita. '
+                "Confira a senha e envie novamente."
+            )
+        else:
+            message = f'Informe a senha do arquivo "{filename}" e envie o PDF novamente.'
+        mark_failed(
+            settings.database_path,
+            job_id,
+            exc.code,
+            message,
+            settings.job_retention_hours,
+        )
+        shutil.rmtree(job_dir / "output", ignore_errors=True)
     except InvalidPdfError:
         mark_failed(
             settings.database_path,
@@ -680,12 +736,6 @@ def process_one_job(settings: Settings) -> bool:
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
-    finally:
-        if job["operation"] in {"pdf.protect", "pdf.unlock"}:
-            try:
-                (job_dir / "secret").unlink(missing_ok=True)
-            except OSError:
-                logger.error("Could not remove temporary secret for job %s", job_id)
     return True
 
 
@@ -732,6 +782,7 @@ def main() -> None:
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
     settings = get_settings()
     settings.prepare()
+    remove_legacy_password_sidecars(settings.jobs_dir)
     initialize(settings.database_path)
     recovered = recover_interrupted_jobs(settings)
     if recovered:

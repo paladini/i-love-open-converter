@@ -1,5 +1,7 @@
 const primary = document.querySelector('#primary');
 const secondary = document.querySelector('#secondary');
+const primaryPassword = document.querySelector('#primary-password');
+const secondaryPassword = document.querySelector('#secondary-password');
 const editor = document.querySelector('#editor');
 const list = document.querySelector('#pages');
 const message = document.querySelector('#message');
@@ -10,7 +12,8 @@ let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 
 let pages = [];
 let files = [];
 let revision = 0, secondaryCount = 0;
-const words = { 'pt-BR': {page:'Página',up:'Subir',down:'Descer',remove:'Remover',loading:'Lendo PDF…',error:'Não foi possível ler ou processar o PDF. Confira os arquivos e tente novamente.',empty:'Mantenha pelo menos uma página.',queued:'Processando…',done:'Seu PDF está pronto.'}, en:{page:'Page',up:'Move up',down:'Move down',remove:'Remove',loading:'Reading PDF…',error:'Could not read or process the PDF. Check your files and try again.',empty:'Keep at least one page.',queued:'Processing…',done:'Your PDF is ready.'} };
+let selectedPrimaryFile = null, selectedSecondaryFile = null;
+const words = { 'pt-BR': {page:'Página',up:'Subir',down:'Descer',remove:'Remover',loading:'Lendo PDF…',error:'Não foi possível ler ou processar o PDF. Confira os arquivos e tente novamente.',passwordRequired:'Informe a senha deste PDF.',passwordInvalid:'A senha informada não foi aceita. Confira e tente novamente.',handoffExpired:'A senha temporária expirou. Envie os arquivos novamente para continuar.',empty:'Mantenha pelo menos uma página.',queued:'Processando…',done:'Seu PDF está pronto.'}, en:{page:'Page',up:'Move up',down:'Move down',remove:'Remove',loading:'Reading PDF…',error:'Could not read or process the PDF. Check your files and try again.',passwordRequired:'Enter this PDF password.',passwordInvalid:'The password was not accepted. Check it and try again.',handoffExpired:'The temporary password expired. Upload the files again to continue.',empty:'Keep at least one page.',queued:'Processing…',done:'Your PDF is ready.'} };
 function localize() {
   language.value = lang; document.documentElement.lang = lang;
   document.querySelectorAll('[data-pt][data-en]').forEach(el => { el.textContent = lang === 'en' ? el.dataset.en : el.dataset.pt; });
@@ -41,24 +44,28 @@ function render() {
     list.append(li);
   });
 }
-async function addFile(file, isPrimary) {
+async function addFile(file, isPrimary, preserve = false) {
   const current = ++revision;
-  if (isPrimary) { files = []; pages = []; secondary.value = ''; secondaryCount = 0; document.querySelector('#insert-options').hidden = true; editor.hidden = true; render(); }
+  if (isPrimary && !preserve) { files = []; pages = []; secondary.value = ''; secondaryPassword.value = ''; selectedSecondaryFile = null; secondaryCount = 0; document.querySelector('#insert-options').hidden = true; editor.hidden = true; render(); }
   if (!file) return;
   message.textContent = words[lang].loading; submit.disabled = true; download.hidden = true;
-  const body = new FormData(); body.append('files',file);
+  const body = new FormData(); body.append('files',file); body.append('password',(isPrimary ? primaryPassword : secondaryPassword).value);
   try {
     const response = await fetch('/api/pdf/pages',{method:'POST',body}); const result = await response.json();
-    if (!response.ok) throw new Error();
+    if (!response.ok) {const error = new Error(result.error?.code || 'invalid_file'); error.fileIndex = result.error?.file_index; throw error;}
     if (current !== revision) return;
-    if (isPrimary) {files.push(file); for (let n=1;n<=result.page_count;n++) pages.push([1,n]);}
+    if (isPrimary && preserve && files[0]) files[0] = file;
+    else if (isPrimary) {files = [file]; for (let n=1;n<=result.page_count;n++) pages.push([1,n]);}
+    else if (preserve && files[1]) {files[1] = file; secondaryCount = result.page_count;}
     else {pages = pages.filter(p => p[0] === 1); files = [files[0],file]; secondaryCount = result.page_count; document.querySelector('#insert-ranges').value = secondaryCount === 1 ? '1' : `1-${secondaryCount}`; document.querySelector('#insert-position').value = pages.length + 1; document.querySelector('#insert-options').hidden = false;}
     editor.hidden = false; message.textContent = ''; render();
-  } catch { if (current === revision) { message.textContent = words[lang].error; if (!isPrimary) secondary.value = ''; } }
+  } catch (error) { if (current === revision) { message.textContent = error.message === 'pdf_password_required' ? words[lang].passwordRequired : error.message === 'pdf_password_invalid' ? words[lang].passwordInvalid : words[lang].error; (isPrimary ? primaryPassword : secondaryPassword).focus(); } }
   finally { if (current === revision) submit.disabled = false; }
 }
-primary.addEventListener('change', () => addFile(primary.files[0],true));
-secondary.addEventListener('change', () => addFile(secondary.files[0],false));
+primary.addEventListener('change', () => {const file = primary.files[0] || null; if (selectedPrimaryFile && file !== selectedPrimaryFile) primaryPassword.value = ''; selectedPrimaryFile = file; addFile(file,true);});
+secondary.addEventListener('change', () => {const file = secondary.files[0] || null; if (selectedSecondaryFile && file !== selectedSecondaryFile) secondaryPassword.value = ''; selectedSecondaryFile = file; addFile(file,false);});
+primaryPassword.addEventListener('change', () => {if (primary.files[0]) addFile(primary.files[0],true,true);});
+secondaryPassword.addEventListener('change', () => {if (secondary.files[0]) addFile(secondary.files[0],false,true);});
 document.querySelector('#insert').addEventListener('click', () => {
   const base = pages.filter(item => item[0] === 1), position = Number(document.querySelector('#insert-position').value), selected = [], used = new Set();
   const parts = document.querySelector('#insert-ranges').value.split(',');
@@ -68,13 +75,14 @@ document.querySelector('#insert').addEventListener('click', () => {
 });
 submit.addEventListener('click', async () => {
   if (!pages.length) { message.textContent = words[lang].empty; return; }
-  const body = new FormData(); body.append('operation','pdf.organize'); body.append('options',JSON.stringify({pages})); files.forEach(file => body.append('files',file));
+  const body = new FormData(); body.append('operation','pdf.organize'); body.append('options',JSON.stringify({pages})); files.forEach(file => body.append('files',file)); files.forEach((_, index) => body.append('pdf_passwords',(index === 0 ? primaryPassword : secondaryPassword).value));
   submit.disabled = true; primary.disabled = true; secondary.disabled = true; language.disabled = true; document.querySelectorAll('#insert-options input,#insert-options button').forEach(el => {el.disabled = true;});
   list.querySelectorAll('button').forEach(button => { button.disabled = true; });
   download.hidden = true; message.textContent = words[lang].queued;
   try {
-    const response = await fetch('/api/jobs',{method:'POST',body}); const job = await response.json(); if (!response.ok) throw new Error();
-    while (true) { await new Promise(resolve => setTimeout(resolve,800)); const result = await fetch(job.status_url); const state = await result.json(); if (!result.ok || state.state === 'failed') throw new Error(); if (state.state === 'succeeded') { download.href = state.download_url; download.hidden = false; message.textContent = words[lang].done; break; } }
-  } catch { message.textContent = words[lang].error; } finally { submit.disabled = false; primary.disabled = false; secondary.disabled = false; language.disabled = false; document.querySelectorAll('#insert-options input,#insert-options button').forEach(el => {el.disabled = false;}); render(); }
+    const response = await fetch('/api/jobs',{method:'POST',body}); const job = await response.json(); if (!response.ok) {const error = new Error(job.error?.code || 'invalid_file'); error.fileIndex = job.error?.file_index; throw error;}
+    primaryPassword.value = ''; secondaryPassword.value = '';
+    while (true) { await new Promise(resolve => setTimeout(resolve,800)); const result = await fetch(job.status_url); const state = await result.json(); if (!result.ok) throw new Error(); if (state.state === 'failed') {const error = new Error(state.error?.code || 'invalid_file'); throw error;} if (state.state === 'succeeded') { download.href = state.download_url; download.hidden = false; message.textContent = words[lang].done; break; } }
+  } catch (error) { message.textContent = error.message === 'pdf_password_required' ? words[lang].passwordRequired : error.message === 'pdf_password_invalid' ? words[lang].passwordInvalid : error.message === 'credential_handoff_expired' ? words[lang].handoffExpired : words[lang].error; if (error.fileIndex === 1) secondaryPassword.focus(); else if (error.message === 'pdf_password_required' || error.message === 'pdf_password_invalid') primaryPassword.focus(); } finally { submit.disabled = false; primary.disabled = false; secondary.disabled = false; language.disabled = false; document.querySelectorAll('#insert-options input,#insert-options button').forEach(el => {el.disabled = false;}); render(); }
 });
 localize();
