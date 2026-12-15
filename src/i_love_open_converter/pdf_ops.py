@@ -1133,9 +1133,7 @@ def process_pdf(
         except InvalidPdfError:
             raise PdfSignatureError("signature_pdf_invalid") from None
         report = output_dir / "signature-report.json"
-        verify_pdf_signatures(
-            sources[0][0], report, str(options.get("language", "en"))
-        )
+        verify_pdf_signatures(sources[0][0], report, str(options.get("language", "en")))
         return [report], "application/json"
     if operation == "pdf.summary":
         if len(sources) != 1:

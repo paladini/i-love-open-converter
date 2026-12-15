@@ -148,9 +148,7 @@ def _signature_error_message(code: str, language: str) -> str:
             else "The certificate is not valid yet."
         ),
         "certificate_expired": (
-            "O certificado expirou."
-            if language == "pt-BR"
-            else "The certificate has expired."
+            "O certificado expirou." if language == "pt-BR" else "The certificate has expired."
         ),
         "certificate_key_usage_invalid": (
             "O certificado não permite assinatura digital de documentos."
@@ -409,11 +407,15 @@ def process_one_job(settings: Settings) -> bool:
                     )
                 except CredentialBrokerError:
                     credentials = None
-            if operation in {
-                "pdf.protect",
-                "pdf.unlock",
-                "pdf.sign_certificate",
-            } and not credentials:
+            if (
+                operation
+                in {
+                    "pdf.protect",
+                    "pdf.unlock",
+                    "pdf.sign_certificate",
+                }
+                and not credentials
+            ):
                 raise CredentialHandoffExpired
             secret = credentials.get("password") if credentials else None
             pdf_passwords = credentials.get("pdf_passwords") if credentials else None

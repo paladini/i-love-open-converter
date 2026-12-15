@@ -128,6 +128,8 @@ def _restrict_certificate_file_acl(path: Path) -> None:
         text=True,
         timeout=5,
     )
+
+
 PDF_COMING_SOON = [
     ("PDF para PDF/A", "PDF to PDF/A", "convert", 20),
 ]
@@ -980,11 +982,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     operation == "pdf.sign_certificate"
                     and (
                         len(files) != 2
-                        or Path(safe_filename(files[0].filename or "document.pdf"))
-                        .suffix.lower()
+                        or Path(safe_filename(files[0].filename or "document.pdf")).suffix.lower()
                         != ".pdf"
-                        or Path(safe_filename(files[1].filename or "certificate.p12"))
-                        .suffix.lower()
+                        or Path(
+                            safe_filename(files[1].filename or "certificate.p12")
+                        ).suffix.lower()
                         not in {".p12", ".pfx"}
                     )
                 )
@@ -2144,9 +2146,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 destination = input_dir / f"{index}_{original_name}"
                 file_size = 0
                 if is_certificate_upload:
-                    descriptor = os.open(
-                        destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
-                    )
+                    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                     if os.name == "nt":
                         os.close(descriptor)
                         try:
@@ -2667,9 +2667,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 {"name": item["name"], "size_bytes": item["size_bytes"]} for item in outputs
             ]
             if job["operation"] in SIGNATURE_REPORT_OPERATIONS:
-                response["signature_report_url"] = (
-                    f"/api/jobs/{normalized_id}/signature-report"
-                )
+                response["signature_report_url"] = f"/api/jobs/{normalized_id}/signature-report"
         return response
 
     @app.get("/api/jobs/{job_id}/signature-report")

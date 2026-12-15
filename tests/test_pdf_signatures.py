@@ -319,17 +319,13 @@ def test_certificate_signing_respects_existing_docmdp_policy(
         else:
             report = client.get(status["signature_report_url"]).json()
             prior = next(
-                item
-                for item in report["signatures"]
-                if item["field_name"] == "certification"
+                item for item in report["signatures"] if item["field_name"] == "certification"
             )
             assert prior["docmdp_status"] == "allowed"
             assert prior["integrity"] == "intact"
 
 
-def test_certificate_signing_fails_closed_when_docmdp_cannot_be_determined(
-    tmp_path, monkeypatch
-):
+def test_certificate_signing_fails_closed_when_docmdp_cannot_be_determined(tmp_path, monkeypatch):
     from pyhanko.sign.fields import MDPPerm
 
     bundle = _certificate_bundle()
@@ -389,9 +385,7 @@ def test_certificate_report_endpoint_is_limited_to_completed_signature_jobs(sett
             files=[("files", ("document.pdf", _pdf_bytes(), "application/pdf"))],
         )
         assert unrelated.status_code == 202
-        unrelated_report = client.get(
-            f"/api/jobs/{unrelated.json()['job_id']}/signature-report"
-        )
+        unrelated_report = client.get(f"/api/jobs/{unrelated.json()['job_id']}/signature-report")
         assert unrelated_report.status_code == 404
 
 

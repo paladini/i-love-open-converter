@@ -42,7 +42,7 @@ def _load_signer(data: bytes, passphrase: str | None):
             parsed = pkcs12.load_key_and_certificates(data, candidate)
             used_passphrase = candidate
             break
-        except (ValueError, TypeError, UnsupportedAlgorithm):
+        except ValueError, TypeError, UnsupportedAlgorithm:
             continue
     if parsed is None:
         raise PdfSignatureError("certificate_password_or_invalid")
@@ -88,9 +88,10 @@ def _load_signer(data: bytes, passphrase: str | None):
         ).value
     except x509.ExtensionNotFound:
         extended_key_usage = None
-    if extended_key_usage is not None and ObjectIdentifier(
-        DOCUMENT_SIGNING_EKU_OID
-    ) not in extended_key_usage:
+    if (
+        extended_key_usage is not None
+        and ObjectIdentifier(DOCUMENT_SIGNING_EKU_OID) not in extended_key_usage
+    ):
         raise PdfSignatureError("certificate_extended_key_usage_invalid")
 
     try:
@@ -235,11 +236,7 @@ def sign_pdf_with_certificate(
                 raise
         report = _signature_report(destination)
         signed_signature = next(
-            (
-                item
-                for item in report["signatures"]
-                if item["field_name"] == signature_field
-            ),
+            (item for item in report["signatures"] if item["field_name"] == signature_field),
             None,
         )
         if (
@@ -270,9 +267,7 @@ def sign_pdf_with_certificate(
         raise PdfSignatureError("signature_processing_failed") from None
 
 
-def verify_pdf_signatures(
-    pdf_path: Path, report_path: Path, language: str = "en"
-) -> None:
+def verify_pdf_signatures(pdf_path: Path, report_path: Path, language: str = "en") -> None:
     try:
         report = _signature_report(pdf_path)
         if not report["signature_count"]:
