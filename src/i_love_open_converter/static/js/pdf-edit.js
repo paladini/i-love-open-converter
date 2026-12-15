@@ -13,6 +13,7 @@ const textWords = {
     allUnsupported: 'Text is present, but this page layout cannot be edited safely.',
     tooMany: 'This page has too many text runs to edit here.',
     signed: 'This PDF has digital signatures. Editing would invalidate them.',
+    signatureStateUnknown: 'The PDF signature state could not be confirmed, so editing is disabled.',
     tagged: 'This PDF has accessibility structure that this editor cannot update safely.',
     blocked: 'This text overlaps other content and cannot be edited safely.',
     fontUnsupported: 'The font cannot add some characters. You can still remove this text.',
@@ -47,6 +48,7 @@ const textWords = {
     allUnsupported: 'Há texto, mas o layout desta página não pode ser editado com segurança.',
     tooMany: 'Esta página contém texto demais para editar aqui.',
     signed: 'Este PDF contém assinaturas digitais. A edição invalidaria essas assinaturas.',
+    signatureStateUnknown: 'Não foi possível confirmar se este PDF contém assinaturas digitais. A edição foi bloqueada.',
     tagged: 'Este PDF contém estrutura de acessibilidade que a edição não pode atualizar com segurança.',
     blocked: 'Este texto se sobrepõe a outro conteúdo e não pode ser editado com segurança.',
     fontUnsupported: 'A fonte não aceita alguns caracteres. Ainda é possível remover este texto.',
@@ -123,6 +125,7 @@ function textErrorMessage(code) {
   if (code === 'pdf_password_required' || code === 'pdf_password_invalid') return lang === 'en' ? 'Unlock this PDF before editing it.' : 'Desbloqueie este PDF antes de editá-lo.';
   if (code === 'invalid_file') return words[lang].error;
   if (code === 'signed_document') return messages.signedJob;
+  if (code === 'signature_state_unknown') return messages.signatureStateUnknown;
   if (code === 'tagged_document') return messages.tagged;
   if (code === 'unsafe_selection') return messages.unsafe;
   if (code === 'stale_selection') return messages.stale;
@@ -135,6 +138,7 @@ function textErrorMessage(code) {
 function runReasonMessage(run) {
   const map = {
     signed_document: textWords[lang].signed,
+    signature_state_unknown: textWords[lang].signatureStateUnknown,
     tagged_document: textWords[lang].tagged,
     overlapping_text: textWords[lang].blocked,
     overlapping_image: textWords[lang].blocked,
@@ -198,6 +202,8 @@ function renderTextRuns() {
     textEditMessage.textContent = textWords[lang].tooMany;
   } else if (allRuns.some(run => run.reason === 'signed_document')) {
     textEditMessage.textContent = textWords[lang].signed;
+  } else if (allRuns.some(run => run.reason === 'signature_state_unknown')) {
+    textEditMessage.textContent = textWords[lang].signatureStateUnknown;
   } else if (allRuns.some(run => run.reason === 'tagged_document')) {
     textEditMessage.textContent = textWords[lang].tagged;
   } else if (!allRuns.some(run => run.can_delete)) {

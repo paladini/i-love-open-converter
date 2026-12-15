@@ -4,10 +4,12 @@ import math
 import re
 import unicodedata
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import pymupdf
+from pyhanko.pdf_utils.reader import PdfFileReader
 
 MAX_PDF_TEXT_EDIT_CHANGES = 50
 MAX_PDF_TEXT_RUNS_PER_PAGE = 500
@@ -73,12 +75,39 @@ def document_has_accessibility_text(document: pymupdf.Document) -> bool:
     return False
 
 
-def document_has_signature_fields(document: pymupdf.Document) -> bool:
-    for page in document:
-        for widget in page.widgets() or ():
-            if widget.field_type == pymupdf.PDF_WIDGET_TYPE_SIGNATURE:
-                return True
-    return False
+def _document_signature_flags(document: pymupdf.Document) -> int:
+    return document.get_sigflags()
+
+
+def _has_embedded_pdf_signatures(document: pymupdf.Document) -> bool:
+    source_name = getattr(document, "name", None)
+    if source_name:
+        source_path = Path(source_name)
+        if source_path.is_file():
+            try:
+                with source_path.open("rb") as source:
+                    return bool(PdfFileReader(source).embedded_signatures)
+            except Exception as exc:
+                raise PdfTextEditError("signature_state_unknown") from exc
+
+    try:
+        with BytesIO(document.tobytes()) as source:
+            return bool(PdfFileReader(source).embedded_signatures)
+    except Exception as exc:
+        raise PdfTextEditError("signature_state_unknown") from exc
+
+
+def document_has_signature_fields(document: pymupdf.Document) -> bool | None:
+    """Return True for signed PDFs, False for verified unsigned PDFs, or None if unknown."""
+    try:
+        flags = _document_signature_flags(document)
+        if flags == 3:
+            return True
+        if flags not in {-1, 0, 1}:
+            return None
+        return _has_embedded_pdf_signatures(document)
+    except Exception:
+        return None
 
 
 def _normalized_font_name(name: str) -> str:
@@ -306,10 +335,11 @@ def inspect_pdf_text_page(document: pymupdf.Document, page_number: int) -> dict[
         return {"status": "no_text", "reason": "no_selectable_text", "runs": []}
 
     signature_document = document_has_signature_fields(document)
-    if signature_document:
+    if signature_document is not False:
+        reason = "signed_document" if signature_document else "signature_state_unknown"
         return {
             "status": "unsupported",
-            "reason": "signed_document",
+            "reason": reason,
             "runs": [
                 {
                     "index": run.index,
@@ -317,7 +347,7 @@ def inspect_pdf_text_page(document: pymupdf.Document, page_number: int) -> dict[
                     "rectangle": _visible_rectangle(page, run.rectangle),
                     "can_delete": False,
                     "can_replace": False,
-                    "reason": "signed_document",
+                    "reason": reason,
                 }
                 for run in runs
             ],
@@ -417,7 +447,10 @@ def apply_pdf_text_edits(
 ) -> None:
     """Apply validated text-run changes and verify the old selectable text is gone."""
     changes = validate_pdf_text_edit_options({"changes": changes}, document.page_count)
-    if document_has_signature_fields(document):
+    signature_document = document_has_signature_fields(document)
+    if signature_document is None:
+        raise PdfTextEditError("signature_state_unknown")
+    if signature_document:
         raise PdfTextEditError("signed_document")
     if document_has_accessibility_text(document):
         raise PdfTextEditError("tagged_document")

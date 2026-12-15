@@ -16,7 +16,7 @@ from cryptography.x509.oid import NameOID, ObjectIdentifier
 from fastapi.testclient import TestClient
 
 from i_love_open_converter import main as main_module
-from i_love_open_converter import pdf_signatures
+from i_love_open_converter import pdf_signatures, pdf_text_edit
 from i_love_open_converter.database import get_job
 from i_love_open_converter.main import create_app
 from i_love_open_converter.pdf_signatures import PdfSignatureError, _load_signer
@@ -306,6 +306,22 @@ def test_certificate_signed_pdf_text_inspection_explains_signature(settings):
         and run["reason"] == "signed_document"
         for run in result["runs"]
     )
+
+
+def test_text_edit_detects_embedded_signature_when_flags_and_widgets_are_missing(monkeypatch):
+    from pyhanko.sign.fields import MDPPerm
+
+    signed_pdf = _certified_pdf(_certificate_bundle(), MDPPerm.NO_CHANGES)
+    document = pymupdf.open(stream=signed_pdf, filetype="pdf")
+    signature_widgets = list(document[0].widgets() or ())
+    assert signature_widgets and all(widget.rect.is_empty for widget in signature_widgets)
+    monkeypatch.setattr(pdf_text_edit, "_document_signature_flags", lambda _: -1)
+
+    assert pdf_text_edit.document_has_signature_fields(document) is True
+    result = pdf_text_edit.inspect_pdf_text_page(document, 1)
+    assert result["reason"] == "signed_document"
+    assert all(not run["can_delete"] and not run["can_replace"] for run in result["runs"])
+    document.close()
 
 
 def test_certificate_signature_rejects_bad_password_and_removes_temporary_input(settings):

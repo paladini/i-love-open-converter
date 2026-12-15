@@ -227,6 +227,12 @@ FORM_OPTION_OPERATIONS = {
         "image.editor",
     },
     ("index.html", "pdf-compression-profile"): {"pdf.compress"},
+    ("index.html", "image-pdf-page-size"): {"image.to_pdf"},
+    ("index.html", "image-pdf-orientation"): {"image.to_pdf"},
+    ("index.html", "image-pdf-margin"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-size"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-orientation"): {"image.to_pdf"},
+    ("scan-to-pdf.html", "page-margin"): {"image.to_pdf"},
     ("index.html", "watermark-kind"): {"image.watermark"},
     ("index.html", "watermark-text"): {"image.watermark"},
     ("index.html", "watermark-position"): {"image.watermark"},
@@ -294,6 +300,12 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-to-word.html", "ocr-language"): {"pdf.to_word"},
     ("pdf-to-excel.html", "ocr"): {"pdf.to_excel"},
     ("pdf-to-excel.html", "ocr-language"): {"pdf.to_excel"},
+    ("pdf-to-markdown.html", "ocr"): {"pdf.to_markdown"},
+    ("pdf-to-markdown.html", "ocr-language"): {"pdf.to_markdown"},
+    ("pdf-summary.html", "ocr"): {"pdf.summary"},
+    ("pdf-summary.html", "ocr-language"): {"pdf.summary"},
+    ("pdf-translate.html", "ocr"): {"pdf.translate"},
+    ("pdf-translate.html", "ocr-language"): {"pdf.translate"},
     ("pdf-ocr.html", "ocr-language"): {"pdf.ocr"},
     ("pdf-tool.html", "watermark-text"): {"pdf.watermark"},
     ("pdf-tool.html", "font"): {"pdf.watermark", "pdf.page_numbers"},
@@ -303,6 +315,11 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-tool.html", "opacity"): {"pdf.watermark"},
     ("pdf-tool.html", "number-format"): {"pdf.page_numbers"},
     ("pdf-tool.html", "start"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "page-selection"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "range-start"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "range-end"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "skip-first"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "facing-pages"): {"pdf.page_numbers"},
     ("pdf-translate.html", "direction"): {"pdf.translate"},
 }
 
@@ -331,6 +348,9 @@ FORMAT_PAIRS = tuple(
         ("pdf.to_excel", "selectable PDF", "XLSX", 7),
         ("pdf.to_word", "scanned PDF with OCR", "DOCX", 8),
         ("pdf.to_excel", "scanned PDF with OCR", "XLSX", 8),
+        ("pdf.to_markdown", "scanned PDF with OCR", "ZIP", 8),
+        ("pdf.summary", "scanned PDF with OCR", "TXT", 8),
+        ("pdf.translate", "scanned PDF with OCR", "PDF", 8),
         ("pdf.to_markdown", "PDF", "ZIP", 9),
         ("pdf.extract_images", "PDF", "ZIP", 9),
     ]
@@ -345,6 +365,10 @@ FORMAT_PAIRS = tuple(
         for extension in (".html", ".htm", "public URL")
         for image_format in ("JPG", "SVG")
     ]
+    + [
+        ("image.to_pdf", image_format, "PDF", 13)
+        for image_format in ("JPEG", "PNG", "WebP", "BMP", "TIFF")
+    ]
 )
 
 DOCUMENTATION_ROWS = (
@@ -356,11 +380,12 @@ DOCUMENTATION_ROWS = (
     ((".3fr", ".cr3", ".srw"), ("jpeg",)),
     (("pdf",), ("pdf",)),
     (("pdf",), ("docx", "pptx", "xlsx")),
-    (("pdf",), ("docx", "xlsx")),
+    (("pdf",), ("docx", "xlsx", "zip", "txt", "pdf")),
     (("pdf",), ("zip",)),
     (("word", "powerpoint", "excel"), ("pdf",)),
     (("html", "url"), ("pdf",)),
     (("html", "url"), ("zip",)),
+    (("jpeg", "png", "webp", "bmp", "tiff"), ("pdf",)),
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -369,8 +394,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "03680cbedc2c69813bbc0ba357571568e363e3fed387c10bb3e50012208cbd3c",
-    "README.pt-BR.md": "7272e643e9df2cf401bea6cfad4e4d74620f391c015b094a45fd5380f66a8763",
+    "README.md": "9b4a6c57f508b698e90df1649977652bcf8fa69f049bc146054c8507023a6785",
+    "README.pt-BR.md": "6222c38a20303ec14b5ae122ef87d1579d608abc885d512b9b41229122898988",
 }
 
 PDF_TOOL_ROUTES = {
@@ -459,6 +484,9 @@ EXPECTED_FORMAT_PAIRS = {
     (7, "pdf", "xlsx"),
     (8, "pdf", "docx"),
     (8, "pdf", "xlsx"),
+    (8, "pdf", "zip"),
+    (8, "pdf", "txt"),
+    (8, "pdf", "pdf"),
     (9, "pdf", "zip"),
     *(
         (10, _matrix_alias(extension), "pdf")
@@ -471,6 +499,7 @@ EXPECTED_FORMAT_PAIRS = {
         for extension in ("html", "htm", "url")
         for image in ("jpg", "svg")
     ),
+    *((13, image, "pdf") for image in ("jpeg", "png", "webp", "bmp", "tiff")),
 }
 
 

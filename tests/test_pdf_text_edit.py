@@ -8,7 +8,9 @@ import pytest
 from i_love_open_converter import pdf_text_edit
 
 
-def _source_pdf(*, image_background: bool = False, overlap: bool = False) -> bytes:
+def _source_pdf(
+    *, image_background: bool = False, overlap: bool = False, adjacent_artwork: bool = False
+) -> bytes:
     document = pymupdf.open()
     for page_number in range(2):
         page = document.new_page(width=320, height=220)
@@ -18,6 +20,9 @@ def _source_pdf(*, image_background: bool = False, overlap: bool = False) -> byt
                 pymupdf.Rect(20, 20, 300, 200),
                 stream=_solid_png(),
             )
+        if adjacent_artwork and page_number == 0:
+            page.insert_image(pymupdf.Rect(230, 20, 280, 60), stream=_solid_png())
+            page.draw_rect(pymupdf.Rect(200, 150, 280, 190), color=(0, 0, 0), width=1)
         page.insert_text((40, 70), f"Replace {page_number + 1}", fontname="helv", fontsize=12)
         page.insert_text((40, 120), "Keep this line", fontname="helv", fontsize=12)
         if overlap and page_number == 0:
@@ -217,6 +222,48 @@ def test_signed_and_tagged_documents_fail_closed(monkeypatch):
     document.close()
 
 
+def test_inconclusive_signature_state_disables_edits_and_creates_no_output(tmp_path, monkeypatch):
+    document = pymupdf.open(stream=_source_pdf(), filetype="pdf")
+
+    def fail_signature_read(_):
+        raise pdf_text_edit.PdfTextEditError("signature_state_unknown")
+
+    monkeypatch.setattr(pdf_text_edit, "_document_signature_flags", lambda _: -1)
+    monkeypatch.setattr(pdf_text_edit, "_has_embedded_pdf_signatures", fail_signature_read)
+
+    inspection = pdf_text_edit.inspect_pdf_text_page(document, 1)
+    output = tmp_path / "edited.pdf"
+    with pytest.raises(pdf_text_edit.PdfTextEditError, match="signature_state_unknown"):
+        pdf_text_edit.apply_pdf_text_edits(
+            document,
+            [{"page": 1, "run_index": 0, "text": "Changed"}],
+            output,
+            tmp_path,
+        )
+
+    assert inspection["status"] == "unsupported"
+    assert inspection["reason"] == "signature_state_unknown"
+    assert not output.exists()
+    document.close()
+
+
+def test_empty_signature_field_is_not_mistaken_for_a_signed_pdf():
+    document = pymupdf.open(stream=_source_pdf(), filetype="pdf")
+    widget = pymupdf.Widget()
+    widget.field_type = pymupdf.PDF_WIDGET_TYPE_SIGNATURE
+    widget.field_name = "EmptySignature"
+    widget.rect = pymupdf.Rect(200, 20, 260, 40)
+    document[0].add_widget(widget)
+    document.xref_set_key(document.pdf_catalog(), "AcroForm/SigFlags", "1")
+
+    assert document.get_sigflags() == 1
+    assert pdf_text_edit.document_has_signature_fields(document) is False
+    result = pdf_text_edit.inspect_pdf_text_page(document, 1)
+    assert result["status"] == "editable"
+    assert result["runs"][0]["can_delete"] is True
+    document.close()
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -262,3 +309,31 @@ def test_page_without_selectable_text_is_classified_as_a_scan():
     assert result["reason"] == "no_selectable_text"
     assert result["runs"] == []
     document.close()
+
+
+def test_edit_preserves_adjacent_images_and_vector_artwork(tmp_path):
+    document = pymupdf.open(
+        stream=_source_pdf(adjacent_artwork=True),
+        filetype="pdf",
+    )
+    original_page = document[0]
+    original_images = [info["bbox"] for info in original_page.get_image_info()]
+    original_drawings = [tuple(drawing["rect"]) for drawing in original_page.get_drawings()]
+    output = tmp_path / "edited.pdf"
+
+    pdf_text_edit.apply_pdf_text_edits(
+        document,
+        [{"page": 1, "run_index": 0, "text": "Changed"}],
+        output,
+        tmp_path,
+    )
+    document.close()
+
+    with pymupdf.open(output) as edited:
+        page = edited[0]
+        assert "Changed" in page.get_text()
+        assert len(page.get_image_info()) == len(original_images) == 1
+        assert page.get_image_info()[0]["bbox"] == pytest.approx(original_images[0])
+        edited_drawings = [tuple(drawing["rect"]) for drawing in page.get_drawings()]
+        assert len(edited_drawings) == len(original_drawings) == 1
+        assert edited_drawings[0] == pytest.approx(original_drawings[0])

@@ -238,6 +238,12 @@ def _pdf_text_edit_error_message(code: str, language: str) -> str:
             if language == "pt-BR"
             else "This PDF contains digital signatures. Editing would invalidate them."
         ),
+        "signature_state_unknown": (
+            "Não foi possível confirmar se este PDF contém assinaturas digitais. "
+            "A edição foi bloqueada."
+            if language == "pt-BR"
+            else "The PDF signature state could not be confirmed, so editing was blocked."
+        ),
         "tagged_document": (
             "Este PDF contém estrutura de acessibilidade que a edição não pode "
             "atualizar com segurança."

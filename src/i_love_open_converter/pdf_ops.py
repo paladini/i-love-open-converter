@@ -23,7 +23,7 @@ import pymupdf
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from .html_ops import HtmlConversionError, convert_html, convert_html_to_images
-from .ocr_ops import NoOcrTextError, OcrProcessingError, make_searchable_pdf
+from .ocr_ops import MAX_OCR_PAGES, NoOcrTextError, OcrProcessingError, make_searchable_pdf
 from .pdf_archive import convert_pdfa
 from .pdf_image_order import image_order
 from .pdf_signatures import (
@@ -839,6 +839,32 @@ def inspect_pdf(path: Path, password: str | None = None) -> int:
         raise InvalidPdfError from exc
 
 
+def inspect_pdf_text(path: Path) -> tuple[int, bool | None]:
+    """Inspect at most the OCR page limit without returning or retaining document text."""
+    try:
+        with pymupdf.open(path) as document:
+            if (
+                not document.is_pdf
+                or document.needs_pass
+                or document.is_repaired
+                or document.page_count < 1
+            ):
+                raise InvalidPdfError
+            page_count = document.page_count
+            for page_index in range(min(page_count, MAX_OCR_PAGES)):
+                page = document.load_page(page_index)
+                page_text = page.get_text("text")
+                if any(
+                    character.isprintable() and not character.isspace() for character in page_text
+                ):
+                    return page_count, True
+            return page_count, False if page_count <= MAX_OCR_PAGES else None
+    except InvalidPdfError:
+        raise
+    except Exception as exc:
+        raise InvalidPdfError from exc
+
+
 def inspect_protected_pdf(path: Path, password: str) -> int:
     try:
         with pymupdf.open(path) as document:
@@ -1046,17 +1072,42 @@ def _page_number_text(number: int, total: int, format_name: str, language: str) 
 
 def _apply_page_numbers(document, options: dict[str, Any]) -> None:
     position = str(options["position"])
-    horizontal = position.rsplit("_", 1)[1]
-    alignment = {"left": 0, "center": 1, "right": 2}[horizontal]
     font_size = int(options["font_size"])
     color = _rgb_color(str(options["color"]))
     total = document.page_count
     start = int(options["start"])
+    selection = str(options.get("page_selection", "all"))
+    if selection == "range":
+        selected_start = int(options["range_start"]) - 1
+        selected_end = int(options["range_end"])
+    elif selection == "skip_first":
+        selected_start = int(options["skip_first"])
+        selected_end = total
+    else:
+        selected_start = 0
+        selected_end = total
+
+    facing_pages = options.get("facing_pages", False)
+    vertical = position.split("_", 1)[0]
     for index, page in enumerate(document):
+        if index < selected_start:
+            continue
+        if index >= selected_end:
+            break
+        horizontal = position.rsplit("_", 1)[1]
+        if facing_pages:
+            horizontal = "right" if index % 2 == 0 else "left"
+        alignment = {"left": 0, "center": 1, "right": 2}[horizontal]
         text = _page_number_text(
-            index + start, total, str(options["format"]), str(options["language"])
+            index - selected_start + start,
+            total,
+            str(options["format"]),
+            str(options["language"]),
         )
-        box, _ = _anchor_rect(page, position, page.rect.width * 0.9, font_size * 1.8, margin=18)
+        page_position = f"{vertical}_{horizontal}"
+        box, _ = _anchor_rect(
+            page, page_position, page.rect.width * 0.9, font_size * 1.8, margin=18
+        )
         page.insert_textbox(
             box,
             text,
@@ -1074,6 +1125,58 @@ def apply_pdf_compression_profile(document: Any, profile: str) -> None:
         document.rewrite_images(dpi_threshold=200, dpi_target=150, quality=75)
     elif profile == "extreme":
         document.rewrite_images(dpi_threshold=150, dpi_target=96, quality=45)
+
+
+def _image_to_pdf_page_size(
+    width: float, height: float, rotation: int, page_size: str, orientation: str
+) -> tuple[float, float]:
+    """Return a safe page size for one image, using its post-rotation dimensions."""
+    if (
+        not math.isfinite(width)
+        or not math.isfinite(height)
+        or width <= 0
+        or height <= 0
+        or type(rotation) is not int
+        or rotation not in {0, 90, 180, 270}
+        or type(page_size) is not str
+        or page_size not in {"a4", "letter", "image"}
+        or type(orientation) is not str
+        or orientation not in {"auto", "portrait", "landscape"}
+    ):
+        raise InvalidPdfError
+
+    if rotation in {90, 270}:
+        width, height = height, width
+    landscape = orientation == "landscape" or (orientation == "auto" and width > height)
+
+    if page_size == "image":
+        page_width, page_height = width, height
+        if orientation != "auto" and landscape != (page_width > page_height):
+            page_width, page_height = page_height, page_width
+        scale = min(1.0, 14_400.0 / max(page_width, page_height))
+        return max(3.0, page_width * scale), max(3.0, page_height * scale)
+
+    if orientation == "auto":
+        landscape = width > height
+    if page_size == "letter":
+        return (792.0, 612.0) if landscape else (612.0, 792.0)
+    return (842.0, 595.0) if landscape else (595.0, 842.0)
+
+
+def _image_to_pdf_margin(
+    page_width: float, page_height: float, page_size: str, margin: str
+) -> float:
+    """Return the standard margin, shrinking it on very small image-sized pages."""
+    if type(margin) is not str:
+        raise InvalidPdfError
+    if margin == "none":
+        return 0.0
+    if margin != "standard":
+        raise InvalidPdfError
+    standard = 28.35
+    if page_size == "image":
+        return min(standard, min(page_width, page_height) / 4)
+    return standard
 
 
 def process_pdf(
@@ -1130,19 +1233,38 @@ def process_pdf(
     if operation == "pdf.summary":
         if len(sources) != 1:
             raise InvalidPdfError
+        source = sources[0][0]
+        ocr_source = None
+        if options.get("ocr"):
+            ocr_source = output_dir / "ocr-input.pdf"
+            make_searchable_pdf(source, ocr_source, options["language"])
+            source = ocr_source
         destination = output_dir / "summary.txt"
-        summarize_pdf(sources[0][0], destination)
+        try:
+            summarize_pdf(source, destination)
+        finally:
+            if ocr_source is not None:
+                ocr_source.unlink(missing_ok=True)
         return [destination], "text/plain; charset=utf-8"
     if operation == "pdf.translate":
         if len(sources) != 1:
             raise InvalidPdfError
+        source = sources[0][0]
+        ocr_source = None
+        if options.get("ocr"):
+            ocr_source = output_dir / "ocr-input.pdf"
+            make_searchable_pdf(source, ocr_source, options["language"])
+            source = ocr_source
         destination = output_dir / "translated.pdf"
         source_code = "pb" if options["source_language"] == "pt-BR" else "en"
         target_code = "pb" if options["target_language"] == "pt-BR" else "en"
         try:
-            translate_pdf(sources[0][0], destination, source_code, target_code)
+            translate_pdf(source, destination, source_code, target_code)
         except InvalidTranslatedPdfError as exc:
             raise InvalidPdfError from exc
+        finally:
+            if ocr_source is not None:
+                ocr_source.unlink(missing_ok=True)
         return [destination], "application/pdf"
     if operation == "pdf.pdfa":
         if len(sources) != 1:
@@ -1261,29 +1383,73 @@ def process_pdf(
         output = pymupdf.open()
         try:
             rotations = options.get("rotations", [0] * len(sources))
+            scan_pages = options.get("scan_pages")
+            page_size = options.get("page_size", "a4")
+            orientation = options.get("orientation", "auto")
+            margin_option = options.get("margin", "standard")
             if len(rotations) != len(sources):
                 raise InvalidPdfError
             for index, (source, _) in enumerate(sources):
                 rotation = rotations[index]
                 if type(rotation) is not int or rotation not in {0, 90, 180, 270}:
                     raise InvalidPdfError
-                image = pymupdf.open(source)
-                try:
-                    width, height = image[0].rect.width, image[0].rect.height
-                finally:
-                    image.close()
-                if rotation in {90, 270}:
-                    width, height = height, width
-                landscape = width > height
-                page_width, page_height = (842.0, 595.0) if landscape else (595.0, 842.0)
-                page = output.new_page(width=page_width, height=page_height)
-                margin = 28.35
-                page.insert_image(
-                    pymupdf.Rect(margin, margin, page_width - margin, page_height - margin),
-                    filename=str(source),
-                    keep_proportion=True,
-                    rotate=rotation,
+                image_bytes = None
+                if scan_pages is not None:
+                    if not isinstance(scan_pages, list) or len(scan_pages) != len(sources):
+                        raise InvalidPdfError
+                    try:
+                        from .scan_ops import (
+                            InvalidScanImageError,
+                            InvalidScanOptionsError,
+                            inspect_scan_dimensions,
+                            prepare_scan_for_pdf,
+                        )
+
+                        scan_config = scan_pages[index]
+                        if scan_config["cleanup"] or scan_config["preset"] != "color":
+                            image_bytes, (processed_width, processed_height) = prepare_scan_for_pdf(
+                                os.fspath(source),
+                                cleanup=scan_config["cleanup"],
+                                corners=scan_config["corners"],
+                                preset=scan_config["preset"],
+                            )
+                            source_pixel_width, source_pixel_height = inspect_scan_dimensions(
+                                source
+                            )
+                            with pymupdf.open(source) as original_image:
+                                source_rect = original_image[0].rect
+                                width = source_rect.width * processed_width / source_pixel_width
+                                height = source_rect.height * processed_height / source_pixel_height
+                        else:
+                            width = height = 0
+                    except InvalidScanImageError, InvalidScanOptionsError, KeyError, TypeError:
+                        raise InvalidPdfError from None
+                if image_bytes is None:
+                    image = pymupdf.open(source)
+                    try:
+                        width, height = image[0].rect.width, image[0].rect.height
+                    finally:
+                        image.close()
+                page_width, page_height = _image_to_pdf_page_size(
+                    width, height, rotation, page_size, orientation
                 )
+                page = output.new_page(width=page_width, height=page_height)
+                margin = _image_to_pdf_margin(page_width, page_height, page_size, margin_option)
+                image_rect = pymupdf.Rect(margin, margin, page_width - margin, page_height - margin)
+                if image_bytes is None:
+                    page.insert_image(
+                        image_rect,
+                        filename=str(source),
+                        keep_proportion=True,
+                        rotate=rotation,
+                    )
+                else:
+                    page.insert_image(
+                        image_rect,
+                        stream=image_bytes,
+                        keep_proportion=True,
+                        rotate=rotation,
+                    )
             destination = output_dir / "images.pdf"
             output.save(destination, garbage=3, deflate=True, use_objstms=True)
         finally:
@@ -1382,7 +1548,7 @@ def process_pdf(
             }
             raise unavailable_errors[operation]
     ocr_source = None
-    if operation in {"pdf.to_word", "pdf.to_excel"} and options.get("ocr"):
+    if operation in {"pdf.to_word", "pdf.to_excel", "pdf.to_markdown"} and options.get("ocr"):
         ocr_source = output_dir / "ocr-input.pdf"
         make_searchable_pdf(source, ocr_source, options["language"])
         source = ocr_source
