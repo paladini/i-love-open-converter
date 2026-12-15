@@ -644,6 +644,7 @@ def test_pdf_page_number_selection_options_and_errors_in_browser(settings, pdf_b
                 "or number of pages to skip."
             )
 
+            page.locator("#language").select_option("pt-BR")
             page.locator("#page-selection").select_option("skip_first")
             expect(page.locator("#page-range-options")).to_be_hidden()
             expect(page.locator("#skip-first-option")).to_be_visible()
@@ -651,10 +652,11 @@ def test_pdf_page_number_selection_options_and_errors_in_browser(settings, pdf_b
             page.locator("#start").fill("9")
             page.locator("#submit-button").click()
             expect(page.locator("#form-error")).to_have_text(
-                "The selection exceeds this 2-page PDF. Adjust the range "
-                "or number of pages to skip."
+                "A seleção excede o PDF, que tem 2 páginas. "
+                "Ajuste o intervalo ou a quantidade a pular."
             )
 
+            page.locator("#language").select_option("en")
             page.locator("#page-selection").select_option("all")
             expect(page.locator("#skip-first-option")).to_be_hidden()
             page.locator("#facing-pages").uncheck()
