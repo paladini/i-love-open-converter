@@ -1248,17 +1248,25 @@ def process_pdf(
                         from .scan_ops import (
                             InvalidScanImageError,
                             InvalidScanOptionsError,
+                            inspect_scan_dimensions,
                             prepare_scan_for_pdf,
                         )
 
                         scan_config = scan_pages[index]
                         if scan_config["cleanup"] or scan_config["preset"] != "color":
-                            image_bytes, (width, height) = prepare_scan_for_pdf(
+                            image_bytes, (processed_width, processed_height) = prepare_scan_for_pdf(
                                 os.fspath(source),
                                 cleanup=scan_config["cleanup"],
                                 corners=scan_config["corners"],
                                 preset=scan_config["preset"],
                             )
+                            source_pixel_width, source_pixel_height = inspect_scan_dimensions(
+                                source
+                            )
+                            with pymupdf.open(source) as original_image:
+                                source_rect = original_image[0].rect
+                                width = source_rect.width * processed_width / source_pixel_width
+                                height = source_rect.height * processed_height / source_pixel_height
                         else:
                             width = height = 0
                     except InvalidScanImageError, InvalidScanOptionsError, KeyError, TypeError:
