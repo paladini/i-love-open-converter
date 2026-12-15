@@ -1694,6 +1694,114 @@ def test_pdf_ocr_rejects_invalid_language_and_more_than_20_pages_before_queue(se
         assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
 
 
+@pytest.mark.parametrize("operation", ["pdf.to_markdown", "pdf.summary", "pdf.translate"])
+def test_text_pdf_ocr_options_validate_language_and_page_limit(settings, pdf_bytes, operation):
+    options = {"ocr": True, "language": "xyz"}
+    if operation == "pdf.translate":
+        options.update({"from": "en", "to": "pt-BR"})
+    large_document = pymupdf.open()
+    for _ in range(21):
+        large_document.new_page()
+    large_pdf = large_document.tobytes()
+    large_document.close()
+    options["language"] = "por"
+
+    with TestClient(create_app(settings)) as client:
+        invalid_language = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": json.dumps({**options, "language": "xyz"})},
+            files=_multipart("scan.pdf", pdf_bytes, "application/pdf"),
+        )
+        too_many_pages = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": json.dumps(options)},
+            files=_multipart("large-scan.pdf", large_pdf, "application/pdf"),
+        )
+
+    assert invalid_language.status_code == 422
+    assert invalid_language.json()["error"]["code"] == "invalid_options"
+    assert too_many_pages.status_code == 422
+    assert too_many_pages.json()["error"]["code"] == "page_limit_exceeded"
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("operation", ["pdf.to_markdown", "pdf.summary", "pdf.translate"])
+def test_text_pdf_ocr_processes_scan_and_removes_temporary_pdf(settings, monkeypatch, operation):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from i_love_open_converter import pdf_ops
+
+    source_document = pymupdf.open()
+    source_document.new_page()
+    scanned_pdf = source_document.tobytes()
+    source_document.close()
+    used_languages = []
+    recognized_text = "OCR recognized text"
+
+    def make_searchable(source, destination, language):
+        used_languages.append(language)
+        document = pymupdf.open(source)
+        assert all(not page.get_text().strip() for page in document)
+        document[0].insert_text((40, 60), recognized_text)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        document.save(destination)
+        document.close()
+        return destination
+
+    def summarize(source, destination):
+        with pymupdf.open(source) as document:
+            destination.write_text(document[0].get_text().strip(), encoding="utf-8")
+
+    def translate(source, destination, _source_language, _target_language):
+        with pymupdf.open(source) as document:
+            document.save(destination)
+
+    monkeypatch.setattr(pdf_ops, "make_searchable_pdf", make_searchable)
+    monkeypatch.setattr(pdf_ops, "summarize_pdf", summarize)
+    monkeypatch.setattr(pdf_ops, "translate_pdf", translate)
+
+    if operation == "pdf.to_markdown":
+
+        def convert_markdown(command, **_kwargs):
+            source = Path(command[-2])
+            output_dir = Path(command[-1])
+            with pymupdf.open(source) as document:
+                text = document[0].get_text().strip()
+            (output_dir / "document.md").write_text(text, encoding="utf-8")
+            return SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(pdf_ops.subprocess, "run", convert_markdown)
+
+    options = {"ocr": True, "language": "por"}
+    if operation == "pdf.translate":
+        options.update({"from": "en", "to": "pt-BR"})
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": json.dumps(options)},
+            files=_multipart("scan.pdf", scanned_pdf, "application/pdf"),
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        status = client.get(submitted.json()["status_url"]).json()
+        downloaded = client.get(status["download_url"])
+        job_id = submitted.json()["job_id"]
+
+    assert status["state"] == "succeeded"
+    assert used_languages == ["por"]
+    assert not (settings.jobs_dir / job_id / "output" / "ocr-input.pdf").exists()
+    if operation == "pdf.to_markdown":
+        with ZipFile(BytesIO(downloaded.content)) as archive:
+            assert archive.read("document.md").decode("utf-8") == recognized_text
+    elif operation == "pdf.summary":
+        assert downloaded.text == recognized_text
+    else:
+        with pymupdf.open(stream=downloaded.content, filetype="pdf") as document:
+            assert recognized_text in document[0].get_text()
+
+
 def test_pdf_ocr_no_text_failure_removes_partial_output(settings, pdf_bytes, monkeypatch):
     from i_love_open_converter import pdf_ops, worker
     from i_love_open_converter.ocr_ops import NoOcrTextError

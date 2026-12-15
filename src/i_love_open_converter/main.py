@@ -1208,11 +1208,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
             validated_options["language"] = language
-        if operation in {"pdf.to_word", "pdf.to_excel"}:
+        if operation in {
+            "pdf.to_word",
+            "pdf.to_excel",
+            "pdf.to_markdown",
+            "pdf.summary",
+            "pdf.translate",
+        }:
             use_ocr = parsed_options.get("ocr", False)
             language = parsed_options.get("language", "eng")
+            allowed_options = {"ocr", "language"}
+            if operation == "pdf.translate":
+                allowed_options.update({"from", "to"})
             if (
-                set(parsed_options) - {"ocr", "language"}
+                set(parsed_options) - allowed_options
                 or type(use_ocr) is not bool
                 or (
                     use_ocr
@@ -1228,7 +1237,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             if use_ocr:
                 validated_options.update(ocr=True, language=language)
-        if operation == "pdf.summary" and parsed_options:
+        if operation == "pdf.summary" and set(parsed_options) - {"ocr", "language"}:
             raise HTTPException(
                 status_code=422,
                 detail={"error": {"code": "invalid_options", "message": "Opções inválidas."}},
@@ -1236,10 +1245,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if operation == "pdf.translate":
             source_language = parsed_options.get("from")
             target_language = parsed_options.get("to")
-            if set(parsed_options) != {"from", "to"} or (source_language, target_language) not in {
-                ("pt-BR", "en"),
-                ("en", "pt-BR"),
-            }:
+            if not {"from", "to"} <= set(parsed_options) or (
+                source_language,
+                target_language,
+            ) not in {("pt-BR", "en"), ("en", "pt-BR")}:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -2111,11 +2120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 }
                             },
                         )
-                    if (
-                        operation in {"pdf.to_word", "pdf.to_excel"}
-                        and validated_options.get("ocr")
-                        and page_count > MAX_OCR_PAGES
-                    ):
+                    if validated_options.get("ocr") and page_count > MAX_OCR_PAGES:
                         raise HTTPException(
                             status_code=422,
                             detail={

@@ -58,6 +58,7 @@
       if (count === null || count <= maxOcrPages) {
         limit.hidden = true;
         enable.disabled = false;
+        ocr.disabled = false;
         return;
       }
       const template = language.value === 'pt-BR'
@@ -66,13 +67,21 @@
       limit.textContent = template.replace('{count}', String(count)).replace('{limit}', String(maxOcrPages));
       limit.hidden = false;
       enable.disabled = true;
+      ocr.disabled = true;
+      if (ocr.checked) {
+        ocr.checked = false;
+        ocr.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
 
-    function cancel() {
+    function cancel(preserveDetection = false) {
       generation += 1;
       requestController?.abort();
       requestController = null;
-      detectedPageCount = null;
+      if (!preserveDetection) {
+        detectedPageCount = null;
+        ocr.disabled = false;
+      }
       panel.hidden = true;
     }
 
@@ -103,11 +112,16 @@
         if (requestGeneration !== generation) return;
 
         setStatus(null);
-        if (result.has_selectable_text !== false || ocr.checked) return;
         if (!Number.isInteger(result.page_count) || result.page_count < 1) return;
 
         detectedPageCount = result.page_count;
         refreshLimitText();
+        if (result.has_selectable_text !== false || ocr.checked) {
+          if (result.page_count > maxOcrPages && result.has_selectable_text !== false) {
+            setStatus('pageLimit');
+          }
+          return;
+        }
         panel.hidden = false;
       } catch {
         if (requestGeneration === generation) setStatus(null);
@@ -136,9 +150,9 @@
     });
 
     file.addEventListener('change', inspectSelectedFile);
-    form.addEventListener('submit', cancel, { capture: true });
+    form.addEventListener('submit', () => cancel(true), { capture: true });
     language.addEventListener('change', refreshLimitText);
 
-    return { cancel };
+    return { cancel, refreshLimitText };
   };
 })();

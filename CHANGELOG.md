@@ -6,7 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
-- **PDF to Word and Excel:** locally detect PDFs without selectable text and recommend OCR, with an explicit opt-in that keeps the selected file and language settings.
+- **Text-based PDF workflows:** locally detect PDFs without selectable text and recommend OCR for Word, Excel, Markdown, summaries, and translation. OCR stays opt-in and uses the same selected file and language settings.
 
 ## [1.4.1] - 2026-12-14
 

@@ -1089,19 +1089,38 @@ def process_pdf(
     if operation == "pdf.summary":
         if len(sources) != 1:
             raise InvalidPdfError
+        source = sources[0][0]
+        ocr_source = None
+        if options.get("ocr"):
+            ocr_source = output_dir / "ocr-input.pdf"
+            make_searchable_pdf(source, ocr_source, options["language"])
+            source = ocr_source
         destination = output_dir / "summary.txt"
-        summarize_pdf(sources[0][0], destination)
+        try:
+            summarize_pdf(source, destination)
+        finally:
+            if ocr_source is not None:
+                ocr_source.unlink(missing_ok=True)
         return [destination], "text/plain; charset=utf-8"
     if operation == "pdf.translate":
         if len(sources) != 1:
             raise InvalidPdfError
+        source = sources[0][0]
+        ocr_source = None
+        if options.get("ocr"):
+            ocr_source = output_dir / "ocr-input.pdf"
+            make_searchable_pdf(source, ocr_source, options["language"])
+            source = ocr_source
         destination = output_dir / "translated.pdf"
         source_code = "pb" if options["source_language"] == "pt-BR" else "en"
         target_code = "pb" if options["target_language"] == "pt-BR" else "en"
         try:
-            translate_pdf(sources[0][0], destination, source_code, target_code)
+            translate_pdf(source, destination, source_code, target_code)
         except InvalidTranslatedPdfError as exc:
             raise InvalidPdfError from exc
+        finally:
+            if ocr_source is not None:
+                ocr_source.unlink(missing_ok=True)
         return [destination], "application/pdf"
     if operation == "pdf.pdfa":
         if len(sources) != 1:
@@ -1324,7 +1343,7 @@ def process_pdf(
             }
             raise unavailable_errors[operation]
     ocr_source = None
-    if operation in {"pdf.to_word", "pdf.to_excel"} and options.get("ocr"):
+    if operation in {"pdf.to_word", "pdf.to_excel", "pdf.to_markdown"} and options.get("ocr"):
         ocr_source = output_dir / "ocr-input.pdf"
         make_searchable_pdf(source, ocr_source, options["language"])
         source = ocr_source

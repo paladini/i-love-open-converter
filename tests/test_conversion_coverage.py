@@ -277,6 +277,12 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-to-word.html", "ocr-language"): {"pdf.to_word"},
     ("pdf-to-excel.html", "ocr"): {"pdf.to_excel"},
     ("pdf-to-excel.html", "ocr-language"): {"pdf.to_excel"},
+    ("pdf-to-markdown.html", "ocr"): {"pdf.to_markdown"},
+    ("pdf-to-markdown.html", "ocr-language"): {"pdf.to_markdown"},
+    ("pdf-summary.html", "ocr"): {"pdf.summary"},
+    ("pdf-summary.html", "ocr-language"): {"pdf.summary"},
+    ("pdf-translate.html", "ocr"): {"pdf.translate"},
+    ("pdf-translate.html", "ocr-language"): {"pdf.translate"},
     ("pdf-ocr.html", "ocr-language"): {"pdf.ocr"},
     ("pdf-tool.html", "watermark-text"): {"pdf.watermark"},
     ("pdf-tool.html", "font"): {"pdf.watermark", "pdf.page_numbers"},
@@ -314,6 +320,9 @@ FORMAT_PAIRS = tuple(
         ("pdf.to_excel", "selectable PDF", "XLSX", 7),
         ("pdf.to_word", "scanned PDF with OCR", "DOCX", 8),
         ("pdf.to_excel", "scanned PDF with OCR", "XLSX", 8),
+        ("pdf.to_markdown", "scanned PDF with OCR", "ZIP", 8),
+        ("pdf.summary", "scanned PDF with OCR", "TXT", 8),
+        ("pdf.translate", "scanned PDF with OCR", "PDF", 8),
         ("pdf.to_markdown", "PDF", "ZIP", 9),
         ("pdf.extract_images", "PDF", "ZIP", 9),
     ]
@@ -339,7 +348,7 @@ DOCUMENTATION_ROWS = (
     ((".3fr", ".cr3", ".srw"), ("jpeg",)),
     (("pdf",), ("pdf",)),
     (("pdf",), ("docx", "pptx", "xlsx")),
-    (("pdf",), ("docx", "xlsx")),
+    (("pdf",), ("docx", "xlsx", "zip", "txt", "pdf")),
     (("pdf",), ("zip",)),
     (("word", "powerpoint", "excel"), ("pdf",)),
     (("html", "url"), ("pdf",)),
@@ -352,8 +361,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "37ca34df117d9daabf448bd5c5073bd5b3e95435ca7adf4beaee9d92cdfa8c8b",
-    "README.pt-BR.md": "db327836c3520f77d8b1a552dda9ec08495c703041babad13145ae209456ae0a",
+    "README.md": "a7c3cc34ada8afaf646e81dbb1dd6eacf28cc1949d9c1fbec1001975706fc02b",
+    "README.pt-BR.md": "73b2a9de5f3a7c17a89cfa867d31dda3589ba1a77f5ee00d9e92944ae83f0f78",
 }
 
 PDF_TOOL_ROUTES = {
@@ -440,6 +449,9 @@ EXPECTED_FORMAT_PAIRS = {
     (7, "pdf", "xlsx"),
     (8, "pdf", "docx"),
     (8, "pdf", "xlsx"),
+    (8, "pdf", "zip"),
+    (8, "pdf", "txt"),
+    (8, "pdf", "pdf"),
     (9, "pdf", "zip"),
     *(
         (10, _matrix_alias(extension), "pdf")
