@@ -684,6 +684,30 @@ def test_pdf_page_text_detection_returns_unknown_when_inspection_is_busy(
     assert response.json() == {"page_count": 2, "has_selectable_text": None}
 
 
+def test_pdf_page_text_detection_is_bounded_by_ocr_page_limit(settings):
+    from i_love_open_converter.ocr_ops import MAX_OCR_PAGES
+
+    document = pymupdf.open()
+    for _ in range(MAX_OCR_PAGES):
+        document.new_page()
+    document.new_page().insert_text((20, 40), "Text after the inspection budget")
+    source = document.tobytes()
+    document.close()
+
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("long.pdf", source, "application/pdf"),
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "page_count": MAX_OCR_PAGES + 1,
+        "has_selectable_text": None,
+    }
+
+
 def test_pdf_page_text_detection_rejects_invalid_option(settings, pdf_bytes):
     with TestClient(create_app(settings)) as client:
         response = client.post(

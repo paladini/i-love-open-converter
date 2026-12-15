@@ -23,7 +23,7 @@ import pymupdf
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from .html_ops import HtmlConversionError, convert_html, convert_html_to_images
-from .ocr_ops import NoOcrTextError, OcrProcessingError, make_searchable_pdf
+from .ocr_ops import MAX_OCR_PAGES, NoOcrTextError, OcrProcessingError, make_searchable_pdf
 from .pdf_archive import convert_pdfa
 from .pdf_image_order import image_order
 from .pdf_translation import (
@@ -844,8 +844,8 @@ def inspect_pdf(path: Path, password: str | None = None) -> int:
         raise InvalidPdfError from exc
 
 
-def inspect_pdf_text(path: Path) -> tuple[int, bool]:
-    """Inspect page count and whether any page contains printable text, without retaining it."""
+def inspect_pdf_text(path: Path) -> tuple[int, bool | None]:
+    """Inspect at most the OCR page limit without returning or retaining document text."""
     try:
         with pymupdf.open(path) as document:
             if (
@@ -856,13 +856,14 @@ def inspect_pdf_text(path: Path) -> tuple[int, bool]:
             ):
                 raise InvalidPdfError
             page_count = document.page_count
-            for page in document:
+            for page_index in range(min(page_count, MAX_OCR_PAGES)):
+                page = document.load_page(page_index)
                 page_text = page.get_text("text")
                 if any(
                     character.isprintable() and not character.isspace() for character in page_text
                 ):
                     return page_count, True
-            return page_count, False
+            return page_count, False if page_count <= MAX_OCR_PAGES else None
     except InvalidPdfError:
         raise
     except Exception as exc:
