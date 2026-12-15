@@ -184,6 +184,118 @@ def test_pdf_organize_password_revalidation_preserves_selected_sources_and_pages
             browser.close()
 
 
+def test_pdf_organize_replacing_secondary_protected_file_discards_old_pages_and_retries(settings):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page_requests = []
+        submitted_jobs = []
+
+        def inspect_pdf(route):
+            body = route.request.post_data or ""
+            page_requests.append(body)
+            if 'filename="replacement.pdf"' in body:
+                if "replacement-correct-password" in body:
+                    route.fulfill(status=200, json={"page_count": 1})
+                elif "replacement-wrong-password" in body:
+                    route.fulfill(
+                        status=422,
+                        json={"error": {"code": "pdf_password_invalid"}},
+                    )
+                else:
+                    route.fulfill(
+                        status=422,
+                        json={"error": {"code": "pdf_password_required"}},
+                    )
+            else:
+                route.fulfill(status=200, json={"page_count": 3})
+
+        def submit_job(route):
+            submitted_jobs.append(route.request.post_data or "")
+            route.fulfill(
+                status=202,
+                json={
+                    "job_id": "organize-retry",
+                    "status_url": "/api/jobs/organize-retry",
+                },
+            )
+
+        page.route("**/api/pdf/pages", inspect_pdf)
+        page.route("**/api/jobs", submit_job)
+        page.route(
+            "**/api/jobs/organize-retry",
+            lambda route: route.fulfill(
+                status=200,
+                json={"state": "succeeded", "download_url": "/download"},
+            ),
+        )
+        try:
+            page.goto(f"{base_url}/tools/pdf-organize", wait_until="networkidle")
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#primary").set_input_files(
+                    {"name": "primary.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary").set_input_files(
+                    {"name": "secondary-b.pdf", "mimeType": "application/pdf", "buffer": b"%PDF"}
+                )
+            page.locator("#insert-ranges").fill("3")
+            page.locator("#insert-position").fill("2")
+            page.locator("#insert").click()
+            expect(page.locator("#pages li")).to_have_count(4)
+            expect(page.locator("#pages")).to_contain_text("secondary-b.pdf")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary").set_input_files(
+                    {
+                        "name": "replacement.pdf",
+                        "mimeType": "application/pdf",
+                        "buffer": b"%PDF",
+                    }
+                )
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).not_to_contain_text("secondary-b.pdf")
+            expect(page.locator("#submit")).to_be_disabled()
+            expect(page.locator("#message")).to_have_text("Enter this PDF password.")
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary-password").fill("replacement-wrong-password")
+                page.locator("#secondary-password").press("Tab")
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).not_to_contain_text("secondary-b.pdf")
+            expect(page.locator("#submit")).to_be_disabled()
+            expect(page.locator("#message")).to_have_text(
+                "The password was not accepted. Check it and try again."
+            )
+
+            with page.expect_response("**/api/pdf/pages"):
+                page.locator("#secondary-password").fill("replacement-correct-password")
+                page.locator("#secondary-password").press("Tab")
+            expect(page.locator("#pages li")).to_have_count(3)
+            expect(page.locator("#pages")).not_to_contain_text("secondary-b.pdf")
+            expect(page.locator("#submit")).to_be_enabled()
+
+            page.locator("#insert-ranges").fill("1")
+            page.locator("#insert-position").fill("2")
+            page.locator("#insert").click()
+            expect(page.locator("#pages li")).to_have_count(4)
+            expect(page.locator("#pages")).to_contain_text("replacement.pdf")
+            page.locator("#submit").click()
+            expect(page.locator("#message")).to_have_text("Your PDF is ready.", timeout=5000)
+
+            assert len(page_requests) == 5
+            assert "replacement-correct-password" in page_requests[-1]
+            assert len(submitted_jobs) == 1
+            job = submitted_jobs[0]
+            assert 'filename="primary.pdf"' in job
+            assert 'filename="replacement.pdf"' in job
+            assert 'filename="secondary-b.pdf"' not in job
+            assert '{"pages":[[1,1],[2,1],[1,2],[1,3]]}' in job
+            assert "replacement-correct-password" in job
+        finally:
+            browser.close()
+
+
 def test_home_shows_neutral_chooser_and_starter_actions(settings):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()

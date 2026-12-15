@@ -33,7 +33,7 @@ O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas par
 
 ## Recursos
 
-- **PDF:** comprimir e girar vários arquivos, organizar, adicionar conteúdo ou editar texto selecionável, mesclar, dividir, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
+- **PDF:** comprimir e girar vários arquivos, selecionar, reordenar e organizar visualmente até 1.000 páginas, extrair as selecionadas em um PDF único ou em um ZIP com um arquivo por página (até 1.000 páginas), adicionar conteúdo ou editar texto selecionável, mesclar, dividir por intervalos, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
 - **Imagens:** converter, comprimir, redimensionar, recortar, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
 - **Documentos e web:** converter arquivos Office, renderizar páginas HTML e exportar PDFs para Markdown ou planilhas.
 - **Jornadas guiadas:** comece pelos atalhos de tarefas, pesquise o catálogo e continue em ferramentas compatíveis. Resultados compatíveis passam entre ferramentas no mesmo navegador, sem outra cópia no servidor.
