@@ -70,6 +70,16 @@ const messages = {
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
     conversionFailed: "A conversão falhou. Verifique o arquivo e tente novamente.",
+    pdfPasswordLabel: "Senha do PDF (se protegido)", pdfPasswordRequired: "Informe a senha do PDF e tente novamente.",
+    pdfPasswordInvalid: "A senha informada não foi aceita. Confira e tente novamente.",
+    credentialHandoffExpired: "As senhas temporárias expiraram. Envie os arquivos novamente para continuar.",
+    splitModeLabel: "Saída das páginas selecionadas",
+    splitModeRanges: "Separar por intervalos (comportamento atual)",
+    splitModeExtract: "Um PDF com as páginas selecionadas",
+    splitModePages: "Um PDF por página selecionada (ZIP; até 1.000 páginas)",
+    splitOrderHint: "Intervalos seguem a ordem informada; as opções de extração seguem a ordem original do PDF.",
+    splitPageLimitExceeded: "A extração em PDFs separados aceita até 1.000 páginas selecionadas. Divida a seleção em grupos menores.",
+    splitEmptySelection: "Selecione páginas ou informe intervalos para continuar; use Selecionar todas quando a prévia estiver disponível.",
   },
   en: {
     localBadge: "100% local", languageLabel: "Language", brandHome: "I Love Open Converter — home", quickNavLabel: "Tool shortcuts",
@@ -144,6 +154,16 @@ const messages = {
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
     conversionFailed: "Conversion failed. Check the file and try again.",
+    pdfPasswordLabel: "PDF password (if protected)", pdfPasswordRequired: "Enter the PDF password and try again.",
+    pdfPasswordInvalid: "The password was not accepted. Check it and try again.",
+    credentialHandoffExpired: "Temporary passwords expired. Upload the files again to continue.",
+    splitModeLabel: "Output for selected pages",
+    splitModeRanges: "Split by ranges (current behavior)",
+    splitModeExtract: "One PDF with the selected pages",
+    splitModePages: "One PDF per selected page (ZIP; up to 1,000 pages)",
+    splitOrderHint: "Ranges follow the order entered; extraction modes follow the original PDF order.",
+    splitPageLimitExceeded: "Per-page extraction accepts up to 1,000 selected pages. Split the selection into smaller groups.",
+    splitEmptySelection: "Select pages or enter ranges to continue; use Select all when previews are available.",
   },
 };
 
@@ -195,6 +215,7 @@ const cropInputs = ["crop-left", "crop-top", "crop-width", "crop-height"].map((i
 const pdfThumbnailPanel = document.querySelector("#pdf-thumbnail-grid");
 const watermarkPreviewPanel = document.querySelector("#watermark-preview-panel");
 const rangesInput = document.querySelector("#ranges");
+const splitModeGroup = document.querySelector('[data-option="split-output-mode"]');
 let pdfThumbGrid = null;
 let pdfPageRotations = {};
 let imageWatermarkPreview = null;
@@ -224,6 +245,7 @@ let imageCropAspectRatio = NaN;
 let previewObjectUrls = [];
 let appendNextSelection = false;
 let activeCategory = "all";
+const pdfPasswordByFile = new WeakMap();
 const languageSelect = document.querySelector("#language");
 let currentFiles = [];
 let currentOperation = "image.convert";
@@ -368,6 +390,11 @@ function selectTool(operation, userInitiated = false) {
   if (!operationTitles[operation]) operation = "image.convert";
   if (converterPanel) converterPanel.hidden = false;
   if (currentOperation !== operation) {
+    selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+      const file = currentFiles[Number(input.dataset.pdfPasswordIndex)];
+      if (file) pdfPasswordByFile.set(file, "");
+      input.value = "";
+    });
     clearInterval(pollTimer);
     jobStatus.hidden = true;
     jobResult.hidden = true;
@@ -427,6 +454,7 @@ function selectTool(operation, userInitiated = false) {
   document.querySelector('[data-option="image-pdf-layout"]').hidden = operation !== "image.to_pdf";
   document.querySelector('[data-option="degrees"]').hidden = !["image.rotate", "pdf.rotate"].includes(operation);
   document.querySelector('[data-option="ranges"]').hidden = operation !== "pdf.split";
+  if (splitModeGroup) splitModeGroup.hidden = operation !== "pdf.split";
   document.querySelector('[data-option="meme-top"]').hidden = operation !== "image.meme";
   document.querySelector('[data-option="meme-bottom"]').hidden = operation !== "image.meme";
   if (operation === "image.meme") submitButton.querySelector("[data-i18n]").textContent = t("memeButton");
@@ -621,7 +649,7 @@ function createSheetPlaceholder(file) {
 
 function bindFileCardDrag(item, fromIndex) {
   item.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || event.target.closest("button")) return;
+    if (event.button !== 0 || event.target.closest("button, input, label")) return;
     if (event.pointerType === "mouse") event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
@@ -732,6 +760,14 @@ function refreshPdfThumbnailGrid() {
     mode: currentOperation === "pdf.split" ? "select" : "rotate",
     initialRanges: rangesInput ? rangesInput.value : "",
     lang: currentLanguage,
+    getPassword: () => pdfPasswordByFile.get(currentFiles[0]) || "",
+    onPasswordError: (code, fileIndex) => {
+      formError.textContent = t(apiErrorKey(code));
+      formError.hidden = false;
+      if (Number.isInteger(fileIndex)) {
+        selectedName.querySelector(`[data-pdf-password-index="${fileIndex}"]`)?.focus();
+      }
+    },
     onRangesChange: (value) => {
       if (rangesInput) rangesInput.value = value;
     },
@@ -755,6 +791,10 @@ function showFiles(files) {
     formError.hidden = false;
     return;
   }
+  selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+    const previousFile = currentFiles[Number(input.dataset.pdfPasswordIndex)];
+    if (previousFile) pdfPasswordByFile.set(previousFile, input.value);
+  });
   revokePreviewUrls();
   currentFiles = incoming;
   if (currentOperation === "image.blur_regions") void loadBlurRegionPreview();
@@ -817,6 +857,29 @@ function showFiles(files) {
         ? `#${index + 1} · ${formatBytes(file.size || 0)}`
         : formatBytes(file.size || 0);
       meta.append(name, sizeSub);
+
+      if (["pdf.merge", "pdf.split"].includes(currentOperation)) {
+        const passwordLabel = document.createElement("label");
+        passwordLabel.className = "file-password-field";
+        passwordLabel.textContent = t("pdfPasswordLabel");
+        const passwordInput = document.createElement("input");
+        passwordInput.type = "password";
+        passwordInput.autocomplete = "off";
+        passwordInput.spellcheck = false;
+        passwordInput.maxLength = 1024;
+        passwordInput.dataset.pdfPasswordIndex = String(index);
+        passwordInput.setAttribute("aria-label", `${t("pdfPasswordLabel")}: ${file.name}`);
+        passwordInput.value = pdfPasswordByFile.get(file) || "";
+        passwordInput.addEventListener("input", () => pdfPasswordByFile.set(file, passwordInput.value));
+        passwordInput.addEventListener("change", () => {
+          if (currentOperation === "pdf.split" && index === 0) {
+            clearError();
+            refreshPdfThumbnailGrid();
+          }
+        });
+        passwordLabel.append(passwordInput);
+        meta.append(passwordLabel);
+      }
 
       item.append(previewBox, meta);
 
@@ -1051,7 +1114,7 @@ function clearError() {
   formError.textContent = "";
 }
 
-function showError(key) {
+function showError(key, passwordFileIndex = null) {
   currentErrorKey = key;
   currentStatusKey = null;
   clearInterval(pollTimer);
@@ -1062,9 +1125,15 @@ function showError(key) {
   resetButton.hidden = false;
   formError.hidden = true;
   submitButton.disabled = false;
+  if (Number.isInteger(passwordFileIndex)) {
+    selectedName.querySelector(`[data-pdf-password-index="${passwordFileIndex}"]`)?.focus();
+  }
 }
 
 function apiErrorKey(code) {
+  if (code === "page_limit_exceeded" && currentOperation === "pdf.split") {
+    return "splitPageLimitExceeded";
+  }
   const codes = {
     invalid_file: "invalidFile", unsupported_format: "unsupportedFormat", file_too_large: "fileTooLarge",
     request_too_large: "requestTooLarge", processing_failed: "processingFailed", invalid_options: "invalidOptions",
@@ -1072,6 +1141,8 @@ function apiErrorKey(code) {
     crop_out_of_bounds: "cropOutOfBounds", no_plates_detected: "noPlatesDetected",
     svg_unavailable: "svgUnavailable", psd_unavailable: "psdUnavailable",
     heic_unavailable: "heicUnavailable", raw_unavailable: "rawUnavailable", image_too_large: "heicTooLarge", raw_image_too_large: "rawTooLarge",
+    pdf_password_required: "pdfPasswordRequired", pdf_password_invalid: "pdfPasswordInvalid",
+    credential_handoff_expired: "credentialHandoffExpired",
   };
   return codes[code] || "genericError";
 }
@@ -1385,7 +1456,7 @@ async function pollJob(statusUrl) {
       return;
     }
     if (payload.state === "failed") {
-      showError(apiErrorKey(payload.error?.code));
+      showError(apiErrorKey(payload.error?.code), payload.error?.file_index);
       return;
     }
     if (payload.state === "succeeded") {
@@ -1478,6 +1549,12 @@ form.addEventListener("submit", async (event) => {
     fileInput.focus();
     return;
   }
+  if (currentOperation === "pdf.split" && !rangesInput.value.trim()) {
+    formError.textContent = t("splitEmptySelection");
+    formError.hidden = false;
+    if (!pdfThumbGrid?.focusSelectAll()) rangesInput.focus();
+    return;
+  }
   if (currentOperation === "image.blur_regions" && !blurRegions.length) {
     formError.textContent = t("blurRegionRequired"); formError.hidden = false; return;
   }
@@ -1558,7 +1635,11 @@ form.addEventListener("submit", async (event) => {
     if (Object.keys(pdfPageRotations).length > 0) options.rotations = pdfPageRotations;
     else options.degrees = document.querySelector("#degrees").value;
   }
-  if (currentOperation === "pdf.split") options.ranges = document.querySelector("#ranges").value;
+  if (currentOperation === "pdf.split") {
+    options.ranges = rangesInput.value;
+    const splitMode = document.querySelector('input[name="split-mode"]:checked')?.value || "ranges";
+    if (splitMode !== "ranges") options.split_mode = splitMode;
+  }
   if (currentOperation === "image.to_pdf") {
     options.page_size = document.querySelector("#image-pdf-page-size").value;
     options.orientation = document.querySelector("#image-pdf-orientation").value;
@@ -1582,6 +1663,11 @@ form.addEventListener("submit", async (event) => {
   body.append("operation", currentOperation);
   body.append("options", JSON.stringify(options));
   currentFiles.forEach((file) => body.append("files", file, file.name));
+  if (["pdf.merge", "pdf.split"].includes(currentOperation)) {
+    selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+      body.append("pdf_passwords", input.value);
+    });
+  }
   if (currentOperation === "image.watermark" && watermarkKind.value === "image" && watermarkImage.files[0]) {
     const overlay = watermarkImage.files[0];
     body.append("watermark_image", overlay, overlay.name);
@@ -1591,12 +1677,18 @@ form.addEventListener("submit", async (event) => {
     const payload = await response.json();
     if (!response.ok) {
       const error = new Error(payload.error?.code || "genericError");
+      error.fileIndex = payload.error?.file_index;
       throw error;
     }
+    selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
+      input.value = "";
+      const file = currentFiles[Number(input.dataset.pdfPasswordIndex)];
+      if (file) pdfPasswordByFile.set(file, "");
+    });
     pollTimer = setInterval(() => pollJob(payload.status_url), 1000);
     await pollJob(payload.status_url);
   } catch (error) {
-    showError(apiErrorKey(error.message));
+    showError(apiErrorKey(error.message), error.fileIndex);
   }
 });
 
@@ -1604,6 +1696,8 @@ resetButton.addEventListener("click", () => {
   clearInterval(pollTimer);
   form.reset();
   fileInput.value = "";
+  currentFiles.forEach((file) => pdfPasswordByFile.set(file, ""));
+  selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => { input.value = ""; });
   showFiles([]);
   jobStatus.hidden = true;
   currentStatusKey = null;

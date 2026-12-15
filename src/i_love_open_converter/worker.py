@@ -17,7 +17,7 @@ from .database import (
     mark_succeeded,
     requeue_interrupted_jobs,
 )
-from .files import safe_stem
+from .files import safe_filename, safe_stem
 from .heic_ops import (
     HeicConversionError,
     HeicImageTooLargeError,
@@ -46,6 +46,7 @@ from .pdf_ops import (
     NoEmbeddedImagesError,
     NoSpreadsheetDataError,
     NoSummaryTextError,
+    PdfPasswordError,
     PowerPointConversionError,
     PowerPointUnavailableError,
     SummaryLimitError,
@@ -72,6 +73,12 @@ from .raw_ops import (
     RawUnavailableError,
     convert_raw_to_jpeg,
 )
+from .secret_broker import (
+    CredentialBrokerError,
+    credential_socket_path,
+    remove_legacy_password_sidecars,
+    request_credentials,
+)
 from .svg_ops import (
     InvalidSvgError,
     SvgConversionError,
@@ -80,6 +87,11 @@ from .svg_ops import (
 )
 
 logger = logging.getLogger(__name__)
+PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
+
+
+class CredentialHandoffExpired(Exception):
+    """The in-memory password for an existing PDF password operation is gone."""
 
 
 def process_one_job(settings: Settings) -> bool:
@@ -89,6 +101,7 @@ def process_one_job(settings: Settings) -> bool:
 
     job_id = job["id"]
     job_dir = settings.jobs_dir / job_id
+    pdf_input_passwords_submitted = bool(job["options"].get("_pdf_input_passwords_submitted"))
     try:
         if job["operation"] in FAMILIES:
             inputs = [item for item in job["artifacts"] if item["role"] == "input"]
@@ -252,20 +265,47 @@ def process_one_job(settings: Settings) -> bool:
                     raise InvalidPdfError
                 sources.append((source, artifact["name"]))
             output_dir = job_dir / "output"
-            secret = (
-                (job_dir / "secret").read_text(encoding="utf-8")
-                if job["operation"] in {"pdf.protect", "pdf.unlock"}
-                else None
-            )
-            paths, content_type = process_pdf(
-                job["operation"], sources, job["options"], output_dir, secret
-            )
-            if len(paths) > 1 or job["operation"] in {
+            operation = job["operation"]
+            credentials = None
+            if operation in {
+                "pdf.merge",
                 "pdf.split",
-                "pdf.to_image",
-                "pdf.extract_images",
-                "pdf.to_markdown",
+                "pdf.organize",
+                "pdf.protect",
+                "pdf.unlock",
             }:
+                try:
+                    credentials = request_credentials(
+                        credential_socket_path(settings.data_dir), job_id
+                    )
+                except CredentialBrokerError:
+                    credentials = None
+            if operation in {"pdf.protect", "pdf.unlock"} and not credentials:
+                raise CredentialHandoffExpired
+            secret = credentials.get("password") if credentials else None
+            pdf_passwords = credentials.get("pdf_passwords") if credentials else None
+            paths, content_type = process_pdf(
+                operation,
+                sources,
+                job["options"],
+                output_dir,
+                secret,
+                pdf_passwords,
+            )
+            split_as_archive = (
+                job["operation"] == "pdf.split"
+                and job["options"].get("split_mode", "ranges") != "extract"
+            )
+            if (
+                len(paths) > 1
+                or split_as_archive
+                or job["operation"]
+                in {
+                    "pdf.to_image",
+                    "pdf.extract_images",
+                    "pdf.to_markdown",
+                }
+            ):
                 output_name = "converted-files.zip"
                 destination = output_dir / output_name
                 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
@@ -294,21 +334,27 @@ def process_one_job(settings: Settings) -> bool:
         )
     except HtmlUnavailableError:
         mark_failed(
-            settings.database_path, job_id, "html_unavailable",
+            settings.database_path,
+            job_id,
+            "html_unavailable",
             "HTML para PDF exige um worker Linux isolado da rede e do sistema de arquivos.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except HtmlExternalResourceError:
         mark_failed(
-            settings.database_path, job_id, "html_external_resource",
+            settings.database_path,
+            job_id,
+            "html_external_resource",
             "O HTML usa recursos externos. Incorpore-os como data URI e tente novamente.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except HtmlConversionError:
         mark_failed(
-            settings.database_path, job_id, "html_failed",
+            settings.database_path,
+            job_id,
+            "html_failed",
             "Não foi possível converter o HTML. Verifique o arquivo e os limites de processamento.",
             settings.job_retention_hours,
         )
@@ -658,6 +704,41 @@ def process_one_job(settings: Settings) -> bool:
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
+    except CredentialHandoffExpired:
+        mark_failed(
+            settings.database_path,
+            job_id,
+            "credential_handoff_expired",
+            "A senha temporária expirou. Envie o arquivo e a senha novamente.",
+            settings.job_retention_hours,
+        )
+        shutil.rmtree(job_dir / "output", ignore_errors=True)
+    except PdfPasswordError as exc:
+        if (
+            job["operation"] in PDF_INPUT_PASSWORD_OPERATIONS
+            and credentials is None
+            and pdf_input_passwords_submitted
+        ):
+            error_code = "credential_handoff_expired"
+            message = "A senha temporária expirou. Envie os arquivos e as senhas novamente."
+        else:
+            filename = safe_filename(exc.filename or "document.pdf")
+            error_code = exc.code
+            if exc.code == "pdf_password_invalid":
+                message = (
+                    f'A senha do arquivo "{filename}" não foi aceita. '
+                    "Confira a senha e envie novamente."
+                )
+            else:
+                message = f'Informe a senha do arquivo "{filename}" e envie o PDF novamente.'
+        mark_failed(
+            settings.database_path,
+            job_id,
+            error_code,
+            message,
+            settings.job_retention_hours,
+        )
+        shutil.rmtree(job_dir / "output", ignore_errors=True)
     except InvalidPdfError:
         mark_failed(
             settings.database_path,
@@ -680,12 +761,6 @@ def process_one_job(settings: Settings) -> bool:
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
-    finally:
-        if job["operation"] in {"pdf.protect", "pdf.unlock"}:
-            try:
-                (job_dir / "secret").unlink(missing_ok=True)
-            except OSError:
-                logger.error("Could not remove temporary secret for job %s", job_id)
     return True
 
 
@@ -732,6 +807,7 @@ def main() -> None:
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
     settings = get_settings()
     settings.prepare()
+    remove_legacy_password_sidecars(settings.jobs_dir)
     initialize(settings.database_path)
     recovered = recover_interrupted_jobs(settings)
     if recovered:

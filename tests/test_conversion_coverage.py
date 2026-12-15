@@ -238,6 +238,9 @@ FORM_OPTION_OPERATIONS = {
     ("index.html", "quality"): {"image.compress", "image.crop", "image.watermark"},
     ("index.html", "degrees"): {"image.rotate"},
     ("index.html", "ranges"): {"pdf.rotate", "pdf.split", "pdf.to_image", "pdf.crop"},
+    ("index.html", "split-mode-ranges"): {"pdf.split"},
+    ("index.html", "split-mode-extract"): {"pdf.split"},
+    ("index.html", "split-mode-pages"): {"pdf.split"},
     ("index.html", "meme-top-text"): {"image.meme"},
     ("index.html", "meme-bottom-text"): {"image.meme"},
     ("index.html", "upscale-scale"): {"image.upscale"},
@@ -274,6 +277,8 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-forms.html", "new-type"): {"pdf.forms"},
     ("pdf-organize.html", "insert-ranges"): {"pdf.organize"},
     ("pdf-organize.html", "insert-position"): {"pdf.organize"},
+    ("pdf-organize.html", "primary-password"): {"pdf.organize"},
+    ("pdf-organize.html", "secondary-password"): {"pdf.organize"},
     ("pdf-password.html", "password"): {"pdf.protect", "pdf.unlock"},
     ("pdf-redact.html", "left"): {"pdf.redact"},
     ("pdf-redact.html", "top"): {"pdf.redact"},
@@ -363,8 +368,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "aaa002e3f746f27c58d55553f7a8651e05144dde1f0d04e5c98137c00f417aa2",
-    "README.pt-BR.md": "f42eae469b68178e07dc1d95bc09de706ee6f366e809f0d7413eb239ed83259f",
+    "README.md": "3eed15d4f1f24860aa848ee9e0618e9d0dd7b5a69db64466003852c759cb7583",
+    "README.pt-BR.md": "35b8e630f45ab56b5050fe9bcb4f0e16a73e5000d53a09c08b480bf74422026d",
 }
 
 PDF_TOOL_ROUTES = {
