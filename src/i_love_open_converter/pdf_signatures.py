@@ -124,16 +124,17 @@ def _status_report(signature: Any, status: Any) -> dict[str, Any]:
 
     certificate = status.signing_cert
     subject = certificate.subject.human_friendly if certificate is not None else None
+    signature_validity = (status.intact, status.valid)
+    if False in signature_validity:
+        integrity = "invalid"
+    elif all(value is True for value in signature_validity):
+        integrity = "intact"
+    else:
+        integrity = "unknown"
     return {
         "field_name": str(signature.field_name)[:256],
         "signer": str(subject)[:512] if subject is not None else None,
-        "integrity": (
-            "intact"
-            if status.intact is True
-            else "invalid"
-            if status.intact is False
-            else "unknown"
-        ),
+        "integrity": integrity,
         "coverage": coverage,
         "changes_since_signature": changes,
         "docmdp_status": _docmdp_status(signature, status),
