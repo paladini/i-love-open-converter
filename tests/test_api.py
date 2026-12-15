@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -12,8 +13,9 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter.database import claim_next_job
+from i_love_open_converter.database import claim_next_job, get_job
 from i_love_open_converter.main import create_app
+from i_love_open_converter.secret_broker import CredentialBrokerError
 from i_love_open_converter.worker import (
     cleanup_expired_jobs,
     process_one_job,
@@ -1024,6 +1026,97 @@ def test_password_job_fails_safely_after_web_broker_restart(settings, pdf_bytes)
         assert state["error"]["code"] == "credential_handoff_expired"
         assert password not in json.dumps(state)
         assert not (settings.jobs_dir / job_id / "secret").exists()
+
+
+@pytest.mark.parametrize("operation", ["pdf.merge", "pdf.split", "pdf.organize"])
+def test_protected_pdf_jobs_report_expired_handoff_after_web_restart(
+    settings, pdf_bytes, operation
+):
+    password = "restart-only-input-password"
+    protected = _encrypted_pdf("Protected input", password)
+    multipart = [("files", ("protected.pdf", protected, "application/pdf"))]
+    data = {"operation": operation}
+    if operation == "pdf.merge":
+        multipart.append(("files", ("plain.pdf", pdf_bytes, "application/pdf")))
+        multipart.extend([("pdf_passwords", (None, password)), ("pdf_passwords", (None, ""))])
+    else:
+        multipart.append(("pdf_passwords", (None, password)))
+        if operation == "pdf.split":
+            data["options"] = json.dumps({"ranges": "1"})
+        else:
+            data["options"] = json.dumps({"pages": [[1, 1]]})
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post("/api/jobs", data=data, files=multipart)
+        assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+        status_url = submitted.json()["status_url"]
+        assert claim_next_job(settings.database_path)["id"] == job_id
+
+    assert recover_interrupted_jobs(settings) == 1
+    with TestClient(create_app(settings)) as client:
+        assert process_one_job(settings)
+        state = client.get(status_url).json()
+
+    assert state["state"] == "failed"
+    assert state["error"]["code"] == "credential_handoff_expired"
+    assert password not in json.dumps(state)
+    assert not (settings.jobs_dir / job_id / "secret").exists()
+
+
+def test_protected_pdf_job_reports_expired_handoff_after_ttl(settings):
+    password = "expired-input-password"
+    protected = _encrypted_pdf("Protected input", password)
+    multipart = [
+        ("files", ("protected.pdf", protected, "application/pdf")),
+        ("pdf_passwords", (None, password)),
+    ]
+    with TestClient(create_app(settings)) as client:
+        client.app.state.credential_broker.ttl_seconds = 0.05
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.split", "options": '{"ranges":"1"}'},
+            files=multipart,
+        )
+        assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+        time.sleep(0.1)
+
+        assert process_one_job(settings)
+        state = client.get(submitted.json()["status_url"]).json()
+
+    assert state["state"] == "failed"
+    assert state["error"]["code"] == "credential_handoff_expired"
+    assert password not in json.dumps(state)
+    assert not (settings.jobs_dir / job_id / "secret").exists()
+
+
+@pytest.mark.parametrize("operation", ["pdf.merge", "pdf.split", "pdf.organize"])
+def test_unprotected_pdf_jobs_still_succeed_when_broker_is_unavailable(
+    settings, pdf_bytes, operation, monkeypatch
+):
+    multipart = [("files", ("first.pdf", pdf_bytes, "application/pdf"))]
+    data = {"operation": operation}
+    if operation == "pdf.merge":
+        multipart.append(("files", ("second.pdf", pdf_bytes, "application/pdf")))
+    elif operation == "pdf.split":
+        data["options"] = json.dumps({"ranges": "1"})
+    else:
+        data["options"] = json.dumps({"pages": [[1, 1], [1, 2]]})
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post("/api/jobs", data=data, files=multipart)
+        assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+
+    def broker_unavailable(*args, **kwargs):
+        raise CredentialBrokerError("The local PDF credential broker is unavailable.")
+
+    monkeypatch.setattr("i_love_open_converter.worker.request_credentials", broker_unavailable)
+    assert process_one_job(settings)
+    job = get_job(settings.database_path, job_id)
+    assert job is not None
+    assert job["state"] == "succeeded"
 
 
 def test_redaction_removes_content_and_keeps_other_page_text(settings):

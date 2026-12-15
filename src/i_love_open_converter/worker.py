@@ -87,6 +87,7 @@ from .svg_ops import (
 )
 
 logger = logging.getLogger(__name__)
+PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
 
 
 class CredentialHandoffExpired(Exception):
@@ -704,18 +705,23 @@ def process_one_job(settings: Settings) -> bool:
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except PdfPasswordError as exc:
-        filename = safe_filename(exc.filename or "document.pdf")
-        if exc.code == "pdf_password_invalid":
-            message = (
-                f'A senha do arquivo "{filename}" não foi aceita. '
-                "Confira a senha e envie novamente."
-            )
+        if job["operation"] in PDF_INPUT_PASSWORD_OPERATIONS and credentials is None:
+            error_code = "credential_handoff_expired"
+            message = "A senha temporária expirou. Envie os arquivos e as senhas novamente."
         else:
-            message = f'Informe a senha do arquivo "{filename}" e envie o PDF novamente.'
+            filename = safe_filename(exc.filename or "document.pdf")
+            error_code = exc.code
+            if exc.code == "pdf_password_invalid":
+                message = (
+                    f'A senha do arquivo "{filename}" não foi aceita. '
+                    "Confira a senha e envie novamente."
+                )
+            else:
+                message = f'Informe a senha do arquivo "{filename}" e envie o PDF novamente.'
         mark_failed(
             settings.database_path,
             job_id,
-            exc.code,
+            error_code,
             message,
             settings.job_retention_hours,
         )
