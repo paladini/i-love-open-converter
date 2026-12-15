@@ -8,6 +8,7 @@ This changelog records user-facing changes included in each release.
 
 - Add A4, Letter, and image-dimension layout presets, orientation choices, and optional margins to Image to PDF and Scan to PDF.
 - Added visual PDF page extraction as one combined file or a ZIP with one PDF per selected page, plus thumbnail previews with drag and keyboard reordering in Organize PDF. Visual page lists support up to 1,000 pages, per-page ZIPs accept up to 1,000 selected pages, and manual-range guidance is available for larger documents.
+- PDF merge, split, and organize now accept password-protected inputs with a separate password for each source. Passwords are checked before queueing and handed to the worker once through a short-lived local in-memory broker; expired handoffs fail with a safe re-submit prompt.
 
 ## [1.4.1] - 2026-12-14
 

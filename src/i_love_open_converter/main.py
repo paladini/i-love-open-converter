@@ -5,7 +5,6 @@ import json
 import logging
 import math
 import mimetypes
-import os
 import re
 import shutil
 import subprocess
@@ -59,6 +58,9 @@ from .pdf_archive import pdfa_available
 from .pdf_ops import (
     MAX_SPLIT_PAGE_OUTPUTS,
     InvalidPdfError,
+    PdfPasswordError,
+    PdfPasswordInvalidError,
+    _open_pdf,
     inspect_pdf,
     inspect_protected_pdf,
     list_form_fields,
@@ -71,6 +73,13 @@ from .pdf_ops import (
 )
 from .psd_ops import InvalidPsdError, inspect_psd
 from .raw_ops import MAX_RAW_INPUT_BYTES, RAW_EXTENSIONS
+from .secret_broker import (
+    CredentialBroker,
+    CredentialBrokerError,
+    CredentialCapacityError,
+    credential_socket_path,
+    remove_legacy_password_sidecars,
+)
 from .svg_ops import MAX_SVG_BYTES, InvalidSvgError, inspect_svg
 from .url_snapshot import (
     MAX_URL_TOTAL_BYTES,
@@ -83,6 +92,8 @@ from .url_snapshot import (
 logger = logging.getLogger(__name__)
 _URL_FETCH_SLOTS = threading.BoundedSemaphore(4)
 _PDF_FORM_OCR_SLOTS = threading.BoundedSemaphore(1)
+PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
+MAX_PDF_INPUT_PASSWORD_BYTES = 1024
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=BASE_DIR / "templates")
 PDF_COMING_SOON = [
@@ -168,6 +179,42 @@ class UploadLimitExceeded(Exception):
         super().__init__(message)
 
 
+def _validate_pdf_input_password(value: Any) -> str | None:
+    if value is None or value == "":
+        return None
+    if (
+        not isinstance(value, str)
+        or "\0" in value
+        or len(value.encode("utf-8")) > MAX_PDF_INPUT_PASSWORD_BYTES
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {"code": "invalid_options", "message": "Senha inválida."}},
+        )
+    return value
+
+
+def _pdf_password_http_error(
+    error: PdfPasswordError, filename: str | None, file_index: int
+) -> HTTPException:
+    name = safe_filename(filename or "document.pdf")
+    if isinstance(error, PdfPasswordInvalidError):
+        message = f'A senha do arquivo "{name}" não foi aceita. Confira a senha e tente novamente.'
+    else:
+        message = f'Informe a senha do arquivo "{name}" para continuar.'
+    return HTTPException(
+        status_code=422,
+        detail={
+            "error": {
+                "code": error.code,
+                "message": message,
+                "filename": name,
+                "file_index": file_index,
+            }
+        },
+    )
+
+
 class LimitedMultiPartParser(MultiPartParser):
     """Enforce file size limits while multipart bytes are still streaming in."""
 
@@ -182,7 +229,11 @@ class LimitedMultiPartParser(MultiPartParser):
         max_total_bytes: int,
     ) -> None:
         super().__init__(
-            headers, stream, max_files=max_files, max_fields=3, max_part_size=1024 * 1024
+            headers,
+            stream,
+            max_files=max_files,
+            max_fields=max_files * 2 + 8,
+            max_part_size=1024 * 1024,
         )
         self.max_file_bytes = max_file_bytes
         self.max_raw_file_bytes = max_raw_file_bytes
@@ -336,15 +387,22 @@ def _parse_watermark_placement(parsed_options: dict[str, Any]) -> dict[str, floa
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    credential_broker = CredentialBroker(credential_socket_path(settings.data_dir))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         settings.prepare()
+        remove_legacy_password_sidecars(settings.jobs_dir)
         initialize(settings.database_path)
-        yield
+        credential_broker.start()
+        try:
+            yield
+        finally:
+            credential_broker.close()
 
     app = FastAPI(title="I Love Open Converter", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.settings = settings
+    app.state.credential_broker = credential_broker
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
     @app.exception_handler(HTTPException)
@@ -532,17 +590,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             files = form.getlist("files")
             if len(files) != 1 or not isinstance(files[0], UploadFile):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_file"}})
+            password = _validate_pdf_input_password(form.get("password"))
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
                     shutil.copyfileobj(files[0].file, target)
                 try:
-                    count = inspect_pdf(path)
+                    count = inspect_pdf(path, password)
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return {"page_count": count}
+            return JSONResponse({"page_count": count}, headers={"Cache-Control": "no-store"})
         finally:
             await form.close()
 
@@ -562,22 +623,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 or int(page_value) < 1
             ):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            password = _validate_pdf_input_password(form.get("password"))
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
                     shutil.copyfileobj(files[0].file, target)
                 try:
-                    count = inspect_pdf(path)
+                    count = inspect_pdf(path, password)
                     page_number = int(page_value)
                     if page_number > count:
                         raise HTTPException(
                             status_code=422, detail={"error": {"code": "invalid_options"}}
                         )
-                    with pymupdf.open(path) as document:
+                    with _open_pdf(path, password) as document:
                         page = document[page_number - 1]
                         scale = min(1.0, 1000 / max(page.rect.width, page.rect.height))
                         pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
                         image = BytesIO(pixmap.tobytes("png"))
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
@@ -616,6 +680,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 or not 1 <= int(count_value) <= 24
             ):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            password = _validate_pdf_input_password(form.get("password"))
             start = int(start_value)
             window = int(count_value)
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
@@ -623,14 +688,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 with path.open("wb") as target:
                     shutil.copyfileobj(files[0].file, target)
                 try:
-                    total = inspect_pdf(path)
+                    total = inspect_pdf(path, password)
                     if start > total:
                         raise HTTPException(
                             status_code=422, detail={"error": {"code": "invalid_options"}}
                         )
                     end = min(total, start + window - 1)
                     thumbnails = []
-                    with pymupdf.open(path) as document:
+                    with _open_pdf(path, password) as document:
                         for page_number in range(start, end + 1):
                             page = document[page_number - 1]
                             scale = min(1.0, 200 / max(page.rect.width, page.rect.height))
@@ -643,6 +708,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             thumbnails.append(
                                 {"page": page_number, "src": f"data:image/jpeg;base64,{encoded}"}
                             )
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
@@ -651,7 +718,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return {"page_count": total, "start": start, "thumbnails": thumbnails}
+            return JSONResponse(
+                {"page_count": total, "start": start, "thumbnails": thumbnails},
+                headers={"Cache-Control": "no-store"},
+            )
         finally:
             await form.close()
 
@@ -1312,6 +1382,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             ]
         secret = form.get("password") if operation in {"pdf.protect", "pdf.unlock"} else None
+        raw_pdf_passwords = form.getlist("pdf_passwords")
+        if operation in PDF_INPUT_PASSWORD_OPERATIONS:
+            if len(raw_pdf_passwords) > len(files):
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Senhas inválidas."}},
+                )
+            pdf_input_passwords = [
+                _validate_pdf_input_password(value) for value in raw_pdf_passwords
+            ]
+            pdf_input_passwords.extend([None] * (len(files) - len(pdf_input_passwords)))
+        else:
+            if raw_pdf_passwords:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options", "message": "Senhas inválidas."}},
+                )
+            pdf_input_passwords = []
         if operation in {"pdf.protect", "pdf.unlock"} and (
             not isinstance(secret, str)
             or not secret
@@ -2047,7 +2135,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             if operation == "pdf.repair"
                             else inspect_protected_pdf(destination, secret)
                             if operation == "pdf.unlock"
-                            else inspect_pdf(destination)
+                            else inspect_pdf(
+                                destination,
+                                pdf_input_passwords[index]
+                                if operation in PDF_INPUT_PASSWORD_OPERATIONS
+                                else None,
+                            )
                         )
                         pdf_page_counts.append(page_count)
                         content_type = "application/pdf"
@@ -2066,6 +2159,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     }
                                 },
                             )
+                    except PdfPasswordError as exc:
+                        raise _pdf_password_http_error(exc, original_name, index) from exc
                     except InvalidPdfError as exc:
                         raise HTTPException(
                             status_code=422,
@@ -2387,12 +2482,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Páginas inválidas."}},
                 )
+            if operation in PDF_INPUT_PASSWORD_OPERATIONS:
+                # Keep only non-secret submission state in the job row so the
+                # worker can distinguish an expired handoff from no password.
+                # This server-owned value overwrites any similarly named input.
+                validated_options["_pdf_input_passwords_submitted"] = any(pdf_input_passwords)
+            credentials: dict[str, Any] = {}
             if secret is not None:
-                descriptor = os.open(
-                    job_dir / "secret", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
-                )
-                with os.fdopen(descriptor, "w", encoding="utf-8") as secret_file:
-                    secret_file.write(secret)
+                credentials["password"] = secret
+            if operation in PDF_INPUT_PASSWORD_OPERATIONS and any(pdf_input_passwords):
+                credentials["pdf_passwords"] = [password or "" for password in pdf_input_passwords]
+            if credentials:
+                try:
+                    credential_broker.register(job_id, credentials)
+                except CredentialCapacityError as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail={
+                            "error": {
+                                "code": "service_unavailable",
+                                "message": (
+                                    "Muitos documentos protegidos estão na fila. "
+                                    "Tente novamente em instantes."
+                                ),
+                            }
+                        },
+                    ) from exc
+                except CredentialBrokerError as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail={
+                            "error": {
+                                "code": "service_unavailable",
+                                "message": (
+                                    "Não foi possível iniciar o processamento protegido. "
+                                    "Tente novamente."
+                                ),
+                            }
+                        },
+                    ) from exc
             create_job(
                 settings.database_path,
                 job_id=job_id,
@@ -2402,6 +2530,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 artifacts=stored,
             )
         except Exception:
+            credential_broker.discard(job_id)
             shutil.rmtree(job_dir, ignore_errors=True)
             raise
         finally:

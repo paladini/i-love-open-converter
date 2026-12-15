@@ -54,7 +54,7 @@ Supported formats depend on the selected tool. Processing stays on your server; 
 | PSD (.psd) | Convert flattened image locally | JPEG, PNG, or WebP |
 | HEIC, HEIF, HIF | Convert one static image locally | JPEG |
 | Camera RAW (.3fr, .ari, .arw, .bay, .cap, .cr2, .cr3, .crw, .dcr, .dcs, .dng, .drf, .eip, .erf, .fff, .gpr, .iiq, .k25, .kdc, .mdc, .mef, .mos, .mrw, .nef, .nrw, .orf, .pef, .ptx, .raf, .raw, .rw2, .rwl, .sr2, .srf, .srw) | Develop locally; camera support varies | JPEG; up to 100 MiB per file |
-| Unencrypted PDF | Merge, split, organize, edit, secure, OCR, translate, repair, compare, redact | PDF |
+| Unencrypted PDF; password-protected PDF for merge, split, or organize | Merge, split, organize (enter a password for each protected file); edit, secure, OCR, translate, repair, compare and redact require unencrypted input | PDF |
 | PDF with selectable text | Convert to editable Office documents | DOCX, PPTX, or XLSX |
 | Scanned PDF (up to 20 pages) | Optional local OCR, then export to Word or Excel | DOCX or XLSX; layout and OCR accuracy vary |
 | PDF | Export to Markdown or extract embedded images | ZIP archive |
@@ -63,6 +63,7 @@ Supported formats depend on the selected tool. Processing stays on your server; 
 | HTML (.html, .htm) or public URL | HTML to images | ZIP archive |
 
 Per-job defaults: 100 MB per file, 500 MB per request, 10 files, and 24-hour retention.
+Passwords for PDF merge, split, and organize are checked before queueing and sent once to the worker through a short-lived local in-memory broker. They are not stored in job metadata, files, or logs. If the service restarts before processing begins, submit the files and passwords again.
 </details>
 
 ## Quick start with Docker

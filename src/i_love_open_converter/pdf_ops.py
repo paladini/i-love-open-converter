@@ -33,7 +33,26 @@ from .pdf_translation import (
 
 
 class InvalidPdfError(Exception):
-    """The input is not a readable, unencrypted PDF."""
+    """The input is not a readable PDF."""
+
+
+class PdfPasswordError(InvalidPdfError):
+    """A source PDF needs a password or the supplied password was rejected."""
+
+    code = "pdf_password_required"
+
+    def __init__(self, file_index: int | None = None, filename: str | None = None) -> None:
+        super().__init__(self.code)
+        self.file_index = file_index
+        self.filename = filename
+
+
+class PdfPasswordRequiredError(PdfPasswordError):
+    code = "pdf_password_required"
+
+
+class PdfPasswordInvalidError(PdfPasswordError):
+    code = "pdf_password_invalid"
 
 
 class NoEmbeddedImagesError(Exception):
@@ -803,15 +822,20 @@ def edit_page(page: pymupdf.Page, options: dict[str, Any], image_path: Path | No
         annotation.update()
 
 
-def inspect_pdf(path: Path) -> int:
+def _authenticate_pdf(document: pymupdf.Document, password: str | None) -> None:
+    if document.needs_pass and not document.authenticate(password or ""):
+        if not password:
+            raise PdfPasswordRequiredError
+        raise PdfPasswordInvalidError
+
+
+def inspect_pdf(path: Path, password: str | None = None) -> int:
     try:
         with pymupdf.open(path) as document:
-            if (
-                not document.is_pdf
-                or document.needs_pass
-                or document.is_repaired
-                or document.page_count < 1
-            ):
+            if not document.is_pdf:
+                raise InvalidPdfError
+            _authenticate_pdf(document, password)
+            if document.is_repaired or document.page_count < 1:
                 raise InvalidPdfError
             return document.page_count
     except InvalidPdfError:
@@ -838,17 +862,33 @@ def inspect_protected_pdf(path: Path, password: str) -> int:
         raise InvalidPdfError from exc
 
 
-def _open_pdf(path: Path):
+def _open_pdf(path: Path, password: str | None = None):
     document = pymupdf.open(path)
-    if (
-        not document.is_pdf
-        or document.needs_pass
-        or document.is_repaired
-        or document.page_count < 1
-    ):
+    try:
+        if not document.is_pdf:
+            raise InvalidPdfError
+        _authenticate_pdf(document, password)
+        if document.is_repaired or document.page_count < 1:
+            raise InvalidPdfError
+    except Exception:
         document.close()
-        raise InvalidPdfError
+        raise
     return document
+
+
+def _open_pdf_source(
+    source: Path,
+    filename: str,
+    file_index: int,
+    passwords: list[str] | None,
+):
+    password = passwords[file_index] if passwords and file_index < len(passwords) else None
+    try:
+        return _open_pdf(source, password)
+    except PdfPasswordError as exc:
+        exc.file_index = file_index
+        exc.filename = filename
+        raise
 
 
 def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
@@ -1099,6 +1139,7 @@ def process_pdf(
     options: dict[str, Any],
     output_dir: Path,
     secret: str | None = None,
+    pdf_passwords: list[str] | None = None,
 ) -> tuple[list[Path], str]:
     """Run one document conversion; returned paths are ready-to-download artifacts."""
     if operation == "html.to_pdf":
@@ -1200,8 +1241,8 @@ def process_pdf(
         documents = []
         output = pymupdf.open()
         try:
-            for source, _ in sources:
-                documents.append(_open_pdf(source))
+            for file_index, (source, filename) in enumerate(sources):
+                documents.append(_open_pdf_source(source, filename, file_index, pdf_passwords))
             pages = options["pages"]
             last_source_use = {file_number: index for index, (file_number, _) in enumerate(pages)}
             for index, (file_number, page_number) in enumerate(pages):
@@ -1221,8 +1262,8 @@ def process_pdf(
     if operation == "pdf.merge":
         merged = pymupdf.open()
         try:
-            for source, _ in sources:
-                document = _open_pdf(source)
+            for file_index, (source, filename) in enumerate(sources):
+                document = _open_pdf_source(source, filename, file_index, pdf_passwords)
                 try:
                     merged.insert_pdf(document)
                 finally:
@@ -1364,7 +1405,13 @@ def process_pdf(
         ocr_source = output_dir / "ocr-input.pdf"
         make_searchable_pdf(source, ocr_source, options["language"])
         source = ocr_source
-    document = _open_pdf(source)
+    if operation == "pdf.split":
+        try:
+            document = _open_pdf_source(source, original_name, 0, pdf_passwords)
+        except PdfPasswordError:
+            raise
+    else:
+        document = _open_pdf(source)
     try:
         if operation == "pdf.to_word":
             destination = output_dir / "converted.docx"

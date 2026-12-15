@@ -1,5 +1,7 @@
 const primary = document.querySelector("#primary");
 const secondary = document.querySelector("#secondary");
+const primaryPassword = document.querySelector("#primary-password");
+const secondaryPassword = document.querySelector("#secondary-password");
 const editor = document.querySelector("#editor");
 const list = document.querySelector("#pages");
 const message = document.querySelector("#message");
@@ -19,9 +21,16 @@ let primaryPages = [];
 let files = [];
 let primaryPageCount = 0;
 let secondaryCount = 0;
-let revision = 0;
+let primaryRevision = 0;
+let secondaryRevision = 0;
+let primaryValidationPending = false;
+let secondaryValidationPending = false;
+let validatedPrimaryFile = null;
+let validatedSecondaryFile = null;
 let submitting = false;
 let observer = null;
+let selectedPrimaryFile = null;
+let selectedSecondaryFile = null;
 const thumbnailCache = new WeakMap();
 
 const words = {
@@ -34,6 +43,9 @@ const words = {
     moveDown: "Mover saída {position} para baixo",
     remove: "Remover saída {position}",
     loading: "Lendo PDF…",
+    passwordRequired: "Informe a senha deste PDF.",
+    passwordInvalid: "A senha informada não foi aceita. Confira e tente novamente.",
+    handoffExpired: "A senha temporária expirou. Envie os arquivos novamente para continuar.",
     tooManyPages: "O organizador visual aceita PDFs com até 1.000 páginas. Divida o arquivo em partes menores para organizar.",
     queued: "Processando…",
     error: "Não foi possível ler ou processar o PDF. Confira os arquivos e tente novamente.",
@@ -59,6 +71,9 @@ const words = {
     moveDown: "Move output {position} down",
     remove: "Remove output {position}",
     loading: "Reading PDF…",
+    passwordRequired: "Enter this PDF password.",
+    passwordInvalid: "The password was not accepted. Check it and try again.",
+    handoffExpired: "The temporary password expired. Upload the files again to continue.",
     tooManyPages: "Visual organization supports PDFs with up to 1,000 pages. Split larger files into smaller parts to organize them.",
     queued: "Processing…",
     error: "Could not read or process the PDF. Check the files and try again.",
@@ -122,6 +137,28 @@ function pageKey(page) {
   return `${page[0]}:${page[1]}`;
 }
 
+function primaryFileIsReady() {
+  const file = primary.files[0] || null;
+  return Boolean(
+    file && files[0] === file && validatedPrimaryFile === file && !primaryValidationPending,
+  );
+}
+
+function secondaryFileIsReady() {
+  const file = secondary.files[0] || null;
+  return Boolean(
+    file && files[1] === file && validatedSecondaryFile === file && !secondaryValidationPending,
+  );
+}
+
+function inputsAreReady() {
+  if (!primaryFileIsReady()) return false;
+  const secondaryFile = secondary.files[0] || null;
+  return secondaryFile
+    ? secondaryFileIsReady()
+    : files.length === 1 && !secondaryValidationPending;
+}
+
 function thumbnailState(file) {
   let state = thumbnailCache.get(file);
   if (!state) {
@@ -154,9 +191,16 @@ async function loadThumbnailWindow(file, pageNumber) {
   if (state.pendingWindows.has(start)) return state.pendingWindows.get(start);
 
   const body = new FormData();
+  const fileIndex = files.indexOf(file);
+  const password = fileIndex === 0
+    ? primaryPassword.value
+    : fileIndex === 1
+      ? secondaryPassword.value
+      : "";
   body.append("files", file, file.name);
   body.append("start", String(start));
   body.append("count", String(PAGE_WINDOW));
+  body.append("password", password);
   const request = (async () => {
     try {
       const response = await fetch("/api/pdf/thumbnails", { method: "POST", body });
@@ -327,7 +371,10 @@ function render({ focusKey = null, focusAction = null, focusRestore = false } = 
   emptyText.textContent = words[lang].empty;
   restore.textContent = words[lang].restore;
   restore.hidden = !isEmpty;
-  submit.disabled = submitting || pages.length === 0;
+  submit.disabled = submitting || pages.length === 0 || !inputsAreReady();
+  insertOptions.querySelectorAll("input,button").forEach((element) => {
+    element.disabled = submitting || !secondaryFileIsReady();
+  });
 
   if (typeof IntersectionObserver !== "undefined" && pages.length) {
     observer = new IntersectionObserver((entries) => {
@@ -370,41 +417,86 @@ language.addEventListener("change", () => {
 });
 
 async function addFile(file, isPrimary) {
-  const current = ++revision;
+  const sourceFiles = isPrimary ? primary : secondary;
+  const current = isPrimary ? ++primaryRevision : ++secondaryRevision;
+  const preserve = (isPrimary ? files[0] : files[1]) === file;
+  const isCurrent = () => (
+    current === (isPrimary ? primaryRevision : secondaryRevision)
+    && (sourceFiles.files[0] || null) === file
+  );
+
   if (isPrimary) {
+    primaryValidationPending = Boolean(file);
+    validatedPrimaryFile = null;
+  } else {
+    secondaryValidationPending = Boolean(file);
+    validatedSecondaryFile = null;
+  }
+
+  if (isPrimary && !preserve) {
     files = [];
     pages = [];
     primaryPages = [];
     primaryPageCount = 0;
     secondaryCount = 0;
+    validatedSecondaryFile = null;
+    secondaryValidationPending = false;
+    secondaryRevision += 1;
     secondary.value = "";
+    secondaryPassword.value = "";
+    selectedSecondaryFile = null;
     insertOptions.hidden = true;
     editor.hidden = true;
-    submit.disabled = true;
-    render();
+  } else if (!isPrimary && !preserve) {
+    files = files[0] ? [files[0]] : [];
+    pages = pages.filter(([fileNumber]) => fileNumber === 1);
+    secondaryCount = 0;
+    insertOptions.hidden = true;
   }
-  if (!file) return;
+
+  if (!file) {
+    message.textContent = "";
+    render();
+    return;
+  }
 
   message.textContent = words[lang].loading;
   submit.disabled = true;
   download.hidden = true;
+  render();
   const body = new FormData();
   body.append("files", file, file.name);
+  body.append("password", (isPrimary ? primaryPassword : secondaryPassword).value);
   try {
     const response = await fetch("/api/pdf/pages", { method: "POST", body });
     const result = await response.json();
-    if (!response.ok || !Number.isInteger(result.page_count) || result.page_count < 1) throw new Error();
-    if (current !== revision) return;
+    if (!response.ok) throw new Error(result.error?.code || "invalid_file");
+    if (!Number.isInteger(result.page_count) || result.page_count < 1) throw new Error("invalid_file");
+    if (!isCurrent()) return;
     if (result.page_count > MAX_VISUAL_PAGES) {
       message.textContent = words[lang].tooManyPages;
-      if (!isPrimary) secondary.value = "";
+      if (!isPrimary) {
+        secondary.value = "";
+        secondaryPassword.value = "";
+        selectedSecondaryFile = null;
+        secondaryValidationPending = false;
+      }
+      render();
       return;
     }
-    if (isPrimary) {
+    if (isPrimary && preserve && files[0] === file) {
+      files[0] = file;
+      primaryPageCount = result.page_count;
+      thumbnailState(file).failedWindows.clear();
+    } else if (isPrimary) {
       files = [file];
       primaryPageCount = result.page_count;
       primaryPages = Array.from({ length: primaryPageCount }, (_, index) => [1, index + 1]);
       pages = primaryPages.map((page) => [...page]);
+    } else if (preserve && files[1]) {
+      files[1] = file;
+      secondaryCount = result.page_count;
+      thumbnailState(file).failedWindows.clear();
     } else {
       if (!files[0]) throw new Error();
       pages = pages.filter(([fileNumber]) => fileNumber === 1);
@@ -414,16 +506,28 @@ async function addFile(file, isPrimary) {
       insertPosition.value = String(pages.length + 1);
       insertOptions.hidden = false;
     }
+    if (isPrimary) validatedPrimaryFile = file;
+    else validatedSecondaryFile = file;
     editor.hidden = false;
     message.textContent = "";
     render();
-  } catch {
-    if (current === revision) {
-      message.textContent = words[lang].error;
-      if (!isPrimary) secondary.value = "";
+  } catch (error) {
+    if (isCurrent()) {
+      if (error.message === "pdf_password_required") {
+        message.textContent = words[lang].passwordRequired;
+      } else if (error.message === "pdf_password_invalid") {
+        message.textContent = words[lang].passwordInvalid;
+      } else {
+        message.textContent = words[lang].error;
+      }
+      (isPrimary ? primaryPassword : secondaryPassword).focus();
     }
   } finally {
-    if (current === revision) submit.disabled = pages.length === 0;
+    if (isCurrent()) {
+      if (isPrimary) primaryValidationPending = false;
+      else secondaryValidationPending = false;
+      render();
+    }
   }
 }
 
@@ -471,11 +575,27 @@ document.querySelector("#insert").addEventListener("click", () => {
   render();
 });
 
-primary.addEventListener("change", () => addFile(primary.files[0], true));
-secondary.addEventListener("change", () => addFile(secondary.files[0], false));
+primary.addEventListener("change", () => {
+  const file = primary.files[0] || null;
+  if (selectedPrimaryFile && selectedPrimaryFile !== file) primaryPassword.value = "";
+  selectedPrimaryFile = file;
+  addFile(file, true);
+});
+secondary.addEventListener("change", () => {
+  const file = secondary.files[0] || null;
+  if (selectedSecondaryFile && selectedSecondaryFile !== file) secondaryPassword.value = "";
+  selectedSecondaryFile = file;
+  addFile(file, false);
+});
+primaryPassword.addEventListener("change", () => {
+  if (primary.files[0]) addFile(primary.files[0], true);
+});
+secondaryPassword.addEventListener("change", () => {
+  if (secondary.files[0]) addFile(secondary.files[0], false);
+});
 
 submit.addEventListener("click", async () => {
-  if (!pages.length) {
+  if (!pages.length || !inputsAreReady()) {
     message.textContent = words[lang].empty;
     render({ focusRestore: true });
     return;
@@ -484,10 +604,15 @@ submit.addEventListener("click", async () => {
   body.append("operation", "pdf.organize");
   body.append("options", JSON.stringify({ pages }));
   files.forEach((file) => body.append("files", file, file.name));
+  files.forEach((_, index) => {
+    body.append("pdf_passwords", (index === 0 ? primaryPassword : secondaryPassword).value);
+  });
 
   submitting = true;
   primary.disabled = true;
   secondary.disabled = true;
+  primaryPassword.disabled = true;
+  secondaryPassword.disabled = true;
   language.disabled = true;
   insertOptions.querySelectorAll("input,button").forEach((element) => { element.disabled = true; });
   download.hidden = true;
@@ -496,12 +621,19 @@ submit.addEventListener("click", async () => {
   try {
     const response = await fetch("/api/jobs", { method: "POST", body });
     const job = await response.json();
-    if (!response.ok) throw new Error();
+    if (!response.ok) {
+      const error = new Error(job.error?.code || "invalid_file");
+      error.fileIndex = job.error?.file_index;
+      throw error;
+    }
+    primaryPassword.value = "";
+    secondaryPassword.value = "";
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 800));
       const result = await fetch(job.status_url);
       const state = await result.json();
-      if (!result.ok || state.state === "failed") throw new Error();
+      if (!result.ok) throw new Error();
+      if (state.state === "failed") throw new Error(state.error?.code || "invalid_file");
       if (state.state === "succeeded") {
         download.href = state.download_url;
         download.hidden = false;
@@ -509,12 +641,24 @@ submit.addEventListener("click", async () => {
         break;
       }
     }
-  } catch {
-    message.textContent = words[lang].error;
+  } catch (error) {
+    message.textContent = error.message === "pdf_password_required"
+      ? words[lang].passwordRequired
+      : error.message === "pdf_password_invalid"
+        ? words[lang].passwordInvalid
+        : error.message === "credential_handoff_expired"
+          ? words[lang].handoffExpired
+          : words[lang].error;
+    if (error.fileIndex === 1) secondaryPassword.focus();
+    else if (["pdf_password_required", "pdf_password_invalid"].includes(error.message)) {
+      primaryPassword.focus();
+    }
   } finally {
     submitting = false;
     primary.disabled = false;
     secondary.disabled = false;
+    primaryPassword.disabled = false;
+    secondaryPassword.disabled = false;
     language.disabled = false;
     insertOptions.querySelectorAll("input,button").forEach((element) => { element.disabled = false; });
     render();

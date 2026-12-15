@@ -69,6 +69,8 @@
     mode, // "select" | "rotate"
     initialRanges = "",
     lang = "pt-BR",
+    getPassword,
+    onPasswordError,
     onRangesChange,
     onRotationsChange,
   }) {
@@ -88,6 +90,22 @@
     const pageLimitMessage = () => t(
       mode === "rotate" ? "tooManyPagesRotate" : "tooManyPagesSelect",
     ).replace("{limit}", String(MAX_VISUAL_PAGES));
+    async function notifyPasswordError(response) {
+      if (!onPasswordError || destroyed) return;
+      try {
+        const payload = await response.json();
+        const code = payload.error?.code;
+        if (!destroyed && ["pdf_password_required", "pdf_password_invalid"].includes(code)) {
+          onPasswordError(code, payload.error?.file_index);
+        }
+      } catch {
+        // Keep the visual fallback available when the response has no JSON body.
+      }
+    }
+    function appendPassword(body) {
+      const password = typeof getPassword === "function" ? getPassword() || "" : "";
+      body.append("password", password);
+    }
 
     container.replaceChildren();
     container.hidden = false;
@@ -198,8 +216,13 @@
         body.append("files", file, file.name);
         body.append("start", String(windowStart));
         body.append("count", String(PAGE_WINDOW));
+        appendPassword(body);
         const res = await fetch("/api/pdf/thumbnails", { method: "POST", body });
-        if (!res.ok || destroyed) return;
+        if (!res.ok) {
+          await notifyPasswordError(res);
+          return;
+        }
+        if (destroyed) return;
         const data = await res.json();
         if (destroyed) return;
         loadedWindows.add(windowStart);
@@ -348,8 +371,14 @@
         body.append("files", file, file.name);
         body.append("start", "1");
         body.append("count", String(PAGE_WINDOW));
+        appendPassword(body);
         const res = await fetch("/api/pdf/thumbnails", { method: "POST", body });
-        if (!res.ok || destroyed) {
+        if (!res.ok) {
+          await notifyPasswordError(res);
+          if (!destroyed) container.hidden = true;
+          return;
+        }
+        if (destroyed) {
           container.hidden = true;
           return;
         }
