@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Added
+
+- Add A4, Letter, and image-dimension layout presets, orientation choices, and optional margins to Image to PDF and Scan to PDF.
+
 ## [1.4.1] - 2026-12-14
 
 ### Fixed

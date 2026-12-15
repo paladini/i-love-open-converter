@@ -847,19 +847,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         validated_options: dict[str, Any] = {}
         if operation == "image.to_pdf":
             rotations = parsed_options.get("rotations", [0] * len(files))
+            page_size = parsed_options.get("page_size", "a4")
+            orientation = parsed_options.get("orientation", "auto")
+            margin = parsed_options.get("margin", "standard")
             if (
-                set(parsed_options) - {"rotations"}
+                set(parsed_options) - {"rotations", "page_size", "orientation", "margin"}
                 or not isinstance(rotations, list)
                 or len(rotations) != len(files)
                 or any(
                     type(value) is not int or value not in {0, 90, 180, 270} for value in rotations
                 )
+                or type(page_size) is not str
+                or page_size not in {"a4", "letter", "image"}
+                or type(orientation) is not str
+                or orientation not in {"auto", "portrait", "landscape"}
+                or type(margin) is not str
+                or margin not in {"standard", "none"}
             ):
                 raise HTTPException(
                     status_code=422,
-                    detail={"error": {"code": "invalid_options", "message": "Rotações inválidas."}},
+                    detail={
+                        "error": {
+                            "code": "invalid_options",
+                            "message": "Opções de página ou rotações inválidas.",
+                        }
+                    },
                 )
             validated_options["rotations"] = rotations
+            validated_options["page_size"] = page_size
+            validated_options["orientation"] = orientation
+            validated_options["margin"] = margin
         image_watermark_kind: str | None = None
         if operation == "image.watermark":
             image_watermark_kind = parsed_options.get("kind")

@@ -150,7 +150,7 @@ def _abstractive_summary(sentences: list[str]) -> str | None:
         if len(pending) != 1:
             return None
         return _generate_summary(pending[0], tokenizer, translator)
-    except (ImportError, OSError, RuntimeError, ValueError):
+    except ImportError, OSError, RuntimeError, ValueError:
         return None
 
 
@@ -1039,6 +1039,58 @@ def apply_pdf_compression_profile(document: Any, profile: str) -> None:
         document.rewrite_images(dpi_threshold=150, dpi_target=96, quality=45)
 
 
+def _image_to_pdf_page_size(
+    width: float, height: float, rotation: int, page_size: str, orientation: str
+) -> tuple[float, float]:
+    """Return a safe page size for one image, using its post-rotation dimensions."""
+    if (
+        not math.isfinite(width)
+        or not math.isfinite(height)
+        or width <= 0
+        or height <= 0
+        or type(rotation) is not int
+        or rotation not in {0, 90, 180, 270}
+        or type(page_size) is not str
+        or page_size not in {"a4", "letter", "image"}
+        or type(orientation) is not str
+        or orientation not in {"auto", "portrait", "landscape"}
+    ):
+        raise InvalidPdfError
+
+    if rotation in {90, 270}:
+        width, height = height, width
+    landscape = orientation == "landscape" or (orientation == "auto" and width > height)
+
+    if page_size == "image":
+        page_width, page_height = width, height
+        if orientation != "auto" and landscape != (page_width > page_height):
+            page_width, page_height = page_height, page_width
+        scale = min(1.0, 14_400.0 / max(page_width, page_height))
+        return max(3.0, page_width * scale), max(3.0, page_height * scale)
+
+    if orientation == "auto":
+        landscape = width > height
+    if page_size == "letter":
+        return (792.0, 612.0) if landscape else (612.0, 792.0)
+    return (842.0, 595.0) if landscape else (595.0, 842.0)
+
+
+def _image_to_pdf_margin(
+    page_width: float, page_height: float, page_size: str, margin: str
+) -> float:
+    """Return the standard margin, shrinking it on very small image-sized pages."""
+    if type(margin) is not str:
+        raise InvalidPdfError
+    if margin == "none":
+        return 0.0
+    if margin != "standard":
+        raise InvalidPdfError
+    standard = 28.35
+    if page_size == "image":
+        return min(standard, min(page_width, page_height) / 4)
+    return standard
+
+
 def process_pdf(
     operation: str,
     sources: list[tuple[Path, str]],
@@ -1180,6 +1232,9 @@ def process_pdf(
             rotations = options.get("rotations", [0] * len(sources))
             if len(rotations) != len(sources):
                 raise InvalidPdfError
+            page_size = options.get("page_size", "a4")
+            orientation = options.get("orientation", "auto")
+            margin_option = options.get("margin", "standard")
             for index, (source, _) in enumerate(sources):
                 rotation = rotations[index]
                 if type(rotation) is not int or rotation not in {0, 90, 180, 270}:
@@ -1189,12 +1244,11 @@ def process_pdf(
                     width, height = image[0].rect.width, image[0].rect.height
                 finally:
                     image.close()
-                if rotation in {90, 270}:
-                    width, height = height, width
-                landscape = width > height
-                page_width, page_height = (842.0, 595.0) if landscape else (595.0, 842.0)
+                page_width, page_height = _image_to_pdf_page_size(
+                    width, height, rotation, page_size, orientation
+                )
                 page = output.new_page(width=page_width, height=page_height)
-                margin = 28.35
+                margin = _image_to_pdf_margin(page_width, page_height, page_size, margin_option)
                 page.insert_image(
                     pymupdf.Rect(margin, margin, page_width - margin, page_height - margin),
                     filename=str(source),
