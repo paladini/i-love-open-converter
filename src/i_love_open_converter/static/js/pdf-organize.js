@@ -21,7 +21,12 @@ let primaryPages = [];
 let files = [];
 let primaryPageCount = 0;
 let secondaryCount = 0;
-let revision = 0;
+let primaryRevision = 0;
+let secondaryRevision = 0;
+let primaryValidationPending = false;
+let secondaryValidationPending = false;
+let validatedPrimaryFile = null;
+let validatedSecondaryFile = null;
 let submitting = false;
 let observer = null;
 let selectedPrimaryFile = null;
@@ -130,6 +135,28 @@ function announce(text) {
 
 function pageKey(page) {
   return `${page[0]}:${page[1]}`;
+}
+
+function primaryFileIsReady() {
+  const file = primary.files[0] || null;
+  return Boolean(
+    file && files[0] === file && validatedPrimaryFile === file && !primaryValidationPending,
+  );
+}
+
+function secondaryFileIsReady() {
+  const file = secondary.files[0] || null;
+  return Boolean(
+    file && files[1] === file && validatedSecondaryFile === file && !secondaryValidationPending,
+  );
+}
+
+function inputsAreReady() {
+  if (!primaryFileIsReady()) return false;
+  const secondaryFile = secondary.files[0] || null;
+  return secondaryFile
+    ? secondaryFileIsReady()
+    : files.length === 1 && !secondaryValidationPending;
 }
 
 function thumbnailState(file) {
@@ -344,7 +371,10 @@ function render({ focusKey = null, focusAction = null, focusRestore = false } = 
   emptyText.textContent = words[lang].empty;
   restore.textContent = words[lang].restore;
   restore.hidden = !isEmpty;
-  submit.disabled = submitting || pages.length === 0;
+  submit.disabled = submitting || pages.length === 0 || !inputsAreReady();
+  insertOptions.querySelectorAll("input,button").forEach((element) => {
+    element.disabled = submitting || !secondaryFileIsReady();
+  });
 
   if (typeof IntersectionObserver !== "undefined" && pages.length) {
     observer = new IntersectionObserver((entries) => {
@@ -386,27 +416,54 @@ language.addEventListener("change", () => {
   localize();
 });
 
-async function addFile(file, isPrimary, preserve = false) {
-  const current = ++revision;
+async function addFile(file, isPrimary) {
+  const sourceFiles = isPrimary ? primary : secondary;
+  const current = isPrimary ? ++primaryRevision : ++secondaryRevision;
+  const preserve = (isPrimary ? files[0] : files[1]) === file;
+  const isCurrent = () => (
+    current === (isPrimary ? primaryRevision : secondaryRevision)
+    && (sourceFiles.files[0] || null) === file
+  );
+
+  if (isPrimary) {
+    primaryValidationPending = Boolean(file);
+    validatedPrimaryFile = null;
+  } else {
+    secondaryValidationPending = Boolean(file);
+    validatedSecondaryFile = null;
+  }
+
   if (isPrimary && !preserve) {
     files = [];
     pages = [];
     primaryPages = [];
     primaryPageCount = 0;
     secondaryCount = 0;
+    validatedSecondaryFile = null;
+    secondaryValidationPending = false;
+    secondaryRevision += 1;
     secondary.value = "";
     secondaryPassword.value = "";
     selectedSecondaryFile = null;
     insertOptions.hidden = true;
     editor.hidden = true;
-    submit.disabled = true;
-    render();
+  } else if (!isPrimary && !preserve) {
+    files = files[0] ? [files[0]] : [];
+    pages = pages.filter(([fileNumber]) => fileNumber === 1);
+    secondaryCount = 0;
+    insertOptions.hidden = true;
   }
-  if (!file) return;
+
+  if (!file) {
+    message.textContent = "";
+    render();
+    return;
+  }
 
   message.textContent = words[lang].loading;
   submit.disabled = true;
   download.hidden = true;
+  render();
   const body = new FormData();
   body.append("files", file, file.name);
   body.append("password", (isPrimary ? primaryPassword : secondaryPassword).value);
@@ -415,13 +472,19 @@ async function addFile(file, isPrimary, preserve = false) {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error?.code || "invalid_file");
     if (!Number.isInteger(result.page_count) || result.page_count < 1) throw new Error("invalid_file");
-    if (current !== revision) return;
+    if (!isCurrent()) return;
     if (result.page_count > MAX_VISUAL_PAGES) {
       message.textContent = words[lang].tooManyPages;
-      if (!isPrimary) secondary.value = "";
+      if (!isPrimary) {
+        secondary.value = "";
+        secondaryPassword.value = "";
+        selectedSecondaryFile = null;
+        secondaryValidationPending = false;
+      }
+      render();
       return;
     }
-    if (isPrimary && preserve && files[0]) {
+    if (isPrimary && preserve && files[0] === file) {
       files[0] = file;
       primaryPageCount = result.page_count;
       thumbnailState(file).failedWindows.clear();
@@ -443,11 +506,13 @@ async function addFile(file, isPrimary, preserve = false) {
       insertPosition.value = String(pages.length + 1);
       insertOptions.hidden = false;
     }
+    if (isPrimary) validatedPrimaryFile = file;
+    else validatedSecondaryFile = file;
     editor.hidden = false;
     message.textContent = "";
     render();
   } catch (error) {
-    if (current === revision) {
+    if (isCurrent()) {
       if (error.message === "pdf_password_required") {
         message.textContent = words[lang].passwordRequired;
       } else if (error.message === "pdf_password_invalid") {
@@ -458,7 +523,11 @@ async function addFile(file, isPrimary, preserve = false) {
       (isPrimary ? primaryPassword : secondaryPassword).focus();
     }
   } finally {
-    if (current === revision) submit.disabled = pages.length === 0;
+    if (isCurrent()) {
+      if (isPrimary) primaryValidationPending = false;
+      else secondaryValidationPending = false;
+      render();
+    }
   }
 }
 
@@ -519,14 +588,14 @@ secondary.addEventListener("change", () => {
   addFile(file, false);
 });
 primaryPassword.addEventListener("change", () => {
-  if (primary.files[0]) addFile(primary.files[0], true, true);
+  if (primary.files[0]) addFile(primary.files[0], true);
 });
 secondaryPassword.addEventListener("change", () => {
-  if (secondary.files[0]) addFile(secondary.files[0], false, true);
+  if (secondary.files[0]) addFile(secondary.files[0], false);
 });
 
 submit.addEventListener("click", async () => {
-  if (!pages.length) {
+  if (!pages.length || !inputsAreReady()) {
     message.textContent = words[lang].empty;
     render({ focusRestore: true });
     return;
