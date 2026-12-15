@@ -9,6 +9,7 @@ const download = document.querySelector('#download');
 const submit = document.querySelector('#submit');
 let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
 let statusKey = null;
+let ocrRecommendation;
 
 const words = {
   'pt-BR': {
@@ -16,14 +17,20 @@ const words = {
     error: 'Não foi possível converter o PDF. Confira o arquivo e os limites de processamento.',
     unavailable: 'A conversão exige um worker Linux isolado da rede.',
     ocrFailed: 'Não foi possível reconhecer o texto neste PDF. Confira a qualidade do arquivo.',
+    ocrNoText: 'O OCR não encontrou texto neste PDF. Confira o idioma e a qualidade da imagem.',
     pageLimit: 'O OCR aceita PDFs com até 20 páginas.',
+    checkingPdf: 'Verificando se o PDF tem texto selecionável…',
+    ocrEnabled: 'OCR ativado. Confira o idioma do documento antes de converter.',
   },
   en: {
     queued: 'Queued…', working: 'Converting…', done: 'Your Word document is ready.',
     error: 'Could not convert the PDF. Check the file and processing limits.',
     unavailable: 'Conversion requires a network-isolated Linux worker.',
     ocrFailed: 'Could not recognize text in this PDF. Check the file quality.',
+    ocrNoText: 'OCR found no text in this PDF. Check the document language and image quality.',
     pageLimit: 'OCR supports PDFs with up to 20 pages.',
+    checkingPdf: 'Checking the PDF for selectable text…',
+    ocrEnabled: 'OCR enabled. Check the document language before converting.',
   },
 };
 
@@ -52,6 +59,7 @@ function setBusy(busy) {
   ocr.disabled = busy;
   ocrLanguage.disabled = busy;
   submit.disabled = busy || !file.files.length;
+  if (!busy) ocrRecommendation.refreshLimitText();
 }
 
 language.addEventListener('change', () => {
@@ -69,6 +77,15 @@ file.addEventListener('change', () => {
   submit.disabled = !file.files.length;
   setStatus(null);
   download.hidden = true;
+});
+
+ocrRecommendation = window.attachPdfOcrRecommendation({
+  file,
+  ocr,
+  ocrLanguage,
+  language,
+  submit,
+  setStatus,
 });
 
 form.addEventListener('submit', async (event) => {
@@ -111,7 +128,8 @@ form.addEventListener('submit', async (event) => {
   } catch (error) {
     const code = error.message;
     setStatus(code === 'word_unavailable' ? 'unavailable'
-      : code === 'ocr_failed' ? 'ocrFailed'
+      : code === 'ocr_no_text' ? 'ocrNoText'
+        : code === 'ocr_failed' ? 'ocrFailed'
         : code === 'page_limit_exceeded' ? 'pageLimit' : 'error');
   } finally {
     setBusy(false);

@@ -23,7 +23,7 @@ import pymupdf
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from .html_ops import HtmlConversionError, convert_html, convert_html_to_images
-from .ocr_ops import NoOcrTextError, OcrProcessingError, make_searchable_pdf
+from .ocr_ops import MAX_OCR_PAGES, NoOcrTextError, OcrProcessingError, make_searchable_pdf
 from .pdf_archive import convert_pdfa
 from .pdf_image_order import image_order
 from .pdf_translation import (
@@ -844,6 +844,32 @@ def inspect_pdf(path: Path, password: str | None = None) -> int:
         raise InvalidPdfError from exc
 
 
+def inspect_pdf_text(path: Path) -> tuple[int, bool | None]:
+    """Inspect at most the OCR page limit without returning or retaining document text."""
+    try:
+        with pymupdf.open(path) as document:
+            if (
+                not document.is_pdf
+                or document.needs_pass
+                or document.is_repaired
+                or document.page_count < 1
+            ):
+                raise InvalidPdfError
+            page_count = document.page_count
+            for page_index in range(min(page_count, MAX_OCR_PAGES)):
+                page = document.load_page(page_index)
+                page_text = page.get_text("text")
+                if any(
+                    character.isprintable() and not character.isspace() for character in page_text
+                ):
+                    return page_count, True
+            return page_count, False if page_count <= MAX_OCR_PAGES else None
+    except InvalidPdfError:
+        raise
+    except Exception as exc:
+        raise InvalidPdfError from exc
+
+
 def inspect_protected_pdf(path: Path, password: str) -> int:
     try:
         with pymupdf.open(path) as document:
@@ -1184,19 +1210,38 @@ def process_pdf(
     if operation == "pdf.summary":
         if len(sources) != 1:
             raise InvalidPdfError
+        source = sources[0][0]
+        ocr_source = None
+        if options.get("ocr"):
+            ocr_source = output_dir / "ocr-input.pdf"
+            make_searchable_pdf(source, ocr_source, options["language"])
+            source = ocr_source
         destination = output_dir / "summary.txt"
-        summarize_pdf(sources[0][0], destination)
+        try:
+            summarize_pdf(source, destination)
+        finally:
+            if ocr_source is not None:
+                ocr_source.unlink(missing_ok=True)
         return [destination], "text/plain; charset=utf-8"
     if operation == "pdf.translate":
         if len(sources) != 1:
             raise InvalidPdfError
+        source = sources[0][0]
+        ocr_source = None
+        if options.get("ocr"):
+            ocr_source = output_dir / "ocr-input.pdf"
+            make_searchable_pdf(source, ocr_source, options["language"])
+            source = ocr_source
         destination = output_dir / "translated.pdf"
         source_code = "pb" if options["source_language"] == "pt-BR" else "en"
         target_code = "pb" if options["target_language"] == "pt-BR" else "en"
         try:
-            translate_pdf(sources[0][0], destination, source_code, target_code)
+            translate_pdf(source, destination, source_code, target_code)
         except InvalidTranslatedPdfError as exc:
             raise InvalidPdfError from exc
+        finally:
+            if ocr_source is not None:
+                ocr_source.unlink(missing_ok=True)
         return [destination], "application/pdf"
     if operation == "pdf.pdfa":
         if len(sources) != 1:
@@ -1468,7 +1513,7 @@ def process_pdf(
             }
             raise unavailable_errors[operation]
     ocr_source = None
-    if operation in {"pdf.to_word", "pdf.to_excel"} and options.get("ocr"):
+    if operation in {"pdf.to_word", "pdf.to_excel", "pdf.to_markdown"} and options.get("ocr"):
         ocr_source = output_dir / "ocr-input.pdf"
         make_searchable_pdf(source, ocr_source, options["language"])
         source = ocr_source

@@ -62,6 +62,7 @@ from .pdf_ops import (
     PdfPasswordInvalidError,
     _open_pdf,
     inspect_pdf,
+    inspect_pdf_text,
     inspect_protected_pdf,
     list_form_fields,
     validate_crop_options,
@@ -103,6 +104,7 @@ from .url_snapshot import (
 logger = logging.getLogger(__name__)
 _URL_FETCH_SLOTS = threading.BoundedSemaphore(4)
 _PDF_FORM_OCR_SLOTS = threading.BoundedSemaphore(1)
+_PDF_TEXT_INSPECTION_SLOTS = threading.BoundedSemaphore(1)
 _SCAN_PREVIEW_SLOTS = threading.BoundedSemaphore(2)
 MAX_SCAN_PREVIEW_INPUT_BYTES = 100 * 1024 * 1024
 PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
@@ -689,22 +691,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         form = await parse_limited_upload_form(request, settings)
         try:
             files = form.getlist("files")
+            include_text_detection = form.get("include_text_detection", "false")
+            if not isinstance(include_text_detection, str) or include_text_detection not in {
+                "true",
+                "false",
+            }:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options"}},
+                )
             if len(files) != 1 or not isinstance(files[0], UploadFile):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_file"}})
             password = _validate_pdf_input_password(form.get("password"))
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
-                    shutil.copyfileobj(files[0].file, target)
+                    if include_text_detection == "true":
+                        await run_in_threadpool(shutil.copyfileobj, files[0].file, target)
+                    else:
+                        shutil.copyfileobj(files[0].file, target)
+                has_selectable_text: bool | None = None
                 try:
-                    count = inspect_pdf(path, password)
+                    if include_text_detection == "true":
+                        if _PDF_TEXT_INSPECTION_SLOTS.acquire(blocking=False):
+                            try:
+                                count, has_selectable_text = await run_in_threadpool(
+                                    inspect_pdf_text, path
+                                )
+                            except InvalidPdfError:
+                                count = await run_in_threadpool(inspect_pdf, path, password)
+                            finally:
+                                _PDF_TEXT_INSPECTION_SLOTS.release()
+                        else:
+                            count = await run_in_threadpool(inspect_pdf, path, password)
+                    else:
+                        count = await run_in_threadpool(inspect_pdf, path, password)
                 except PdfPasswordError as exc:
                     raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return JSONResponse({"page_count": count}, headers={"Cache-Control": "no-store"})
+            response: dict[str, int | bool | None] = {"page_count": count}
+            if include_text_detection == "true":
+                response["has_selectable_text"] = has_selectable_text
+            return JSONResponse(response, headers={"Cache-Control": "no-store"})
         finally:
             await form.close()
 
@@ -1415,11 +1446,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
             validated_options["language"] = language
-        if operation in {"pdf.to_word", "pdf.to_excel"}:
+        if operation in {
+            "pdf.to_word",
+            "pdf.to_excel",
+            "pdf.to_markdown",
+            "pdf.summary",
+            "pdf.translate",
+        }:
             use_ocr = parsed_options.get("ocr", False)
             language = parsed_options.get("language", "eng")
+            allowed_options = {"ocr", "language"}
+            if operation == "pdf.translate":
+                allowed_options.update({"from", "to"})
             if (
-                set(parsed_options) - {"ocr", "language"}
+                set(parsed_options) - allowed_options
                 or type(use_ocr) is not bool
                 or (
                     use_ocr
@@ -1435,7 +1475,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             if use_ocr:
                 validated_options.update(ocr=True, language=language)
-        if operation == "pdf.summary" and parsed_options:
+        if operation == "pdf.summary" and set(parsed_options) - {"ocr", "language"}:
             raise HTTPException(
                 status_code=422,
                 detail={"error": {"code": "invalid_options", "message": "Opções inválidas."}},
@@ -1443,10 +1483,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if operation == "pdf.translate":
             source_language = parsed_options.get("from")
             target_language = parsed_options.get("to")
-            if set(parsed_options) != {"from", "to"} or (source_language, target_language) not in {
-                ("pt-BR", "en"),
-                ("en", "pt-BR"),
-            }:
+            if not {"from", "to"} <= set(parsed_options) or (
+                source_language,
+                target_language,
+            ) not in {("pt-BR", "en"), ("en", "pt-BR")}:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -2425,11 +2465,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 }
                             },
                         )
-                    if (
-                        operation in {"pdf.to_word", "pdf.to_excel"}
-                        and validated_options.get("ocr")
-                        and page_count > MAX_OCR_PAGES
-                    ):
+                    if validated_options.get("ocr") and page_count > MAX_OCR_PAGES:
                         raise HTTPException(
                             status_code=422,
                             detail={
