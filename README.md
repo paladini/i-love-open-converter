@@ -61,7 +61,7 @@ Supported formats depend on the selected tool. Processing stays on your server; 
 | Word, PowerPoint, Excel | Convert to PDF | PDF |
 | HTML (.html, .htm) or public URL | HTML to PDF | PDF |
 | HTML (.html, .htm) or public URL | HTML to images | ZIP archive |
-| JPEG, PNG, WebP, BMP, TIFF | Scan to PDF with per-page crop, rotation, and color, grayscale, or black-and-white preview | PDF; up to 40 megapixels and 16,000 pixels per side |
+| JPEG, PNG, WebP, BMP, TIFF | Scan to PDF with per-page crop, rotation, and color, grayscale, or black-and-white preview; A4, Letter, or image-sized pages; automatic, portrait, or landscape orientation; standard or no margins | PDF; up to 40 megapixels and 16,000 pixels per side |
 
 Per-job defaults: 100 MB per file, 500 MB per request, 10 files, and 24-hour retention.
 </details>

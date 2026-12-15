@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from i_love_open_converter.main import _SCAN_PREVIEW_SLOTS, create_app
+from i_love_open_converter.scan_ops import inspect_scan_dimensions
 from i_love_open_converter.worker import process_one_job
 
 
@@ -220,6 +221,65 @@ def test_scan_preset_preserves_image_dimension_page_size_from_source_dpi(setting
 
     with pymupdf.open(stream=response.content, filetype="pdf") as result:
         assert (result[0].rect.width, result[0].rect.height) == pytest.approx(expected_size)
+
+
+def test_scan_crop_preserves_image_page_size_from_exif_oriented_source_dpi(settings):
+    source = BytesIO()
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.new("RGB", (300, 150), (25, 100, 220)).save(
+        source, format="JPEG", dpi=(300, 300), exif=exif
+    )
+    source_bytes = source.getvalue()
+    source_pixel_size = inspect_scan_dimensions(BytesIO(source_bytes))
+    assert source_pixel_size == (150, 300)
+    with pymupdf.open(stream=source_bytes, filetype="jpeg") as original:
+        source_page_size = (original[0].rect.width, original[0].rect.height)
+    assert source_page_size == pytest.approx((36, 72))
+
+    scan_config = {
+        "cleanup": True,
+        "preset": "grayscale",
+        "corners": [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]],
+    }
+    with TestClient(create_app(settings)) as client:
+        created = client.post(
+            "/api/jobs",
+            data={
+                "operation": "image.to_pdf",
+                "options": json.dumps(
+                    {
+                        "page_size": "image",
+                        "orientation": "auto",
+                        "margin": "none",
+                        "scan_pages": [scan_config],
+                    }
+                ),
+            },
+            files={"files": ("page.jpg", source_bytes, "image/jpeg")},
+        )
+        assert created.status_code == 202, created.json()
+        assert process_one_job(settings)
+        status = client.get(created.json()["status_url"]).json()
+        assert status["state"] == "succeeded", status
+        response = client.get(status["download_url"])
+
+    assert response.status_code == 200
+    with pymupdf.open(stream=response.content, filetype="pdf") as result:
+        page = result[0]
+        image_xref = page.get_images(full=True)[0][0]
+        image = result.extract_image(image_xref)
+        assert (image["width"], image["height"]) != source_pixel_size
+        expected_size = (
+            source_page_size[0] * image["width"] / source_pixel_size[0],
+            source_page_size[1] * image["height"] / source_pixel_size[1],
+        )
+        assert (page.rect.width, page.rect.height) == pytest.approx(expected_size)
+        image_rect = page.get_image_rects(image_xref)[0]
+        assert image_rect.x0 == pytest.approx(0, abs=0.01)
+        assert image_rect.y0 == pytest.approx(0, abs=0.01)
+        assert image_rect.x1 == pytest.approx(page.rect.width, abs=0.01)
+        assert image_rect.y1 == pytest.approx(page.rect.height, abs=0.01)
 
 
 def test_scan_to_pdf_legacy_rotation_options_keep_original_color_pixels(settings):

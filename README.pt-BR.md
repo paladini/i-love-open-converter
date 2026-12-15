@@ -61,7 +61,7 @@ Os formatos dependem da ferramenta escolhida. O processamento fica no seu servid
 | Word, PowerPoint, Excel | Converter para PDF | PDF |
 | HTML (`.html`, `.htm`) ou URL pública | HTML para PDF | PDF |
 | HTML (`.html`, `.htm`) ou URL pública | HTML para imagens | Arquivo ZIP |
-| JPEG, PNG, WebP, BMP, TIFF | Digitalizar para PDF com recorte, rotação e prévia por página em cores, tons de cinza ou preto e branco | PDF; até 40 megapixels e 16.000 pixels por lado |
+| JPEG, PNG, WebP, BMP, TIFF | Digitalizar para PDF com recorte, rotação e prévia por página em cores, tons de cinza ou preto e branco; páginas A4, Carta (Letter) ou com dimensões da imagem; orientação automática, retrato ou paisagem; margens padrão ou sem margens | PDF; até 40 megapixels e 16.000 pixels por lado |
 
 Limites por job: 100 MB por arquivo, 500 MB por requisição, 10 arquivos e retenção por 24 horas.
 </details>
