@@ -880,6 +880,8 @@ def test_multi_source_pdf_workflows_use_each_input_password_and_keep_it_ephemera
     with TestClient(create_app(settings)) as client:
         submitted = client.post("/api/jobs", data=data, files=multipart)
         assert submitted.status_code == 202
+        assert first_password not in json.dumps(submitted.json())
+        assert second_password not in json.dumps(submitted.json())
         job_id = submitted.json()["job_id"]
         with sqlite3.connect(settings.database_path) as connection:
             options = connection.execute(
@@ -889,7 +891,11 @@ def test_multi_source_pdf_workflows_use_each_input_password_and_keep_it_ephemera
         assert second_password not in options
         assert not (settings.jobs_dir / job_id / "secret").exists()
         assert process_one_job(settings)
-        downloaded = client.get(submitted.json()["status_url"] + "/download")
+        status = client.get(submitted.json()["status_url"]).json()
+        assert status["state"] == "succeeded"
+        assert first_password not in json.dumps(status)
+        assert second_password not in json.dumps(status)
+        downloaded = client.get(status["download_url"])
         assert downloaded.status_code == 200
         with pymupdf.open(stream=downloaded.content, filetype="pdf") as result:
             assert [page.get_text().strip() for page in result] == [
@@ -923,7 +929,7 @@ def test_merge_accepts_mixed_unencrypted_and_password_protected_sources(settings
             ]
 
 
-def test_split_pdf_accepts_password_and_returns_unencrypted_pages(settings):
+def test_split_pdf_accepts_password_and_returns_unencrypted_pages(settings, caplog):
     password = "split-password"
     protected = _encrypted_pdf("Protected split page", password)
     multipart = [
@@ -937,13 +943,26 @@ def test_split_pdf_accepts_password_and_returns_unencrypted_pages(settings):
             files=multipart,
         )
         assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+        assert password not in json.dumps(submitted.json())
+        with sqlite3.connect(settings.database_path) as connection:
+            options = connection.execute(
+                "SELECT options_json FROM conversion_jobs WHERE id = ?", (job_id,)
+            ).fetchone()[0]
+        assert password not in options
+        assert not (settings.jobs_dir / job_id / "secret").exists()
         assert process_one_job(settings)
-        downloaded = client.get(submitted.json()["status_url"] + "/download")
+        status = client.get(submitted.json()["status_url"]).json()
+        assert status["state"] == "succeeded"
+        assert password not in json.dumps(status)
+        downloaded = client.get(status["download_url"])
         with ZipFile(BytesIO(downloaded.content)) as archive:
             assert archive.namelist() == ["protected-part-1.pdf"]
             with pymupdf.open(stream=archive.read(archive.namelist()[0]), filetype="pdf") as result:
                 assert not result.needs_pass
                 assert result[0].get_text().strip() == "Protected split page"
+        assert client.app.state.credential_broker._take(job_id) is None
+    assert password not in caplog.text
 
 
 def test_visual_signature_adds_an_image_to_selected_page(settings, pdf_bytes, jpeg_bytes):
