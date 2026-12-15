@@ -2465,6 +2465,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Páginas inválidas."}},
                 )
+            if operation in PDF_INPUT_PASSWORD_OPERATIONS:
+                # Keep only non-secret submission state in the job row so the
+                # worker can distinguish an expired handoff from no password.
+                # This server-owned value overwrites any similarly named input.
+                validated_options["_pdf_input_passwords_submitted"] = any(pdf_input_passwords)
             credentials: dict[str, Any] = {}
             if secret is not None:
                 credentials["password"] = secret

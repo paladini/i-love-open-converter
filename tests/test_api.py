@@ -1088,7 +1088,44 @@ def test_protected_pdf_job_reports_expired_handoff_after_ttl(settings):
     assert state["state"] == "failed"
     assert state["error"]["code"] == "credential_handoff_expired"
     assert password not in json.dumps(state)
+    assert "_pdf_input_passwords_submitted" not in state
+    assert "options" not in state
+    job = get_job(settings.database_path, job_id)
+    assert job is not None
+    assert job["options"]["_pdf_input_passwords_submitted"] is True
     assert not (settings.jobs_dir / job_id / "secret").exists()
+
+
+def test_protected_pdf_without_submitted_password_keeps_password_required(
+    settings, pdf_bytes, monkeypatch
+):
+    protected = _encrypted_pdf("Protected input", "correct-password")
+    monkeypatch.setattr("i_love_open_converter.main.inspect_pdf", lambda _path, _password=None: 1)
+    multipart = [
+        ("files", ("protected.pdf", protected, "application/pdf")),
+        ("files", ("plain.pdf", pdf_bytes, "application/pdf")),
+    ]
+    data = {
+        "operation": "pdf.merge",
+        "options": json.dumps({"_pdf_input_passwords_submitted": True}),
+    }
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post("/api/jobs", data=data, files=multipart)
+        assert submitted.status_code == 202
+        job_id = submitted.json()["job_id"]
+        job = get_job(settings.database_path, job_id)
+        assert job is not None
+        assert job["options"]["_pdf_input_passwords_submitted"] is False
+        assert (
+            "_pdf_input_passwords_submitted"
+            not in client.get(submitted.json()["status_url"]).json()
+        )
+
+        assert process_one_job(settings)
+        state = client.get(submitted.json()["status_url"]).json()
+
+    assert state["state"] == "failed"
+    assert state["error"]["code"] == "pdf_password_required"
 
 
 @pytest.mark.parametrize("operation", ["pdf.merge", "pdf.split", "pdf.organize"])

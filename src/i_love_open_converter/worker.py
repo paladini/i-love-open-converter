@@ -101,6 +101,7 @@ def process_one_job(settings: Settings) -> bool:
 
     job_id = job["id"]
     job_dir = settings.jobs_dir / job_id
+    pdf_input_passwords_submitted = bool(job["options"].get("_pdf_input_passwords_submitted"))
     try:
         if job["operation"] in FAMILIES:
             inputs = [item for item in job["artifacts"] if item["role"] == "input"]
@@ -713,7 +714,11 @@ def process_one_job(settings: Settings) -> bool:
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)
     except PdfPasswordError as exc:
-        if job["operation"] in PDF_INPUT_PASSWORD_OPERATIONS and credentials is None:
+        if (
+            job["operation"] in PDF_INPUT_PASSWORD_OPERATIONS
+            and credentials is None
+            and pdf_input_passwords_submitted
+        ):
             error_code = "credential_handoff_expired"
             message = "A senha temporária expirou. Envie os arquivos e as senhas novamente."
         else:
