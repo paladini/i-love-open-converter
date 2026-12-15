@@ -63,6 +63,7 @@ from .pdf_ops import (
     PdfPasswordInvalidError,
     _open_pdf,
     inspect_pdf,
+    inspect_pdf_text,
     inspect_protected_pdf,
     list_form_fields,
     validate_crop_options,
@@ -75,6 +76,17 @@ from .pdf_ops import (
 from .pdf_signatures import MAX_PKCS12_BYTES
 from .psd_ops import InvalidPsdError, inspect_psd
 from .raw_ops import MAX_RAW_INPUT_BYTES, RAW_EXTENSIONS
+from .scan_ops import (
+    MAX_SCAN_PIXELS,
+    MAX_SCAN_SIDE,
+    SCAN_PRESETS,
+    InvalidScanImageError,
+    InvalidScanOptionsError,
+    inspect_scan_dimensions,
+    make_scan_preview,
+    validate_corners_for_image,
+    validate_normalized_corners,
+)
 from .secret_broker import (
     CredentialBroker,
     CredentialBrokerError,
@@ -94,6 +106,9 @@ from .url_snapshot import (
 logger = logging.getLogger(__name__)
 _URL_FETCH_SLOTS = threading.BoundedSemaphore(4)
 _PDF_FORM_OCR_SLOTS = threading.BoundedSemaphore(1)
+_PDF_TEXT_INSPECTION_SLOTS = threading.BoundedSemaphore(1)
+_SCAN_PREVIEW_SLOTS = threading.BoundedSemaphore(2)
+MAX_SCAN_PREVIEW_INPUT_BYTES = 100 * 1024 * 1024
 PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
 MAX_PDF_INPUT_PASSWORD_BYTES = 1024
 MAX_CERTIFICATE_PASSPHRASE_BYTES = 4096
@@ -422,6 +437,16 @@ def _parse_watermark_placement(parsed_options: dict[str, Any]) -> dict[str, floa
     return extra
 
 
+def _parse_integer_option(value: Any, minimum: int, maximum: int) -> int | None:
+    if type(value) is int:
+        parsed = value
+    elif isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 9:
+        parsed = int(value)
+    else:
+        return None
+    return parsed if minimum <= parsed <= maximum else None
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     credential_broker = CredentialBroker(credential_socket_path(settings.data_dir))
@@ -575,6 +600,84 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def scan_to_pdf(request: Request):
         return TEMPLATES.TemplateResponse(request, "scan-to-pdf.html", {"request": request})
 
+    @app.post("/api/scan/preview")
+    async def scan_preview_endpoint(request: Request):
+        if not _SCAN_PREVIEW_SLOTS.acquire(blocking=False):
+            raise HTTPException(
+                status_code=429,
+                detail={"error": {"code": "scan_preview_busy"}},
+                headers={"Retry-After": "1"},
+            )
+        form = None
+        try:
+            form = await parse_limited_upload_form(request, settings)
+            files = form.getlist("files")
+            preset = form.get("preset", "color")
+            raw_corners = form.get("corners")
+            raw_cleanup = form.get("cleanup")
+            if (
+                len(files) != 1
+                or not isinstance(files[0], UploadFile)
+                or not isinstance(preset, str)
+                or preset not in SCAN_PRESETS
+                or (
+                    raw_corners is not None
+                    and (not isinstance(raw_corners, str) or len(raw_corners) > 1024)
+                )
+                or (raw_cleanup is not None and raw_cleanup not in {"true", "false"})
+            ):
+                raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            upload = files[0]
+            max_input_bytes = min(
+                MAX_SCAN_PREVIEW_INPUT_BYTES,
+                settings.max_file_size_mb * 1024 * 1024,
+            )
+            if upload.size is None or upload.size > max_input_bytes:
+                raise HTTPException(status_code=413, detail={"error": {"code": "file_too_large"}})
+            await upload.seek(0)
+            corners = None
+            if raw_corners is not None:
+                try:
+                    parsed_corners = json.loads(raw_corners)
+                    corners = validate_normalized_corners(parsed_corners)
+                except (json.JSONDecodeError, InvalidScanOptionsError) as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_options"}}
+                    ) from exc
+            try:
+                preview = await run_in_threadpool(
+                    make_scan_preview,
+                    upload.file,
+                    corners=corners,
+                    preset=preset,
+                    cleanup=(raw_cleanup == "true") if raw_cleanup is not None else None,
+                )
+            except InvalidScanImageError as exc:
+                raise HTTPException(
+                    status_code=422, detail={"error": {"code": "invalid_scan_image"}}
+                ) from exc
+            except InvalidScanOptionsError as exc:
+                raise HTTPException(
+                    status_code=422, detail={"error": {"code": "invalid_options"}}
+                ) from exc
+            response_corners = json.dumps(preview.corners, separators=(",", ":"))
+            return Response(
+                content=preview.content,
+                media_type="image/jpeg" if preset != "black_white" else "image/png",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Scan-Corners": response_corners,
+                    "X-Scan-Confidence": preview.confidence,
+                },
+            )
+        finally:
+            try:
+                if form is not None:
+                    await form.close()
+            finally:
+                _SCAN_PREVIEW_SLOTS.release()
+
     @app.get("/tools/pdf-to-word", include_in_schema=False)
     async def pdf_to_word(request: Request):
         return TEMPLATES.TemplateResponse(request, "pdf-to-word.html", {"request": request})
@@ -637,22 +740,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         form = await parse_limited_upload_form(request, settings)
         try:
             files = form.getlist("files")
+            include_text_detection = form.get("include_text_detection", "false")
+            if not isinstance(include_text_detection, str) or include_text_detection not in {
+                "true",
+                "false",
+            }:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options"}},
+                )
             if len(files) != 1 or not isinstance(files[0], UploadFile):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_file"}})
             password = _validate_pdf_input_password(form.get("password"))
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
-                    shutil.copyfileobj(files[0].file, target)
+                    if include_text_detection == "true":
+                        await run_in_threadpool(shutil.copyfileobj, files[0].file, target)
+                    else:
+                        shutil.copyfileobj(files[0].file, target)
+                has_selectable_text: bool | None = None
                 try:
-                    count = inspect_pdf(path, password)
+                    if include_text_detection == "true":
+                        if _PDF_TEXT_INSPECTION_SLOTS.acquire(blocking=False):
+                            try:
+                                count, has_selectable_text = await run_in_threadpool(
+                                    inspect_pdf_text, path
+                                )
+                            except InvalidPdfError:
+                                count = await run_in_threadpool(inspect_pdf, path, password)
+                            finally:
+                                _PDF_TEXT_INSPECTION_SLOTS.release()
+                        else:
+                            count = await run_in_threadpool(inspect_pdf, path, password)
+                    else:
+                        count = await run_in_threadpool(inspect_pdf, path, password)
                 except PdfPasswordError as exc:
                     raise _pdf_password_http_error(exc, files[0].filename, 0) from None
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return JSONResponse({"page_count": count}, headers={"Cache-Control": "no-store"})
+            response: dict[str, int | bool | None] = {"page_count": count}
+            if include_text_detection == "true":
+                response["has_selectable_text"] = has_selectable_text
+            return JSONResponse(response, headers={"Cache-Control": "no-store"})
         finally:
             await form.close()
 
@@ -950,7 +1082,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         try:
             parsed_options: Any = json.loads(options)
-        except json.JSONDecodeError as exc:
+        except ValueError as exc:
             raise HTTPException(
                 status_code=422,
                 detail={
@@ -1006,19 +1138,85 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             validated_options["language"] = language
         if operation == "image.to_pdf":
             rotations = parsed_options.get("rotations", [0] * len(files))
+            page_size = parsed_options.get("page_size", "a4")
+            orientation = parsed_options.get("orientation", "auto")
+            margin = parsed_options.get("margin", "standard")
             if (
-                set(parsed_options) - {"rotations"}
+                set(parsed_options)
+                - {"rotations", "page_size", "orientation", "margin", "scan_pages"}
                 or not isinstance(rotations, list)
                 or len(rotations) != len(files)
                 or any(
                     type(value) is not int or value not in {0, 90, 180, 270} for value in rotations
                 )
+                or type(page_size) is not str
+                or page_size not in {"a4", "letter", "image"}
+                or type(orientation) is not str
+                or orientation not in {"auto", "portrait", "landscape"}
+                or type(margin) is not str
+                or margin not in {"standard", "none"}
             ):
                 raise HTTPException(
                     status_code=422,
-                    detail={"error": {"code": "invalid_options", "message": "Rotações inválidas."}},
+                    detail={
+                        "error": {
+                            "code": "invalid_options",
+                            "message": "Opções de página ou rotações inválidas.",
+                        }
+                    },
                 )
             validated_options["rotations"] = rotations
+            validated_options["page_size"] = page_size
+            validated_options["orientation"] = orientation
+            validated_options["margin"] = margin
+            if "scan_pages" in parsed_options:
+                scan_pages = parsed_options["scan_pages"]
+                if not isinstance(scan_pages, list) or len(scan_pages) != len(files):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={"error": {"code": "invalid_options"}},
+                    )
+                validated_scan_pages = []
+                for page_options in scan_pages:
+                    if (
+                        not isinstance(page_options, dict)
+                        or set(page_options) != {"cleanup", "preset", "corners"}
+                        or type(page_options["cleanup"]) is not bool
+                        or not isinstance(page_options["preset"], str)
+                        or page_options["preset"] not in SCAN_PRESETS
+                    ):
+                        raise HTTPException(
+                            status_code=422,
+                            detail={"error": {"code": "invalid_options"}},
+                        )
+                    raw_page_corners = page_options["corners"]
+                    if raw_page_corners is None:
+                        normalized_corners = None
+                    else:
+                        try:
+                            normalized_corners = validate_normalized_corners(raw_page_corners)
+                        except InvalidScanOptionsError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={"error": {"code": "invalid_options"}},
+                            ) from exc
+                    if page_options["cleanup"] and normalized_corners is None:
+                        raise HTTPException(
+                            status_code=422,
+                            detail={"error": {"code": "invalid_options"}},
+                        )
+                    validated_scan_pages.append(
+                        {
+                            "cleanup": page_options["cleanup"],
+                            "preset": page_options["preset"],
+                            "corners": (
+                                [[x, y] for x, y in normalized_corners]
+                                if normalized_corners is not None
+                                else None
+                            ),
+                        }
+                    )
+                validated_options["scan_pages"] = validated_scan_pages
         image_watermark_kind: str | None = None
         if operation == "image.watermark":
             image_watermark_kind = parsed_options.get("kind")
@@ -1337,11 +1535,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     },
                 )
             validated_options["language"] = language
-        if operation in {"pdf.to_word", "pdf.to_excel"}:
+        if operation in {
+            "pdf.to_word",
+            "pdf.to_excel",
+            "pdf.to_markdown",
+            "pdf.summary",
+            "pdf.translate",
+        }:
             use_ocr = parsed_options.get("ocr", False)
             language = parsed_options.get("language", "eng")
+            allowed_options = {"ocr", "language"}
+            if operation == "pdf.translate":
+                allowed_options.update({"from", "to"})
             if (
-                set(parsed_options) - {"ocr", "language"}
+                set(parsed_options) - allowed_options
                 or type(use_ocr) is not bool
                 or (
                     use_ocr
@@ -1357,7 +1564,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             if use_ocr:
                 validated_options.update(ocr=True, language=language)
-        if operation == "pdf.summary" and parsed_options:
+        if operation == "pdf.summary" and set(parsed_options) - {"ocr", "language"}:
             raise HTTPException(
                 status_code=422,
                 detail={"error": {"code": "invalid_options", "message": "Opções inválidas."}},
@@ -1365,10 +1572,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if operation == "pdf.translate":
             source_language = parsed_options.get("from")
             target_language = parsed_options.get("to")
-            if set(parsed_options) != {"from", "to"} or (source_language, target_language) not in {
-                ("pt-BR", "en"),
-                ("en", "pt-BR"),
-            }:
+            if not {"from", "to"} <= set(parsed_options) or (
+                source_language,
+                target_language,
+            ) not in {("pt-BR", "en"), ("en", "pt-BR")}:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1641,9 +1848,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if operation == "pdf.page_numbers":
             position = parsed_options.get("position", "bottom_center")
             format_name = parsed_options.get("format", "number")
-            start = parsed_options.get("start", 1)
+            start = _parse_integer_option(parsed_options.get("start", 1), 1, 999999)
             font = parsed_options.get("font", "helv")
-            font_size = parsed_options.get("font_size", 12)
+            font_size = _parse_integer_option(parsed_options.get("font_size", 12), 8, 48)
             color = parsed_options.get("color", "#000000")
             language = parsed_options.get("language", "pt-BR")
             if position not in {
@@ -1663,7 +1870,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Formato inválido."}},
                 )
-            if isinstance(start, bool) or not str(start).isdigit() or not 1 <= int(start) <= 999999:
+            if start is None:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1675,11 +1882,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Fonte inválida."}},
                 )
-            if (
-                isinstance(font_size, bool)
-                or not str(font_size).isdigit()
-                or not 8 <= int(font_size) <= 48
-            ):
+            if font_size is None:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1699,15 +1902,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Idioma inválido."}},
                 )
+            page_selection = parsed_options.get("page_selection", "all")
+            facing_pages = parsed_options.get("facing_pages", False)
+            if not isinstance(page_selection, str) or page_selection not in {
+                "all",
+                "range",
+                "skip_first",
+            }:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_page_selection",
+                            "message": "Seleção de páginas inválida.",
+                        }
+                    },
+                )
+            if type(facing_pages) is not bool:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_page_selection",
+                            "message": "A opção de páginas espelhadas é inválida.",
+                        }
+                    },
+                )
             validated_options.update(
                 position=position,
                 format=format_name,
-                start=int(start),
+                start=start,
                 font=font,
-                font_size=int(font_size),
+                font_size=font_size,
                 color=color,
                 language=language,
+                page_selection=page_selection,
+                facing_pages=facing_pages,
             )
+            if page_selection == "range":
+                range_start = _parse_integer_option(parsed_options.get("range_start"), 1, 999999)
+                range_end = _parse_integer_option(parsed_options.get("range_end"), 1, 999999)
+                if range_start is None or range_end is None or range_end < range_start:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "invalid_page_range",
+                                "message": "Informe um intervalo válido de páginas do PDF.",
+                            }
+                        },
+                    )
+                validated_options.update(range_start=range_start, range_end=range_end)
+            elif page_selection == "skip_first":
+                skip_first = _parse_integer_option(parsed_options.get("skip_first"), 1, 999998)
+                if skip_first is None:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "invalid_page_selection",
+                                "message": "Informe quantas páginas iniciais deseja pular.",
+                            }
+                        },
+                    )
+                validated_options["skip_first"] = skip_first
         output_format = "PNG"
         if operation in image_operations:
             default_format = (
@@ -2362,11 +2620,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 }
                             },
                         )
-                    if (
-                        operation in {"pdf.to_word", "pdf.to_excel"}
-                        and validated_options.get("ocr")
-                        and page_count > MAX_OCR_PAGES
-                    ):
+                    if validated_options.get("ocr") and page_count > MAX_OCR_PAGES:
                         raise HTTPException(
                             status_code=422,
                             detail={
@@ -2480,6 +2734,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 elif operation == "image.from_raw":
                     content_type = "image/x-camera-raw"
                 else:
+                    if operation == "image.to_pdf" and "scan_pages" in validated_options:
+                        try:
+                            width, height = inspect_scan_dimensions(destination)
+                            scan_config = validated_options["scan_pages"][index]
+                            if (
+                                width > MAX_SCAN_SIDE
+                                or height > MAX_SCAN_SIDE
+                                or width * height > MAX_SCAN_PIXELS
+                            ):
+                                raise InvalidScanImageError
+                            if scan_config["corners"] is not None:
+                                validate_corners_for_image(
+                                    validate_normalized_corners(scan_config["corners"]),
+                                    width,
+                                    height,
+                                )
+                        except InvalidScanImageError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={"error": {"code": "scan_image_too_large"}},
+                            ) from exc
+                        except InvalidScanOptionsError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={"error": {"code": "invalid_options"}},
+                            ) from exc
                     try:
                         image_format, content_type = inspect_image(destination)
                     except UnsupportedImageError as exc:
@@ -2612,6 +2892,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "size_bytes": file_size,
                     }
                 )
+            if operation == "pdf.page_numbers":
+                page_count = pdf_page_counts[0]
+                exceeds_document = (
+                    validated_options["page_selection"] == "range"
+                    and validated_options["range_end"] > page_count
+                ) or (
+                    validated_options["page_selection"] == "skip_first"
+                    and validated_options["skip_first"] >= page_count
+                )
+                if exceeds_document:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "page_range_out_of_bounds",
+                                "message": (
+                                    f"A seleção excede o PDF, que tem {page_count} páginas. "
+                                    f"Escolha páginas entre 1 e {page_count}."
+                                ),
+                                "page_count": page_count,
+                            }
+                        },
+                    )
             if operation == "pdf.organize" and any(
                 file_number > len(pdf_page_counts) or page > pdf_page_counts[file_number - 1]
                 for file_number, page in validated_options["pages"]

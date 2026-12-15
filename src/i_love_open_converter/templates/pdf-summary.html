@@ -6,6 +6,7 @@
   <title>Summarize PDF locally · I Love Open Converter</title>
   <link rel="stylesheet" href="/static/css/app.css">
   <script defer src="/static/js/tool-shell.js"></script>
+  <script defer src="/static/js/pdf-ocr-recommendation.js"></script>
   <script defer src="/static/js/pdf-summary.js"></script>
 </head>
 <body>
@@ -30,7 +31,13 @@
           <span data-pt="PDF com texto selecionável · até 100 páginas" data-en="PDF with selectable text · up to 100 pages">PDF com texto selecionável · até 100 páginas</span>
         </label>
         <p id="filename" class="picked-file"></p>
-        <p class="scan-disclosure" data-pt="O processamento acontece no servidor que você controla. O resumo pode omitir detalhes. Para documentos digitalizados, use OCR PDF primeiro." data-en="Processing runs on the server you control. Summaries can omit details. Run PDF OCR first on scanned documents.">O processamento acontece no servidor que você controla. O resumo pode omitir detalhes. Para documentos digitalizados, use OCR PDF primeiro.</p>
+        <div class="option-grid">
+          <label><span><input id="ocr" type="checkbox"> <span data-pt="Reconhecer páginas digitalizadas com OCR local (até 20 páginas)" data-en="Recognize scanned pages with local OCR (up to 20 pages)">Recognize scanned pages with local OCR (up to 20 pages)</span></span></label>
+          <label id="ocr-language-control" hidden><span data-pt="Idioma do documento" data-en="Document language">Document language</span>
+            <select id="ocr-language"><option value="eng" data-pt="Inglês" data-en="English">English</option><option value="por" data-pt="Português" data-en="Portuguese">Portuguese</option><option value="por+eng" data-pt="Português + inglês" data-en="Portuguese + English">Portuguese + English</option></select>
+          </label>
+        </div>
+        <p class="scan-disclosure" data-pt="O processamento acontece no servidor que você controla. O resumo pode omitir detalhes. Em documentos digitalizados, ative o OCR local acima." data-en="Processing runs on the server you control. Summaries can omit details. For scanned documents, enable local OCR above.">O processamento acontece no servidor que você controla. O resumo pode omitir detalhes. Em documentos digitalizados, ative o OCR local acima.</p>
         <button id="submit" class="primary-button" type="submit" disabled data-pt="Gerar resumo" data-en="Create summary">Gerar resumo</button>
       </form>
       <p id="message" role="status" aria-live="polite"></p>

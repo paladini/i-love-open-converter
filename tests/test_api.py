@@ -39,6 +39,14 @@ def _encrypted_pdf(text: str, password: str) -> bytes:
     return source
 
 
+def _image_rect_on_page(page):
+    images = page.get_images(full=True)
+    assert images
+    rectangles = page.get_image_rects(images[0][0])
+    assert len(rectangles) == 1
+    return rectangles[0]
+
+
 def test_extract_images_deduplicates_and_preserves_transparency(settings, pdf_bytes):
     image = BytesIO()
     Image.new("RGBA", (8, 8), (255, 0, 0, 80)).save(image, format="PNG")
@@ -596,6 +604,120 @@ def test_pdf_page_inspection_rejects_non_pdf_content(settings, jpeg_bytes):
         )
         assert submitted.status_code == 422
         assert submitted.json()["error"]["code"] == "invalid_file"
+
+
+def test_pdf_page_inspection_preserves_passwords_and_no_store_response(settings):
+    password = "organize-page-count-password"
+    protected = _encrypted_pdf("Protected page", password)
+    uploads = _multipart("protected.pdf", protected, "application/pdf")
+
+    with TestClient(create_app(settings)) as client:
+        missing = client.post("/api/pdf/pages", files=uploads)
+        invalid = client.post("/api/pdf/pages", data={"password": "wrong-password"}, files=uploads)
+        accepted = client.post("/api/pdf/pages", data={"password": password}, files=uploads)
+        detected = client.post(
+            "/api/pdf/pages",
+            data={"password": password, "include_text_detection": "true"},
+            files=uploads,
+        )
+
+    assert missing.status_code == 422
+    assert missing.json()["error"]["code"] == "pdf_password_required"
+    assert invalid.status_code == 422
+    assert invalid.json()["error"]["code"] == "pdf_password_invalid"
+    assert accepted.status_code == 200
+    assert accepted.json() == {"page_count": 1}
+    assert accepted.headers["cache-control"] == "no-store"
+    assert detected.status_code == 200
+    assert detected.json() == {"page_count": 1, "has_selectable_text": None}
+    assert detected.headers["cache-control"] == "no-store"
+
+
+def test_pdf_page_text_detection_is_opt_in_and_returns_no_document_text(
+    settings, pdf_bytes, jpeg_bytes
+):
+    document = pymupdf.open()
+    document.new_page().insert_image(pymupdf.Rect(0, 0, 100, 100), stream=jpeg_bytes)
+    scanned_pdf = document.tobytes()
+    document.close()
+
+    with TestClient(create_app(settings)) as client:
+        ordinary = client.post(
+            "/api/pdf/pages", files=_multipart("text.pdf", pdf_bytes, "application/pdf")
+        )
+        detected_text = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("text.pdf", pdf_bytes, "application/pdf"),
+        )
+        detected_scan = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("scan.pdf", scanned_pdf, "application/pdf"),
+        )
+
+    assert ordinary.json() == {"page_count": 2}
+    assert detected_text.json() == {"page_count": 2, "has_selectable_text": True}
+    assert detected_scan.json() == {"page_count": 1, "has_selectable_text": False}
+
+
+def test_pdf_page_text_detection_returns_unknown_when_inspection_is_busy(
+    settings, pdf_bytes, monkeypatch
+):
+    from i_love_open_converter import main as main_module
+
+    class BusySemaphore:
+        def acquire(self, blocking=False):
+            return False
+
+        def release(self):
+            raise AssertionError("a slot that was not acquired must not be released")
+
+    monkeypatch.setattr(main_module, "_PDF_TEXT_INSPECTION_SLOTS", BusySemaphore())
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("text.pdf", pdf_bytes, "application/pdf"),
+        )
+
+    assert response.json() == {"page_count": 2, "has_selectable_text": None}
+
+
+def test_pdf_page_text_detection_is_bounded_by_ocr_page_limit(settings):
+    from i_love_open_converter.ocr_ops import MAX_OCR_PAGES
+
+    document = pymupdf.open()
+    for _ in range(MAX_OCR_PAGES):
+        document.new_page()
+    document.new_page().insert_text((20, 40), "Text after the inspection budget")
+    source = document.tobytes()
+    document.close()
+
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("long.pdf", source, "application/pdf"),
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "page_count": MAX_OCR_PAGES + 1,
+        "has_selectable_text": None,
+    }
+
+
+def test_pdf_page_text_detection_rejects_invalid_option(settings, pdf_bytes):
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "yes"},
+            files=_multipart("text.pdf", pdf_bytes, "application/pdf"),
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_options"
 
 
 def test_pdf_preview_renders_selected_page_and_rejects_invalid_input(
@@ -1864,8 +1986,9 @@ def test_pdf_markup_tools_open_with_upload_first_screens(settings):
     with TestClient(create_app(settings)) as client:
         watermark = client.get("/tools/pdf-watermark")
         numbers = client.get("/tools/pdf-page-numbers")
+        script = client.get("/static/js/pdf-tool.js")
 
-    assert watermark.status_code == numbers.status_code == 200
+    assert watermark.status_code == numbers.status_code == script.status_code == 200
     for response in (watermark, numbers):
         assert 'id="upload-step"' in response.text
         assert 'id="options-step" class="pdf-options" hidden' in response.text
@@ -1873,6 +1996,15 @@ def test_pdf_markup_tools_open_with_upload_first_screens(settings):
         assert 'data-pt="Remover arquivo"' in response.text
     assert "Inserir marca d'água em um PDF" in watermark.text
     assert "Inserir números de páginas a um PDF" in numbers.text
+    assert 'id="page-selection"' in numbers.text
+    assert 'value="range" data-pt="Intervalo de páginas"' in numbers.text
+    assert 'id="range-start"' in numbers.text
+    assert 'id="range-end"' in numbers.text
+    assert 'id="skip-first"' in numbers.text
+    assert 'id="facing-pages" type="checkbox"' in numbers.text
+    assert 'page_range_out_of_bounds: "pageRangeOutOfBounds"' in script.text
+    assert "A seleção excede o PDF" in script.text
+    assert "The selection exceeds this {pages}-page PDF" in script.text
 
 
 def test_pdf_ocr_page_and_catalog_card_are_available_in_two_languages(settings):
@@ -1957,6 +2089,114 @@ def test_pdf_ocr_rejects_invalid_language_and_more_than_20_pages_before_queue(se
     assert too_many_pages.json()["error"]["code"] == "page_limit_exceeded"
     with sqlite3.connect(settings.database_path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("operation", ["pdf.to_markdown", "pdf.summary", "pdf.translate"])
+def test_text_pdf_ocr_options_validate_language_and_page_limit(settings, pdf_bytes, operation):
+    options = {"ocr": True, "language": "xyz"}
+    if operation == "pdf.translate":
+        options.update({"from": "en", "to": "pt-BR"})
+    large_document = pymupdf.open()
+    for _ in range(21):
+        large_document.new_page()
+    large_pdf = large_document.tobytes()
+    large_document.close()
+    options["language"] = "por"
+
+    with TestClient(create_app(settings)) as client:
+        invalid_language = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": json.dumps({**options, "language": "xyz"})},
+            files=_multipart("scan.pdf", pdf_bytes, "application/pdf"),
+        )
+        too_many_pages = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": json.dumps(options)},
+            files=_multipart("large-scan.pdf", large_pdf, "application/pdf"),
+        )
+
+    assert invalid_language.status_code == 422
+    assert invalid_language.json()["error"]["code"] == "invalid_options"
+    assert too_many_pages.status_code == 422
+    assert too_many_pages.json()["error"]["code"] == "page_limit_exceeded"
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("operation", ["pdf.to_markdown", "pdf.summary", "pdf.translate"])
+def test_text_pdf_ocr_processes_scan_and_removes_temporary_pdf(settings, monkeypatch, operation):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from i_love_open_converter import pdf_ops
+
+    source_document = pymupdf.open()
+    source_document.new_page()
+    scanned_pdf = source_document.tobytes()
+    source_document.close()
+    used_languages = []
+    recognized_text = "OCR recognized text"
+
+    def make_searchable(source, destination, language):
+        used_languages.append(language)
+        document = pymupdf.open(source)
+        assert all(not page.get_text().strip() for page in document)
+        document[0].insert_text((40, 60), recognized_text)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        document.save(destination)
+        document.close()
+        return destination
+
+    def summarize(source, destination):
+        with pymupdf.open(source) as document:
+            destination.write_text(document[0].get_text().strip(), encoding="utf-8")
+
+    def translate(source, destination, _source_language, _target_language):
+        with pymupdf.open(source) as document:
+            document.save(destination)
+
+    monkeypatch.setattr(pdf_ops, "make_searchable_pdf", make_searchable)
+    monkeypatch.setattr(pdf_ops, "summarize_pdf", summarize)
+    monkeypatch.setattr(pdf_ops, "translate_pdf", translate)
+
+    if operation == "pdf.to_markdown":
+
+        def convert_markdown(command, **_kwargs):
+            source = Path(command[-2])
+            output_dir = Path(command[-1])
+            with pymupdf.open(source) as document:
+                text = document[0].get_text().strip()
+            (output_dir / "document.md").write_text(text, encoding="utf-8")
+            return SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(pdf_ops.subprocess, "run", convert_markdown)
+
+    options = {"ocr": True, "language": "por"}
+    if operation == "pdf.translate":
+        options.update({"from": "en", "to": "pt-BR"})
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": json.dumps(options)},
+            files=_multipart("scan.pdf", scanned_pdf, "application/pdf"),
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        status = client.get(submitted.json()["status_url"]).json()
+        downloaded = client.get(status["download_url"])
+        job_id = submitted.json()["job_id"]
+
+    assert status["state"] == "succeeded"
+    assert used_languages == ["por"]
+    assert not (settings.jobs_dir / job_id / "output" / "ocr-input.pdf").exists()
+    if operation == "pdf.to_markdown":
+        with ZipFile(BytesIO(downloaded.content)) as archive:
+            assert archive.read("document.md").decode("utf-8") == recognized_text
+    elif operation == "pdf.summary":
+        assert downloaded.text == recognized_text
+    else:
+        with pymupdf.open(stream=downloaded.content, filetype="pdf") as document:
+            assert recognized_text in document[0].get_text()
 
 
 def test_pdf_ocr_no_text_failure_removes_partial_output(settings, pdf_bytes, monkeypatch):
@@ -2539,6 +2779,143 @@ def test_static_images_become_a4_pdf_and_invalid_pdf_is_rejected(settings, jpeg_
         assert invalid.json()["error"]["code"] == "invalid_file"
 
 
+def test_image_to_pdf_layout_presets_preserve_fit_and_defaults(settings, jpeg_bytes):
+    wide = BytesIO()
+    Image.new("RGB", (16, 12), (220, 30, 30)).save(wide, format="PNG", dpi=(72, 72))
+    wide_bytes = wide.getvalue()
+
+    small = BytesIO()
+    Image.new("RGB", (10, 20), (30, 180, 30)).save(small, format="PNG", dpi=(72, 72))
+    small_bytes = small.getvalue()
+
+    huge = BytesIO()
+    Image.new("RGB", (20_000, 1), (30, 30, 180)).save(huge, format="PNG")
+    huge_bytes = huge.getvalue()
+
+    def make_pdf(client, settings, entries, options):
+        created = client.post(
+            "/api/jobs",
+            data={"operation": "image.to_pdf", "options": json.dumps(options)},
+            files=[("files", entry) for entry in entries],
+        )
+        assert created.status_code == 202
+        assert process_one_job(settings)
+        return client.get(f"/api/jobs/{created.json()['job_id']}/download").content
+
+    def submit(entries, options):
+        return make_pdf(client, settings, entries, options)
+
+    with TestClient(create_app(settings)) as client:
+        omitted = submit([("wide.png", wide_bytes, "image/png")], {})
+        explicit_defaults = submit(
+            [("wide.png", wide_bytes, "image/png")],
+            {"page_size": "a4", "orientation": "auto", "margin": "standard"},
+        )
+        with (
+            pymupdf.open(stream=omitted, filetype="pdf") as old_default,
+            pymupdf.open(stream=explicit_defaults, filetype="pdf") as explicit_default,
+        ):
+            assert tuple(old_default[0].rect) == pytest.approx(tuple(explicit_default[0].rect))
+            assert tuple(_image_rect_on_page(old_default[0])) == pytest.approx(
+                tuple(_image_rect_on_page(explicit_default[0]))
+            )
+            assert old_default[0].rect.width == 842
+            assert old_default[0].rect.height == 595
+            default_rect = _image_rect_on_page(old_default[0])
+            assert default_rect.y0 == pytest.approx(28.35, abs=1e-3)
+            assert default_rect.width / default_rect.height == pytest.approx(16 / 12)
+            assert default_rect.x0 + default_rect.x1 == pytest.approx(old_default[0].rect.width)
+
+        letter = submit(
+            [("wide.png", wide_bytes, "image/png")],
+            {"page_size": "letter", "orientation": "portrait", "margin": "none"},
+        )
+        with pymupdf.open(stream=letter, filetype="pdf") as document:
+            page = document[0]
+            rectangle = _image_rect_on_page(page)
+            assert (page.rect.width, page.rect.height) == (612, 792)
+            assert rectangle.width / rectangle.height == pytest.approx(16 / 12)
+            assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+            assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+
+        image_pages = submit(
+            [
+                ("wide.png", wide_bytes, "image/png"),
+                ("small.png", small_bytes, "image/png"),
+            ],
+            {
+                "page_size": "image",
+                "orientation": "auto",
+                "margin": "standard",
+                "rotations": [90, 0],
+            },
+        )
+        with pymupdf.open(stream=image_pages, filetype="pdf") as document:
+            assert document.page_count == 2
+            first, second = document[0], document[1]
+            assert (first.rect.width, first.rect.height) == pytest.approx((12, 16))
+            assert (second.rect.width, second.rect.height) == pytest.approx((10, 20))
+            for page in (first, second):
+                rectangle = _image_rect_on_page(page)
+                margin = min(28.35, min(page.rect.width, page.rect.height) / 4)
+                assert rectangle.x0 >= margin - 1e-5
+                assert rectangle.y0 >= margin - 1e-5
+                assert rectangle.x1 <= page.rect.width - margin + 1e-5
+                assert rectangle.y1 <= page.rect.height - margin + 1e-5
+                assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+                assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+            first_rect = _image_rect_on_page(first)
+            assert first_rect.width / first_rect.height == pytest.approx(12 / 16)
+            second_rect = _image_rect_on_page(second)
+            assert second_rect.width / second_rect.height == pytest.approx(10 / 20)
+
+        forced_image_orientation = submit(
+            [("wide.png", wide_bytes, "image/png")],
+            {"page_size": "image", "orientation": "portrait", "margin": "none"},
+        )
+        with pymupdf.open(stream=forced_image_orientation, filetype="pdf") as document:
+            page = document[0]
+            rectangle = _image_rect_on_page(page)
+            assert (page.rect.width, page.rect.height) == pytest.approx((12, 16))
+            assert rectangle.width / rectangle.height == pytest.approx(16 / 12)
+            assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+            assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+
+        capped = submit(
+            [("panorama.png", huge_bytes, "image/png")],
+            {"page_size": "image", "orientation": "auto", "margin": "none"},
+        )
+        with pymupdf.open(stream=capped, filetype="pdf") as document:
+            page = document[0]
+            rectangle = _image_rect_on_page(page)
+            assert max(page.rect.width, page.rect.height) == pytest.approx(14_400)
+            assert min(page.rect.width, page.rect.height) == pytest.approx(3)
+            assert rectangle.width / rectangle.height == pytest.approx(20_000)
+            assert rectangle.x0 + rectangle.x1 == pytest.approx(page.rect.width)
+            assert rectangle.y0 + rectangle.y1 == pytest.approx(page.rect.height)
+
+
+def test_image_to_pdf_rejects_invalid_layout_options_before_queueing(settings, jpeg_bytes):
+    invalid_options = [
+        {"page_size": "custom"},
+        {"page_size": None},
+        {"orientation": 0},
+        {"margin": "bleed"},
+        {"unknown": True},
+    ]
+    with TestClient(create_app(settings)) as client:
+        for options in invalid_options:
+            response = client.post(
+                "/api/jobs",
+                data={"operation": "image.to_pdf", "options": json.dumps(options)},
+                files=_multipart("page.jpg", jpeg_bytes),
+            )
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "invalid_options"
+        with sqlite3.connect(settings.database_path) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
 def test_scan_to_pdf_page_is_available(settings):
     with TestClient(create_app(settings)) as client:
         page = client.get("/tools/scan-to-pdf")
@@ -2877,6 +3254,138 @@ def test_pdf_page_number_formats_and_ptbr_translation(settings, pdf_bytes):
 
 
 @pytest.mark.parametrize(
+    ("selection", "expected_numbers"),
+    [
+        ({"page_selection": "range", "range_start": 2, "range_end": 2, "start": 7}, [None, "7"]),
+        ({"page_selection": "skip_first", "skip_first": 1, "start": 9}, [None, "9"]),
+        ({"start": 4}, ["4", "5"]),
+    ],
+)
+def test_pdf_page_number_selection_and_printed_sequence(
+    settings, pdf_bytes, selection, expected_numbers
+):
+    options = {
+        **selection,
+        "position": "bottom_center",
+        "format": "number",
+        "font": "helv",
+        "font_size": 12,
+        "color": "#000000",
+        "language": "en",
+    }
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": json.dumps(options)},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+
+    with pymupdf.open(stream=result.content, filetype="pdf") as document:
+        assert document.page_count == 2
+        for page, expected in zip(document, expected_numbers, strict=True):
+            spans = [
+                span["text"].strip()
+                for block in page.get_text("dict")["blocks"]
+                for line in block.get("lines", [])
+                for span in line["spans"]
+            ]
+            if expected is None:
+                assert "7" not in spans and "9" not in spans
+            else:
+                assert expected in spans
+
+
+def test_pdf_page_numbers_alternate_positions_on_facing_pages(settings, pdf_bytes):
+    options = {
+        "position": "bottom_center",
+        "format": "number_total",
+        "start": 30,
+        "font": "helv",
+        "font_size": 12,
+        "color": "#000000",
+        "language": "en",
+        "facing_pages": True,
+    }
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": json.dumps(options)},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+
+    with pymupdf.open(stream=result.content, filetype="pdf") as document:
+        spans = []
+        for page in document:
+            spans.append(
+                next(
+                    span
+                    for block in page.get_text("dict")["blocks"]
+                    for line in block.get("lines", [])
+                    for span in line["spans"]
+                    if span["text"].strip() in {"30 / 2", "31 / 2"}
+                )
+            )
+        assert spans[0]["text"].strip() == "30 / 2"
+        assert spans[1]["text"].strip() == "31 / 2"
+        assert sum(spans[0]["bbox"][::2]) / 2 > document[0].rect.width / 2
+        assert sum(spans[1]["bbox"][::2]) / 2 < document[1].rect.width / 2
+
+
+@pytest.mark.parametrize(
+    ("options", "expected_code"),
+    [
+        ({"page_selection": "range", "range_start": 2, "range_end": 1}, "invalid_page_range"),
+        ({"page_selection": "range", "range_start": "²", "range_end": 2}, "invalid_page_range"),
+        (
+            {"page_selection": "range", "range_start": 1, "range_end": "9" * 5000},
+            "invalid_page_range",
+        ),
+        ({"page_selection": "range", "range_start": 1, "range_end": 3}, "page_range_out_of_bounds"),
+        ({"page_selection": "skip_first", "skip_first": 2}, "page_range_out_of_bounds"),
+        ({"page_selection": "skip_first", "skip_first": "²"}, "invalid_page_selection"),
+        ({"page_selection": "all", "facing_pages": "true"}, "invalid_page_selection"),
+    ],
+)
+def test_pdf_page_numbers_reject_invalid_or_out_of_bounds_selection(
+    settings, pdf_bytes, options, expected_code
+):
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": json.dumps(options)},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == expected_code
+    if expected_code == "page_range_out_of_bounds":
+        assert response.json()["error"]["page_count"] == 2
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+def test_pdf_page_numbers_rejects_json_integer_beyond_parser_limit(settings, pdf_bytes):
+    options = '{"page_selection":"range","range_start":1,"range_end":' + "9" * 5000 + "}"
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": options},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_options"
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
     "operation,options",
     [
         ("pdf.watermark", {"kind": "text", "text": "   "}),
@@ -2888,6 +3397,11 @@ def test_pdf_page_number_formats_and_ptbr_translation(settings, pdf_bytes):
         ("pdf.page_numbers", {"position": "middle", "format": "number"}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "unknown"}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "start": 0}),
+        ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "start": "²"}),
+        (
+            "pdf.page_numbers",
+            {"position": "bottom_center", "format": "number", "font_size": "9" * 5000},
+        ),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "font": "comic"}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "font_size": 49}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "language": "fr"}),

@@ -34,9 +34,11 @@ O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas par
 ## Recursos
 
 - **PDF:** comprimir e girar vários arquivos, selecionar e organizar visualmente até 1.000 páginas, extrair páginas selecionadas em um PDF único ou em um ZIP com um arquivo por página (até 1.000 páginas), editar, mesclar, dividir por intervalos, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
-- **Imagens:** converter, comprimir, redimensionar, recortar, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
+- **Imagem para PDF:** escolha A4, Carta (Letter) ou as dimensões da imagem, a orientação e as margens padrão ou sem margens. A imagem inteira é ajustada sem cortes; uma orientação forçada pode deixar espaço em branco. A4, orientação automática e margens padrão continuam como valores iniciais.
+- **Imagens:** converter, comprimir, redimensionar, recortar, digitalizar páginas em PDF com recorte automático ou manual e ajustes de cor, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
 - **Documentos e web:** converter arquivos Office, renderizar páginas HTML e exportar PDFs para Markdown ou planilhas.
 - **Jornadas guiadas:** comece pelos atalhos de tarefas, pesquise o catálogo e continue em ferramentas compatíveis. Resultados compatíveis passam entre ferramentas no mesmo navegador, sem outra cópia no servidor.
+- **Numeração de páginas:** numere todas as páginas ou um intervalo, pule as páginas iniciais e alterne a posição para páginas espelhadas.
 
 Os formatos dependem da ferramenta escolhida. O processamento fica no seu servidor; o modelo de resumo de PDF é executado localmente.
 
@@ -55,11 +57,12 @@ Os formatos dependem da ferramenta escolhida. O processamento fica no seu servid
 | RAW de câmera (.3fr, .ari, .arw, .bay, .cap, .cr2, .cr3, .crw, .dcr, .dcs, .dng, .drf, .eip, .erf, .fff, .gpr, .iiq, .k25, .kdc, .mdc, .mef, .mos, .mrw, .nef, .nrw, .orf, .pef, .ptx, .raf, .raw, .rw2, .rwl, .sr2, .srf, .srw) | Revelar localmente; suporte varia conforme a câmera | JPEG; até 100 MiB por arquivo |
 | PDF sem criptografia; PDF protegido por senha para mesclar, dividir ou organizar | Mesclar, dividir e organizar (informe a senha de cada arquivo protegido); editar, proteger, aplicar OCR, traduzir, reparar, comparar e ocultar conteúdo exigem arquivos sem criptografia | PDF |
 | PDF com texto selecionável | Converter para documentos Office editáveis | DOCX, PPTX ou XLSX |
-| PDF digitalizado (até 20 páginas) | OCR local opcional antes da exportação para Word ou Excel | DOCX ou XLSX; layout e precisão do OCR variam |
+| PDF digitalizado (até 20 páginas) | OCR local opcional para Word, Excel, Markdown, resumo ou tradução | DOCX, XLSX, ZIP, TXT ou PDF; a precisão do OCR varia |
 | PDF | Exportar para Markdown ou extrair imagens incorporadas | Arquivo ZIP |
 | Word, PowerPoint, Excel | Converter para PDF | PDF |
 | HTML (`.html`, `.htm`) ou URL pública | HTML para PDF | PDF |
 | HTML (`.html`, `.htm`) ou URL pública | HTML para imagens | Arquivo ZIP |
+| JPEG, PNG, WebP, BMP, TIFF | Digitalizar para PDF com recorte, rotação e prévia por página em cores, tons de cinza ou preto e branco; páginas A4, Carta (Letter) ou com dimensões da imagem; orientação automática, retrato ou paisagem; margens padrão ou sem margens | PDF; até 40 megapixels e 16.000 pixels por lado |
 
 Limites por job: 100 MB por arquivo, 500 MB por requisição, 10 arquivos e retenção por 24 horas.
 As senhas para mesclar, dividir e organizar PDFs são verificadas antes do processamento e enviadas uma vez ao worker por um broker local em memória, com validade curta. Elas não são armazenadas nos metadados dos jobs, em arquivos ou nos logs. Se o serviço reiniciar antes do processamento, envie novamente os arquivos e as senhas.

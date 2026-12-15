@@ -1,12 +1,135 @@
-const file = document.querySelector('#file'), form = document.querySelector('#form'), language = document.querySelector('#language');
-const message = document.querySelector('#message'), download = document.querySelector('#download'), submit = document.querySelector('#submit');
+const file = document.querySelector('#file');
+const form = document.querySelector('#form');
+const language = document.querySelector('#language');
+const ocr = document.querySelector('#ocr');
+const ocrLanguage = document.querySelector('#ocr-language');
+const ocrLanguageControl = document.querySelector('#ocr-language-control');
+const submit = document.querySelector('#submit');
+const message = document.querySelector('#message');
+const download = document.querySelector('#download');
 let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
 let statusKey = null;
-const words = {'pt-BR':{queued:'Na fila…',working:'Convertendo…',done:'Seu Markdown está pronto.',error:'Não foi possível converter o PDF. Confira o arquivo e os limites de processamento.'},en:{queued:'Queued…',working:'Converting…',done:'Your Markdown is ready.',error:'Could not convert the PDF. Check the file and processing limits.'}};
-function setStatus(key) {statusKey = key; message.textContent = key ? words[lang][key] : '';}
-function translate() {document.documentElement.lang = lang; language.value = lang; document.querySelectorAll('[data-pt][data-en]').forEach(el => {el.textContent = lang === 'en' ? el.dataset.en : el.dataset.pt;}); setStatus(statusKey);}
-language.addEventListener('change', () => {lang = language.value; localStorage.setItem('i-love-open-converter-language',lang); translate();});
-file.addEventListener('change', () => {document.querySelector('#filename').textContent = file.files[0]?.name || ''; submit.disabled = !file.files.length; setStatus(null); download.hidden = true;});
-form.addEventListener('submit', async event => {event.preventDefault(); if (!file.files.length || submit.disabled) return; const body = new FormData(); body.append('files',file.files[0]); body.append('operation','pdf.to_markdown'); file.disabled = true; submit.disabled = true; download.hidden = true; setStatus('queued');
-  try {const response = await fetch('/api/jobs',{method:'POST',body}); const job = await response.json(); if (!response.ok) throw new Error(); while (true) {await new Promise(resolve => setTimeout(resolve,800)); const response = await fetch(job.status_url); const state = await response.json(); if (!response.ok || state.state === 'failed') throw new Error(); if (state.state === 'queued') setStatus('queued'); if (state.state === 'processing') setStatus('working'); if (state.state === 'succeeded') {download.href = state.download_url; download.hidden = false; setStatus('done'); break;}}} catch {setStatus('error');} finally {file.disabled = false; submit.disabled = false;}
-}); translate();
+let ocrRecommendation;
+
+const words = {
+  'pt-BR': {
+    queued: 'Na fila...',
+    working: 'Convertendo...',
+    done: 'Seu Markdown está pronto.',
+    error: 'Não foi possível converter o PDF. Confira o arquivo e os limites de processamento.',
+    ocrFailed: 'Não foi possível reconhecer o texto neste PDF. Confira a qualidade do arquivo.',
+    ocrNoText: 'O OCR não encontrou texto neste PDF. Confira o idioma e a qualidade da imagem.',
+    pageLimit: 'O OCR aceita PDFs com até 20 páginas.',
+    checkingPdf: 'Verificando se o PDF tem texto selecionável...',
+    ocrEnabled: 'OCR ativado. Confira o idioma do documento antes de converter.',
+  },
+  en: {
+    queued: 'Queued...',
+    working: 'Converting...',
+    done: 'Your Markdown is ready.',
+    error: 'Could not convert the PDF. Check the file and processing limits.',
+    ocrFailed: 'Could not recognize text in this PDF. Check the file quality.',
+    ocrNoText: 'OCR found no text in this PDF. Check the document language and image quality.',
+    pageLimit: 'OCR supports PDFs with up to 20 pages.',
+    checkingPdf: 'Checking the PDF for selectable text...',
+    ocrEnabled: 'OCR enabled. Check the document language before converting.',
+  },
+};
+
+function setStatus(key) {
+  statusKey = key;
+  message.textContent = key ? words[lang][key] : '';
+}
+
+function translate() {
+  document.documentElement.lang = lang;
+  language.value = lang;
+  document.querySelectorAll('[data-pt][data-en]').forEach((element) => {
+    element.textContent = lang === 'en' ? element.dataset.en : element.dataset.pt;
+  });
+  setStatus(statusKey);
+}
+
+function setBusy(busy) {
+  file.disabled = busy;
+  ocr.disabled = busy;
+  ocrLanguage.disabled = busy;
+  submit.disabled = busy || !file.files.length;
+  if (!busy) ocrRecommendation.refreshLimitText();
+}
+
+language.addEventListener('change', () => {
+  lang = language.value;
+  localStorage.setItem('i-love-open-converter-language', lang);
+  translate();
+});
+
+ocr.addEventListener('change', () => {
+  ocrLanguageControl.hidden = !ocr.checked;
+});
+
+file.addEventListener('change', () => {
+  document.querySelector('#filename').textContent = file.files[0]?.name || '';
+  submit.disabled = !file.files.length;
+  setStatus(null);
+  download.hidden = true;
+  download.removeAttribute('href');
+});
+
+ocrRecommendation = window.attachPdfOcrRecommendation({
+  file,
+  ocr,
+  ocrLanguage,
+  language,
+  submit,
+  setStatus,
+});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!file.files.length || submit.disabled) return;
+
+  const body = new FormData();
+  body.append('files', file.files[0]);
+  body.append('operation', 'pdf.to_markdown');
+  if (ocr.checked) {
+    body.append('options', JSON.stringify({ ocr: true, language: ocrLanguage.value }));
+  }
+
+  setBusy(true);
+  download.hidden = true;
+  setStatus('queued');
+  try {
+    const response = await fetch('/api/jobs', { method: 'POST', body });
+    const job = await response.json();
+    if (!response.ok) {
+      const code = job.detail?.error?.code || job.error?.code;
+      throw new Error(code || 'request_failed');
+    }
+
+    while (true) {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      const response = await fetch(job.status_url);
+      const state = await response.json();
+      if (!response.ok || state.state === 'failed') {
+        throw new Error(state.error?.code || 'conversion_failed');
+      }
+      if (state.state === 'queued') setStatus('queued');
+      if (state.state === 'processing') setStatus('working');
+      if (state.state === 'succeeded') {
+        download.href = state.download_url;
+        download.hidden = false;
+        setStatus('done');
+        break;
+      }
+    }
+  } catch (error) {
+    setStatus(error.message === 'page_limit_exceeded' ? 'pageLimit'
+      : error.message === 'ocr_no_text' ? 'ocrNoText'
+        : error.message === 'ocr_failed' ? 'ocrFailed' : 'error');
+  } finally {
+    setBusy(false);
+  }
+});
+
+translate();

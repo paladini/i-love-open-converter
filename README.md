@@ -34,9 +34,11 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 ## Features
 
 - **PDF:** compress and rotate batches, visually select and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), edit, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
-- **Images:** convert, compress, resize, crop, edit, watermark, remove backgrounds, blur faces or plates, and more.
+- **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. The full image fits without cropping; a forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
+- **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
 - **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
+- **Page numbers:** number all pages or a selected range, skip front matter, and alternate placement for facing pages.
 
 Supported formats depend on the selected tool. Processing stays on your server; the bundled PDF summarizer runs locally.
 
@@ -55,11 +57,12 @@ Supported formats depend on the selected tool. Processing stays on your server; 
 | Camera RAW (.3fr, .ari, .arw, .bay, .cap, .cr2, .cr3, .crw, .dcr, .dcs, .dng, .drf, .eip, .erf, .fff, .gpr, .iiq, .k25, .kdc, .mdc, .mef, .mos, .mrw, .nef, .nrw, .orf, .pef, .ptx, .raf, .raw, .rw2, .rwl, .sr2, .srf, .srw) | Develop locally; camera support varies | JPEG; up to 100 MiB per file |
 | Unencrypted PDF; password-protected PDF for merge, split, or organize | Merge, split, organize (enter a password for each protected file); edit, secure, OCR, translate, repair, compare and redact require unencrypted input | PDF |
 | PDF with selectable text | Convert to editable Office documents | DOCX, PPTX, or XLSX |
-| Scanned PDF (up to 20 pages) | Optional local OCR, then export to Word or Excel | DOCX or XLSX; layout and OCR accuracy vary |
+| Scanned PDF (up to 20 pages) | Optional local OCR for Word, Excel, Markdown, summary, or translation | DOCX, XLSX, ZIP, TXT, or PDF; OCR accuracy varies |
 | PDF | Export to Markdown or extract embedded images | ZIP archive |
 | Word, PowerPoint, Excel | Convert to PDF | PDF |
 | HTML (.html, .htm) or public URL | HTML to PDF | PDF |
 | HTML (.html, .htm) or public URL | HTML to images | ZIP archive |
+| JPEG, PNG, WebP, BMP, TIFF | Scan to PDF with per-page crop, rotation, and color, grayscale, or black-and-white preview; A4, Letter, or image-sized pages; automatic, portrait, or landscape orientation; standard or no margins | PDF; up to 40 megapixels and 16,000 pixels per side |
 
 Per-job defaults: 100 MB per file, 500 MB per request, 10 files, and 24-hour retention.
 Passwords for PDF merge, split, and organize are checked before queueing and sent once to the worker through a short-lived local in-memory broker. They are not stored in job metadata, files, or logs. If the service restarts before processing begins, submit the files and passwords again.

@@ -6,6 +6,7 @@
   <title>Translate PDF locally · I Love Open Converter</title>
   <link rel="stylesheet" href="/static/css/app.css">
   <script defer src="/static/js/tool-shell.js"></script>
+  <script defer src="/static/js/pdf-ocr-recommendation.js"></script>
   <script defer src="/static/js/pdf-translate.js"></script>
 </head>
 <body>
@@ -38,7 +39,13 @@
             </select>
           </label>
         </div>
-        <p class="scan-disclosure" data-pt="Tudo é processado localmente no servidor que você controla. Páginas digitalizadas precisam passar por OCR. O PDF resultante preserva páginas, não o layout original." data-en="Everything is processed locally on the server you control. Scanned pages need OCR first. The output keeps pages, not the original layout.">Tudo é processado localmente no servidor que você controla. Páginas digitalizadas precisam passar por OCR. O PDF resultante preserva páginas, não o layout original.</p>
+        <div class="option-grid">
+          <label><span><input id="ocr" type="checkbox"> <span data-pt="Reconhecer páginas digitalizadas com OCR local (até 20 páginas)" data-en="Recognize scanned pages with local OCR (up to 20 pages)">Recognize scanned pages with local OCR (up to 20 pages)</span></span></label>
+          <label id="ocr-language-control" hidden><span data-pt="Idioma do documento" data-en="Document language">Document language</span>
+            <select id="ocr-language"><option value="eng" data-pt="Inglês" data-en="English">English</option><option value="por" data-pt="Português" data-en="Portuguese">Portuguese</option><option value="por+eng" data-pt="Português + inglês" data-en="Portuguese + English">Portuguese + English</option></select>
+          </label>
+        </div>
+        <p class="scan-disclosure" data-pt="Tudo é processado localmente no servidor que você controla. Para páginas digitalizadas, ative o OCR local acima. O PDF resultante preserva páginas, não o layout original." data-en="Everything is processed locally on the server you control. For scanned pages, enable local OCR above. The output keeps pages, not the original layout.">Tudo é processado localmente no servidor que você controla. Para páginas digitalizadas, ative o OCR local acima. O PDF resultante preserva páginas, não o layout original.</p>
         <button id="submit" class="primary-button" type="submit" disabled data-pt="Traduzir PDF" data-en="Translate PDF">Traduzir PDF</button>
       </form>
       <p id="message" role="status" aria-live="polite"></p>
