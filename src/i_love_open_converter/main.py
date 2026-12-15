@@ -59,6 +59,7 @@ from .pdf_archive import pdfa_available
 from .pdf_ops import (
     InvalidPdfError,
     inspect_pdf,
+    inspect_pdf_text,
     inspect_protected_pdf,
     list_form_fields,
     validate_crop_options,
@@ -82,6 +83,7 @@ from .url_snapshot import (
 logger = logging.getLogger(__name__)
 _URL_FETCH_SLOTS = threading.BoundedSemaphore(4)
 _PDF_FORM_OCR_SLOTS = threading.BoundedSemaphore(1)
+_PDF_TEXT_INSPECTION_SLOTS = threading.BoundedSemaphore(1)
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=BASE_DIR / "templates")
 PDF_COMING_SOON = [
@@ -529,19 +531,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         form = await parse_limited_upload_form(request, settings)
         try:
             files = form.getlist("files")
+            include_text_detection = form.get("include_text_detection", "false")
+            if not isinstance(include_text_detection, str) or include_text_detection not in {
+                "true",
+                "false",
+            }:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"error": {"code": "invalid_options"}},
+                )
             if len(files) != 1 or not isinstance(files[0], UploadFile):
                 raise HTTPException(status_code=422, detail={"error": {"code": "invalid_file"}})
             with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
                 path = Path(directory) / "input.pdf"
                 with path.open("wb") as target:
-                    shutil.copyfileobj(files[0].file, target)
+                    if include_text_detection == "true":
+                        await run_in_threadpool(shutil.copyfileobj, files[0].file, target)
+                    else:
+                        shutil.copyfileobj(files[0].file, target)
+                has_selectable_text: bool | None = None
                 try:
-                    count = inspect_pdf(path)
+                    if include_text_detection == "true":
+                        if _PDF_TEXT_INSPECTION_SLOTS.acquire(blocking=False):
+                            try:
+                                count, has_selectable_text = await run_in_threadpool(
+                                    inspect_pdf_text, path
+                                )
+                            except InvalidPdfError:
+                                count = await run_in_threadpool(inspect_pdf, path)
+                            finally:
+                                _PDF_TEXT_INSPECTION_SLOTS.release()
+                        else:
+                            count = await run_in_threadpool(inspect_pdf, path)
+                    else:
+                        count = inspect_pdf(path)
                 except InvalidPdfError as exc:
                     raise HTTPException(
                         status_code=422, detail={"error": {"code": "invalid_file"}}
                     ) from exc
-            return {"page_count": count}
+            response: dict[str, int | bool | None] = {"page_count": count}
+            if include_text_detection == "true":
+                response["has_selectable_text"] = has_selectable_text
+            return response
         finally:
             await form.close()
 

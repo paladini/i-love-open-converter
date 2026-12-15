@@ -150,7 +150,7 @@ def _abstractive_summary(sentences: list[str]) -> str | None:
         if len(pending) != 1:
             return None
         return _generate_summary(pending[0], tokenizer, translator)
-    except (ImportError, OSError, RuntimeError, ValueError):
+    except ImportError, OSError, RuntimeError, ValueError:
         return None
 
 
@@ -813,6 +813,31 @@ def inspect_pdf(path: Path) -> int:
             ):
                 raise InvalidPdfError
             return document.page_count
+    except InvalidPdfError:
+        raise
+    except Exception as exc:
+        raise InvalidPdfError from exc
+
+
+def inspect_pdf_text(path: Path) -> tuple[int, bool]:
+    """Inspect page count and whether any page contains printable text, without retaining it."""
+    try:
+        with pymupdf.open(path) as document:
+            if (
+                not document.is_pdf
+                or document.needs_pass
+                or document.is_repaired
+                or document.page_count < 1
+            ):
+                raise InvalidPdfError
+            page_count = document.page_count
+            for page in document:
+                page_text = page.get_text("text")
+                if any(
+                    character.isprintable() and not character.isspace() for character in page_text
+                ):
+                    return page_count, True
+            return page_count, False
     except InvalidPdfError:
         raise
     except Exception as exc:

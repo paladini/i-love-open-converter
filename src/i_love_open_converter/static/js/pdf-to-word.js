@@ -17,6 +17,8 @@ const words = {
     unavailable: 'A conversão exige um worker Linux isolado da rede.',
     ocrFailed: 'Não foi possível reconhecer o texto neste PDF. Confira a qualidade do arquivo.',
     pageLimit: 'O OCR aceita PDFs com até 20 páginas.',
+    checkingPdf: 'Verificando se o PDF tem texto selecionável…',
+    ocrEnabled: 'OCR ativado. Confira o idioma do documento antes de converter.',
   },
   en: {
     queued: 'Queued…', working: 'Converting…', done: 'Your Word document is ready.',
@@ -24,6 +26,8 @@ const words = {
     unavailable: 'Conversion requires a network-isolated Linux worker.',
     ocrFailed: 'Could not recognize text in this PDF. Check the file quality.',
     pageLimit: 'OCR supports PDFs with up to 20 pages.',
+    checkingPdf: 'Checking the PDF for selectable text…',
+    ocrEnabled: 'OCR enabled. Check the document language before converting.',
   },
 };
 
@@ -69,6 +73,15 @@ file.addEventListener('change', () => {
   submit.disabled = !file.files.length;
   setStatus(null);
   download.hidden = true;
+});
+
+window.attachPdfOcrRecommendation({
+  file,
+  ocr,
+  ocrLanguage,
+  language,
+  submit,
+  setStatus,
 });
 
 form.addEventListener('submit', async (event) => {

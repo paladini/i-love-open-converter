@@ -584,6 +584,69 @@ def test_pdf_page_inspection_rejects_non_pdf_content(settings, jpeg_bytes):
         assert submitted.json()["error"]["code"] == "invalid_file"
 
 
+def test_pdf_page_text_detection_is_opt_in_and_returns_no_document_text(
+    settings, pdf_bytes, jpeg_bytes
+):
+    document = pymupdf.open()
+    document.new_page().insert_image(pymupdf.Rect(0, 0, 100, 100), stream=jpeg_bytes)
+    scanned_pdf = document.tobytes()
+    document.close()
+
+    with TestClient(create_app(settings)) as client:
+        ordinary = client.post(
+            "/api/pdf/pages", files=_multipart("text.pdf", pdf_bytes, "application/pdf")
+        )
+        detected_text = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("text.pdf", pdf_bytes, "application/pdf"),
+        )
+        detected_scan = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("scan.pdf", scanned_pdf, "application/pdf"),
+        )
+
+    assert ordinary.json() == {"page_count": 2}
+    assert detected_text.json() == {"page_count": 2, "has_selectable_text": True}
+    assert detected_scan.json() == {"page_count": 1, "has_selectable_text": False}
+
+
+def test_pdf_page_text_detection_returns_unknown_when_inspection_is_busy(
+    settings, pdf_bytes, monkeypatch
+):
+    from i_love_open_converter import main as main_module
+
+    class BusySemaphore:
+        def acquire(self, blocking=False):
+            return False
+
+        def release(self):
+            raise AssertionError("a slot that was not acquired must not be released")
+
+    monkeypatch.setattr(main_module, "_PDF_TEXT_INSPECTION_SLOTS", BusySemaphore())
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "true"},
+            files=_multipart("text.pdf", pdf_bytes, "application/pdf"),
+        )
+
+    assert response.json() == {"page_count": 2, "has_selectable_text": None}
+
+
+def test_pdf_page_text_detection_rejects_invalid_option(settings, pdf_bytes):
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/pdf/pages",
+            data={"include_text_detection": "yes"},
+            files=_multipart("text.pdf", pdf_bytes, "application/pdf"),
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_options"
+
+
 def test_pdf_preview_renders_selected_page_and_rejects_invalid_input(
     settings, pdf_bytes, jpeg_bytes
 ):

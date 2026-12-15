@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Added
+
+- **PDF to Word and Excel:** locally detect PDFs without selectable text and recommend OCR, with an explicit opt-in that keeps the selected file and language settings.
+
 ## [1.4.1] - 2026-12-14
 
 ### Fixed

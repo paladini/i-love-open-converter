@@ -2533,6 +2533,55 @@ fieldset.option-grid legend {
   margin: 22px 0 0;
 }
 
+.ocr-recommendation {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--pdf-border);
+  border-radius: 12px;
+  background: var(--pdf-soft);
+}
+
+.ocr-recommendation h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.ocr-recommendation p {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ocr-recommendation .ocr-recommendation-limit {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.ocr-recommendation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ocr-recommendation-actions .primary-button,
+.ocr-recommendation-actions .secondary-button {
+  min-height: 42px;
+  margin: 0;
+}
+
+.ocr-recommendation-actions .primary-button {
+  min-width: 0;
+  padding: 9px 16px;
+}
+
+.ocr-recommendation-actions .secondary-button {
+  padding: 9px 14px;
+}
+
 /* Interactive PDF Page Sub-tools (Organize, Crop, Edit, Sign, Forms, Scan) */
 #pages {
   max-height: 24rem;
