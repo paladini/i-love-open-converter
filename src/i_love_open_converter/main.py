@@ -74,6 +74,11 @@ from .pdf_ops import (
     validate_redactions,
 )
 from .pdf_signatures import MAX_PKCS12_BYTES
+from .pdf_text_edit import (
+    PdfTextEditError,
+    inspect_pdf_text_page,
+    validate_pdf_text_edit_options,
+)
 from .psd_ops import InvalidPsdError, inspect_psd
 from .raw_ops import MAX_RAW_INPUT_BYTES, RAW_EXTENSIONS
 from .scan_ops import (
@@ -189,6 +194,7 @@ SUPPORTED_OPERATIONS = frozenset(
         "pdf.organize",
         "pdf.crop",
         "pdf.edit",
+        "pdf.edit_text",
         "pdf.sign",
         "pdf.sign_certificate",
         "pdf.verify_signature",
@@ -839,6 +845,65 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await form.close()
 
+    @app.post("/api/pdf/text-runs")
+    async def pdf_text_runs(request: Request):
+        form = await parse_limited_upload_form(request, settings)
+        try:
+            files = form.getlist("files")
+            page_value = form.get("page", "1")
+            if (
+                len(files) != 1
+                or not isinstance(files[0], UploadFile)
+                or not isinstance(page_value, str)
+                or not page_value.isascii()
+                or not page_value.isdecimal()
+                or len(page_value) > 9
+                or int(page_value) < 1
+            ):
+                raise HTTPException(status_code=422, detail={"error": {"code": "invalid_options"}})
+            with tempfile.TemporaryDirectory(dir=settings.data_dir) as directory:
+                path = Path(directory) / "input.pdf"
+                with path.open("wb") as target:
+                    await run_in_threadpool(shutil.copyfileobj, files[0].file, target)
+                try:
+
+                    def inspect_page() -> dict[str, Any]:
+                        with _open_pdf(path) as document:
+                            page_number = int(page_value)
+                            if page_number > document.page_count:
+                                raise HTTPException(
+                                    status_code=422,
+                                    detail={"error": {"code": "invalid_options"}},
+                                )
+                            result = inspect_pdf_text_page(document, page_number)
+                            page = document[page_number - 1]
+                            scale = min(1.0, 1000 / max(page.rect.width, page.rect.height))
+                            pixmap = page.get_pixmap(
+                                matrix=pymupdf.Matrix(scale, scale), alpha=False
+                            )
+                            result.update(
+                                {
+                                    "page": page_number,
+                                    "page_count": document.page_count,
+                                    "page_size": [page.rect.width, page.rect.height],
+                                    "preview": base64.b64encode(pixmap.tobytes("png")).decode(
+                                        "ascii"
+                                    ),
+                                }
+                            )
+                            return result
+
+                    result = await run_in_threadpool(inspect_page)
+                except PdfPasswordError as exc:
+                    raise _pdf_password_http_error(exc, files[0].filename, 0) from None
+                except (InvalidPdfError, RuntimeError, ValueError, ZeroDivisionError) as exc:
+                    raise HTTPException(
+                        status_code=422, detail={"error": {"code": "invalid_file"}}
+                    ) from exc
+            return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        finally:
+            await form.close()
+
     @app.post("/api/pdf/thumbnails")
     async def pdf_thumbnails(request: Request) -> dict[str, Any]:
         form = await parse_limited_upload_form(request, settings)
@@ -1374,6 +1439,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "pdf.summary",
             "pdf.translate",
             "pdf.verify_signature",
+            "pdf.edit_text",
         }
         if (
             (
@@ -2278,6 +2344,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         }
                     },
                 )
+        if operation == "pdf.edit_text":
+            language = parsed_options.get("language", "pt-BR")
+            if (
+                len(files) != 1
+                or Path(safe_filename(files[0].filename or "document.pdf")).suffix.lower() != ".pdf"
+                or not isinstance(language, str)
+                or language not in {"pt-BR", "en"}
+                or set(parsed_options) - {"changes", "language"}
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_options",
+                            "message": "Selecione um PDF e alterações válidas.",
+                        }
+                    },
+                )
+            try:
+                changes = validate_pdf_text_edit_options(
+                    {"changes": parsed_options.get("changes"), "language": language}, None
+                )
+            except PdfTextEditError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_options",
+                            "message": "Alterações de texto inválidas.",
+                        }
+                    },
+                ) from exc
+            validated_options = {"changes": changes, "language": language}
         if operation == "image.compress" or (
             operation in image_operations
             and operation not in {"image.from_heic", "image.from_raw"}
@@ -2684,6 +2783,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     }
                                 },
                             ) from exc
+                    if operation == "pdf.edit_text":
+                        try:
+                            validated_options["changes"] = validate_pdf_text_edit_options(
+                                validated_options, page_count
+                            )
+                        except PdfTextEditError as exc:
+                            raise HTTPException(
+                                status_code=422,
+                                detail={
+                                    "error": {
+                                        "code": "invalid_options",
+                                        "message": "Uma página selecionada não existe.",
+                                    }
+                                },
+                            ) from exc
                 elif operation == "image.from_svg":
                     try:
                         width, height = inspect_svg(destination)
@@ -3052,6 +3166,73 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             report_path,
             filename="signature-report.json",
             media_type="application/json",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/jobs/{job_id}/preview")
+    async def pdf_edit_job_preview(job_id: str, page: int = 1) -> Response:
+        try:
+            normalized_id = str(UUID(job_id))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Resultado não encontrado."}},
+            ) from exc
+        job = get_job(settings.database_path, normalized_id)
+        if job is None or job["operation"] != "pdf.edit_text":
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Resultado não encontrado."}},
+            )
+        if job["state"] != "succeeded":
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "error": {
+                        "code": "job_not_ready",
+                        "message": "O resultado ainda está sendo preparado.",
+                    }
+                },
+            )
+        outputs = [item for item in job["artifacts"] if item["role"] == "output"]
+        if len(outputs) != 1 or Path(outputs[0]["name"]).suffix.lower() != ".pdf":
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Resultado não encontrado."}},
+            )
+        job_dir = (settings.jobs_dir / normalized_id).resolve()
+        output_dir = (job_dir / "output").resolve()
+        path = (settings.data_dir / outputs[0]["relative_path"]).resolve()
+        if (
+            not job_dir.is_relative_to(settings.jobs_dir.resolve())
+            or not output_dir.is_relative_to(job_dir)
+            or not path.is_relative_to(output_dir)
+            or not path.is_file()
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "job_not_found", "message": "Resultado não encontrado."}},
+            )
+        try:
+
+            def render_page() -> bytes:
+                with _open_pdf(path) as document:
+                    if not 1 <= page <= document.page_count:
+                        raise ValueError("invalid_page")
+                    selected = document[page - 1]
+                    scale = min(1.0, 1000 / max(selected.rect.width, selected.rect.height))
+                    return selected.get_pixmap(
+                        matrix=pymupdf.Matrix(scale, scale), alpha=False
+                    ).tobytes("png")
+
+            preview = await run_in_threadpool(render_page)
+        except (InvalidPdfError, RuntimeError, ValueError, ZeroDivisionError) as exc:
+            raise HTTPException(
+                status_code=422, detail={"error": {"code": "invalid_options"}}
+            ) from exc
+        return Response(
+            content=preview,
+            media_type="image/png",
             headers={"Cache-Control": "no-store"},
         )
 

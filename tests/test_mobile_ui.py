@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import base64
 import json
+import re
 import socket
 import threading
 import time
@@ -1009,6 +1011,193 @@ def test_certificate_upload_api_errors_use_the_selected_language(settings):
                 "Use a PDF and a PKCS#12 certificate (.p12 or .pfx)."
             )
         finally:
+            browser.close()
+
+
+def test_existing_text_editor_supports_mobile_selection_queue_and_output_review(settings):
+    image_buffer = BytesIO()
+    Image.new("RGB", (320, 220), "white").save(image_buffer, format="PNG")
+    preview_png = image_buffer.getvalue()
+    preview_base64 = base64.b64encode(preview_png).decode("ascii")
+    runs_by_page = {
+        1: [
+            {
+                "index": 0,
+                "text": "Replace 1",
+                "rectangle": [0.12, 0.2, 0.48, 0.3],
+                "can_delete": True,
+                "can_replace": True,
+                "reason": None,
+            }
+        ],
+        2: [
+            {
+                "index": 0,
+                "text": "Replace 2",
+                "rectangle": [0.12, 0.2, 0.48, 0.3],
+                "can_delete": True,
+                "can_replace": True,
+                "reason": None,
+            }
+        ],
+        3: [
+            {
+                "index": 0,
+                "text": "Hidden signature",
+                "rectangle": [0.12, 0.2, 0.48, 0.3],
+                "can_delete": False,
+                "can_replace": False,
+                "reason": "signature_state_unknown",
+            }
+        ],
+    }
+
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 360, "height": 900})
+        page = context.new_page()
+        page.add_init_script(
+            """window.deferNextTextRuns = false; window.releaseTextRuns = null;
+            const nativeFetch = window.fetch.bind(window);
+            window.fetch = async (resource, options) => {
+              const url = typeof resource === 'string' ? resource : resource.url;
+              if (url.endsWith('/api/pdf/text-runs') && window.deferNextTextRuns) {
+                window.deferNextTextRuns = false;
+                await new Promise(resolve => { window.releaseTextRuns = resolve; });
+              }
+              return nativeFetch(resource, options);
+            };"""
+        )
+
+        def stub_pdf_inspection(route):
+            if route.request.url.endswith("/pages"):
+                route.fulfill(status=200, json={"page_count": 3})
+            else:
+                route.fulfill(status=200, body=preview_png, headers={"Content-Type": "image/png"})
+
+        def selected_page(route):
+            match = re.search(r'name="page"\r\n\r\n(\d+)', route.request.post_data or "")
+            assert match
+            return int(match.group(1))
+
+        def stub_text_runs(route):
+            page_number = selected_page(route)
+            route.fulfill(
+                status=200,
+                json={
+                    "status": "unsupported" if page_number == 3 else "editable",
+                    "reason": "signature_state_unknown" if page_number == 3 else None,
+                    "page": page_number,
+                    "page_count": 3,
+                    "page_size": [320, 220],
+                    "preview": preview_base64,
+                    "runs": runs_by_page[page_number],
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+        def stub_job_api(route):
+            request = route.request
+            if request.method == "POST":
+                body = request.post_data or ""
+                assert "pdf.edit_text" in body
+                assert "rectangle" not in body
+                route.fulfill(
+                    status=202,
+                    json={"job_id": "text-review", "status_url": "/api/jobs/text-review"},
+                )
+            elif "/preview?" in request.url:
+                route.fulfill(status=200, body=preview_png, headers={"Content-Type": "image/png"})
+            elif request.url.endswith("/download"):
+                route.fulfill(
+                    status=200,
+                    body=b"%PDF-mock",
+                    headers={"Content-Type": "application/pdf"},
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    json={"state": "succeeded", "download_url": "/api/jobs/text-review/download"},
+                )
+
+        try:
+            page.route("**/api/pdf/pages", stub_pdf_inspection)
+            page.route("**/api/pdf/preview", stub_pdf_inspection)
+            page.route("**/api/pdf/text-runs", stub_text_runs)
+            page.route("**/api/jobs**", stub_job_api)
+            page.goto(f"{base_url}/tools/pdf-edit", wait_until="networkidle")
+            page.locator("#file").set_input_files(
+                {"name": "source.pdf", "mimeType": "application/pdf", "buffer": b"pdf"}
+            )
+            expect(page.locator("#editor")).to_be_visible()
+            page.locator("#mode-existing-text").click()
+            expect(page.locator("#text-run-list")).to_contain_text("Replace 1")
+            page.locator("#text-run-list button").first.click()
+            page.locator("#replacement-text").fill("Changed")
+            page.locator("#queue-replacement").click()
+            expect(page.locator("#pending-text-edits li")).to_have_count(1)
+            page.evaluate("window.deferNextTextRuns = true")
+            page.locator("#next").click()
+            expect(page.locator("#text-run-list button")).to_have_count(0)
+            expect(page.locator("#queue-replacement")).to_be_disabled()
+            expect(page.locator("#queue-removal")).to_be_disabled()
+            assert page.evaluate("window.releaseTextRuns !== null") is True
+            page.evaluate("window.releaseTextRuns()")
+            expect(page.locator("#text-run-list")).to_contain_text("Replace 2")
+            page.locator("#text-run-list button").first.click()
+            page.locator("#queue-removal").click()
+            expect(page.locator("#pending-text-edits li")).to_have_count(2)
+            page.locator("#next").click()
+            expect(page.locator("#text-edit-message")).to_contain_text(
+                "The PDF signature state could not be confirmed"
+            )
+            expect(page.locator("#text-run-list button").first).to_be_disabled()
+            page.locator("#language").select_option("pt-BR")
+            expect(page.locator("#text-edit-message")).to_contain_text(
+                "Não foi possível confirmar se este PDF contém assinaturas digitais"
+            )
+            page.locator("#language").select_option("en")
+            page.locator("#previous").click()
+            page.evaluate("window.deferNextTextRuns = true")
+            page.locator("#mode-add-content").click()
+            page.locator("#mode-existing-text").click()
+            assert page.evaluate("window.releaseTextRuns !== null") is True
+            page.locator("#mode-add-content").click()
+            expect(page.locator("#text-run-overlay")).to_be_hidden()
+            assert page.locator(".text-run-hitbox").count() == 0
+            page.evaluate("window.releaseTextRuns()")
+            page.evaluate(
+                """const language = document.querySelector('#language');
+                language.value = 'pt-BR';
+                language.dispatchEvent(new Event('change'));"""
+            )
+            expect(page.locator("#text-run-overlay")).to_be_hidden()
+            assert page.locator(".text-run-hitbox").count() == 0
+            page.evaluate(
+                """const language = document.querySelector('#language');
+                language.value = 'en';
+                language.dispatchEvent(new Event('change'));"""
+            )
+            page.locator("#mode-existing-text").click()
+            expect(page.locator("#text-run-list")).to_contain_text("Replace 2")
+            page.locator("#apply-text-edits").click()
+            expect(page.locator("#review-text")).to_contain_text("Review each changed page")
+            expect(page.locator("#download")).to_be_hidden()
+            page.locator("#language").select_option("pt-BR")
+            expect(page.locator("#review-text")).to_contain_text(
+                "Revise cada página alterada antes de baixar"
+            )
+            expect(page.locator("#text-run-overlay")).to_be_hidden()
+            assert page.locator(".text-run-hitbox").count() == 0
+            page.locator("#next").click()
+            expect(page.locator("#review-text")).to_contain_text(
+                "Todas as páginas alteradas estão prontas"
+            )
+            expect(page.locator("#download")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            assert page.locator("#kind").count() == 1
+        finally:
+            context.close()
             browser.close()
 
 

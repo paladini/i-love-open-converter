@@ -33,7 +33,7 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 
 ## Features
 
-- **PDF:** compress and rotate batches, visually select and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), edit, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
+- **PDF:** compress and rotate batches, visually select, reorder, and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), add content, edit selectable text, sign with a PKCS#12 certificate, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
 - **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. The full image fits without cropping; a forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
 - **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
 - **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
@@ -55,7 +55,7 @@ Supported formats depend on the selected tool. Processing stays on your server; 
 | PSD (.psd) | Convert flattened image locally | JPEG, PNG, or WebP |
 | HEIC, HEIF, HIF | Convert one static image locally | JPEG |
 | Camera RAW (.3fr, .ari, .arw, .bay, .cap, .cr2, .cr3, .crw, .dcr, .dcs, .dng, .drf, .eip, .erf, .fff, .gpr, .iiq, .k25, .kdc, .mdc, .mef, .mos, .mrw, .nef, .nrw, .orf, .pef, .ptx, .raf, .raw, .rw2, .rwl, .sr2, .srf, .srw) | Develop locally; camera support varies | JPEG; up to 100 MiB per file |
-| Unencrypted PDF; password-protected PDF for merge, split, or organize | Merge, split, organize (enter a password for each protected file); edit, secure, OCR, translate, repair, compare and redact require unencrypted input | PDF |
+| Unencrypted PDF; password-protected PDF for merge, split, or organize | Merge, split, organize (enter a password for each protected file); add content or edit selectable text, secure, OCR, translate, repair, compare and redact require unencrypted input | PDF |
 | PDF with selectable text | Convert to editable Office documents | DOCX, PPTX, or XLSX |
 | Scanned PDF (up to 20 pages) | Optional local OCR for Word, Excel, Markdown, summary, or translation | DOCX, XLSX, ZIP, TXT, or PDF; OCR accuracy varies |
 | PDF | Export to Markdown or extract embedded images | ZIP archive |

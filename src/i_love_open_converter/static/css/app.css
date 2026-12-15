@@ -2839,6 +2839,122 @@ fieldset.option-grid legend {
   overflow: hidden;
   line-height: 1.2;
   pointer-events: none;
+  z-index: 1;
+}
+
+.edit-modes,
+.text-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.edit-modes button[aria-pressed="true"] {
+  border-color: var(--pdf-accent);
+  color: var(--pdf-accent);
+  box-shadow: inset 0 0 0 1px var(--pdf-accent);
+}
+
+.text-run-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.text-run-hitbox {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 3px;
+  min-height: 3px;
+  padding: 0;
+  border: 1px solid rgb(37 99 235 / 0.55);
+  border-radius: 2px;
+  background: rgb(37 99 235 / 0.08);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.text-run-hitbox:hover,
+.text-run-hitbox.selected,
+.text-run-hitbox:focus-visible {
+  border: 2px solid #2563eb;
+  background: rgb(37 99 235 / 0.2);
+  outline: 2px solid rgb(37 99 235 / 0.3);
+  outline-offset: 1px;
+}
+
+.text-run-hitbox:disabled {
+  border-color: rgb(127 29 29 / 0.45);
+  background: rgb(127 29 29 / 0.04);
+  cursor: not-allowed;
+}
+
+.text-run-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 8px;
+  max-height: 18rem;
+  margin: 12px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.text-run-item {
+  min-width: 0;
+}
+
+.text-run-choice {
+  width: 100%;
+  min-height: 42px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.text-run-choice.selected {
+  border-color: var(--pdf-accent);
+  color: var(--pdf-accent);
+}
+
+.selected-text-panel,
+.pending-text-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.selected-text-panel label {
+  display: grid;
+  gap: 6px;
+  max-width: 36rem;
+  font-weight: 700;
+}
+
+#pending-text-edits {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+#pending-text-edits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+#review-text {
+  margin-top: 12px;
+  font-weight: 700;
 }
 
 #edit-preview-image {
