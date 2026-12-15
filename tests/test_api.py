@@ -1536,8 +1536,9 @@ def test_pdf_markup_tools_open_with_upload_first_screens(settings):
     with TestClient(create_app(settings)) as client:
         watermark = client.get("/tools/pdf-watermark")
         numbers = client.get("/tools/pdf-page-numbers")
+        script = client.get("/static/js/pdf-tool.js")
 
-    assert watermark.status_code == numbers.status_code == 200
+    assert watermark.status_code == numbers.status_code == script.status_code == 200
     for response in (watermark, numbers):
         assert 'id="upload-step"' in response.text
         assert 'id="options-step" class="pdf-options" hidden' in response.text
@@ -1545,6 +1546,15 @@ def test_pdf_markup_tools_open_with_upload_first_screens(settings):
         assert 'data-pt="Remover arquivo"' in response.text
     assert "Inserir marca d'água em um PDF" in watermark.text
     assert "Inserir números de páginas a um PDF" in numbers.text
+    assert 'id="page-selection"' in numbers.text
+    assert 'value="range" data-pt="Intervalo de páginas"' in numbers.text
+    assert 'id="range-start"' in numbers.text
+    assert 'id="range-end"' in numbers.text
+    assert 'id="skip-first"' in numbers.text
+    assert 'id="facing-pages" type="checkbox"' in numbers.text
+    assert 'page_range_out_of_bounds: "pageRangeOutOfBounds"' in script.text
+    assert "A seleção excede o PDF" in script.text
+    assert "The selection exceeds this {pages}-page PDF" in script.text
 
 
 def test_pdf_ocr_page_and_catalog_card_are_available_in_two_languages(settings):
@@ -2444,6 +2454,138 @@ def test_pdf_page_number_formats_and_ptbr_translation(settings, pdf_bytes):
 
 
 @pytest.mark.parametrize(
+    ("selection", "expected_numbers"),
+    [
+        ({"page_selection": "range", "range_start": 2, "range_end": 2, "start": 7}, [None, "7"]),
+        ({"page_selection": "skip_first", "skip_first": 1, "start": 9}, [None, "9"]),
+        ({"start": 4}, ["4", "5"]),
+    ],
+)
+def test_pdf_page_number_selection_and_printed_sequence(
+    settings, pdf_bytes, selection, expected_numbers
+):
+    options = {
+        **selection,
+        "position": "bottom_center",
+        "format": "number",
+        "font": "helv",
+        "font_size": 12,
+        "color": "#000000",
+        "language": "en",
+    }
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": json.dumps(options)},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+
+    with pymupdf.open(stream=result.content, filetype="pdf") as document:
+        assert document.page_count == 2
+        for page, expected in zip(document, expected_numbers, strict=True):
+            spans = [
+                span["text"].strip()
+                for block in page.get_text("dict")["blocks"]
+                for line in block.get("lines", [])
+                for span in line["spans"]
+            ]
+            if expected is None:
+                assert "7" not in spans and "9" not in spans
+            else:
+                assert expected in spans
+
+
+def test_pdf_page_numbers_alternate_positions_on_facing_pages(settings, pdf_bytes):
+    options = {
+        "position": "bottom_center",
+        "format": "number_total",
+        "start": 30,
+        "font": "helv",
+        "font_size": 12,
+        "color": "#000000",
+        "language": "en",
+        "facing_pages": True,
+    }
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": json.dumps(options)},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+
+    with pymupdf.open(stream=result.content, filetype="pdf") as document:
+        spans = []
+        for page in document:
+            spans.append(
+                next(
+                    span
+                    for block in page.get_text("dict")["blocks"]
+                    for line in block.get("lines", [])
+                    for span in line["spans"]
+                    if span["text"].strip() in {"30 / 2", "31 / 2"}
+                )
+            )
+        assert spans[0]["text"].strip() == "30 / 2"
+        assert spans[1]["text"].strip() == "31 / 2"
+        assert sum(spans[0]["bbox"][::2]) / 2 > document[0].rect.width / 2
+        assert sum(spans[1]["bbox"][::2]) / 2 < document[1].rect.width / 2
+
+
+@pytest.mark.parametrize(
+    ("options", "expected_code"),
+    [
+        ({"page_selection": "range", "range_start": 2, "range_end": 1}, "invalid_page_range"),
+        ({"page_selection": "range", "range_start": "²", "range_end": 2}, "invalid_page_range"),
+        (
+            {"page_selection": "range", "range_start": 1, "range_end": "9" * 5000},
+            "invalid_page_range",
+        ),
+        ({"page_selection": "range", "range_start": 1, "range_end": 3}, "page_range_out_of_bounds"),
+        ({"page_selection": "skip_first", "skip_first": 2}, "page_range_out_of_bounds"),
+        ({"page_selection": "skip_first", "skip_first": "²"}, "invalid_page_selection"),
+        ({"page_selection": "all", "facing_pages": "true"}, "invalid_page_selection"),
+    ],
+)
+def test_pdf_page_numbers_reject_invalid_or_out_of_bounds_selection(
+    settings, pdf_bytes, options, expected_code
+):
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": json.dumps(options)},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == expected_code
+    if expected_code == "page_range_out_of_bounds":
+        assert response.json()["error"]["page_count"] == 2
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+def test_pdf_page_numbers_rejects_json_integer_beyond_parser_limit(settings, pdf_bytes):
+    options = '{"page_selection":"range","range_start":1,"range_end":' + "9" * 5000 + "}"
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={"operation": "pdf.page_numbers", "options": options},
+            files={"files": ("document.pdf", pdf_bytes, "application/pdf")},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_options"
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
     "operation,options",
     [
         ("pdf.watermark", {"kind": "text", "text": "   "}),
@@ -2455,6 +2597,11 @@ def test_pdf_page_number_formats_and_ptbr_translation(settings, pdf_bytes):
         ("pdf.page_numbers", {"position": "middle", "format": "number"}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "unknown"}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "start": 0}),
+        ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "start": "²"}),
+        (
+            "pdf.page_numbers",
+            {"position": "bottom_center", "format": "number", "font_size": "9" * 5000},
+        ),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "font": "comic"}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "font_size": 49}),
         ("pdf.page_numbers", {"position": "bottom_center", "format": "number", "language": "fr"}),

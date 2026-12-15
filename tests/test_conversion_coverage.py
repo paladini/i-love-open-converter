@@ -286,6 +286,11 @@ FORM_OPTION_OPERATIONS = {
     ("pdf-tool.html", "opacity"): {"pdf.watermark"},
     ("pdf-tool.html", "number-format"): {"pdf.page_numbers"},
     ("pdf-tool.html", "start"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "page-selection"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "range-start"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "range-end"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "skip-first"): {"pdf.page_numbers"},
+    ("pdf-tool.html", "facing-pages"): {"pdf.page_numbers"},
     ("pdf-translate.html", "direction"): {"pdf.translate"},
 }
 

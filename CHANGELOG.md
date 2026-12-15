@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Added
+
+- **PDF page numbers:** choose all pages, an inclusive page range, or skip initial pages; optionally alternate odd and even page placement for facing-page layouts.
+
 ## [1.4.1] - 2026-12-14
 
 ### Fixed

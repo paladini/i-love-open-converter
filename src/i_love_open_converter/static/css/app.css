@@ -2426,6 +2426,28 @@ fieldset.option-grid legend {
   grid-column: 1 / -1;
 }
 
+.option-grid .page-number-checkbox {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.page-number-checkbox input {
+  width: 18px;
+  min-height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--pdf-accent);
+}
+
+.page-number-checkbox small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .option-grid input:not([type="checkbox"]):not([type="radio"]),
 .option-grid select,
 .image-upload-option input,

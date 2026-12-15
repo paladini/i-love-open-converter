@@ -4,6 +4,9 @@ const tool = root.dataset.tool;
 const isWatermark = tool === "watermark";
 const form = document.querySelector("#pdf-tool-form");
 const pdfInput = document.querySelector("#pdf-file");
+const pageSelection = document.querySelector("#page-selection");
+const pageRangeOptions = document.querySelector("#page-range-options");
+const skipFirstOption = document.querySelector("#skip-first-option");
 const imageInput = document.querySelector("#watermark-image");
 const uploadStep = document.querySelector("#upload-step");
 const optionsStep = document.querySelector("#options-step");
@@ -21,6 +24,16 @@ const strings = {
   "pt-BR": {continue:"Continuar",upload:"Selecionar arquivo PDF",drag:"ou arraste o arquivo PDF até aqui",text:"Texto",image:"Imagem",change:"Trocar arquivo",submitWatermark:"Adicionar marca d’água",submitNumbers:"Numerar páginas",queued:"Na fila…",processing:"Processando seu PDF…",done:"Seu PDF está pronto.",download:"Baixar PDF",selectImage:"Selecione uma imagem para a marca d’água.",invalid:"Não foi possível processar o arquivo.",failed:"O processamento falhou. Confira o arquivo e tente novamente.",fileType:"PDF · até {size} MB",mode:"Tipo de marca d’água",imageName:"Imagem selecionada: {name}",language:"Idioma",local:"Seus arquivos são processados no servidor que você controla.",allTools:"Todas as ferramentas",pageFormat:"Página 1 de total", bottomCenter:"Inferior central",bottomLeft:"Inferior esquerdo",bottomRight:"Inferior direito",topLeft:"Superior esquerdo",topCenter:"Superior central",topRight:"Superior direito",center:"Centro",centerLeft:"Centro esquerdo",centerRight:"Centro direito",top:"Superior",bottom:"Inferior",left:"esquerdo",right:"direito",centerPos:"central",opacity:"Opacidade",position:"Posição",format:"Formato",start:"Número inicial",font:"Fonte",size:"Tamanho",color:"Cor",watermarkText:"Texto da marca d’água",watermarkImage:"Imagem da marca d’água (PNG, JPG ou WebP)"},
   en: {continue:"Continue",upload:"Select PDF file",drag:"or drop the PDF file here",text:"Text",image:"Image",change:"Change file",submitWatermark:"Add watermark",submitNumbers:"Add page numbers",queued:"Queued…",processing:"Processing your PDF…",done:"Your PDF is ready.",download:"Download PDF",selectImage:"Choose an image for the watermark.",invalid:"The file could not be processed.",failed:"Processing failed. Check the file and try again.",fileType:"PDF · up to {size} MB",mode:"Watermark type",imageName:"Selected image: {name}",language:"Language",local:"Your files are processed on the server you control.",allTools:"All tools",pageFormat:"Page 1 of total",bottomCenter:"Bottom center",bottomLeft:"Bottom left",bottomRight:"Bottom right",topLeft:"Top left",topCenter:"Top center",topRight:"Top right",center:"Center",centerLeft:"Center left",centerRight:"Center right",top:"Top",bottom:"Bottom",left:"left",right:"right",centerPos:"center",opacity:"Opacity",position:"Position",format:"Format",start:"Starting number",font:"Font",size:"Size",color:"Color",watermarkText:"Watermark text",watermarkImage:"Watermark image (PNG, JPG, or WebP)"},
 };
+Object.assign(strings["pt-BR"], {
+  pageRangeInvalid:"Informe um intervalo válido, com a última página igual ou posterior à primeira.",
+  invalidPageSelection:"Escolha uma seleção de páginas válida.",
+  pageRangeOutOfBounds:"A seleção excede o PDF, que tem {pages} páginas. Ajuste o intervalo ou a quantidade a pular.",
+});
+Object.assign(strings.en, {
+  pageRangeInvalid:"Enter a valid range whose last page is the same as or after the first page.",
+  invalidPageSelection:"Choose a valid page selection.",
+  pageRangeOutOfBounds:"The selection exceeds this {pages}-page PDF. Adjust the range or number of pages to skip.",
+});
 let lang = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
 function t(key) { return strings[lang][key] || key; }
 function localize() {
@@ -54,6 +67,15 @@ function localize() {
 language.value = lang;
 language.addEventListener("change", () => { lang = language.value; localStorage.setItem("i-love-open-converter-language", lang); localize(); });
 localize();
+function updatePageSelectionControls() {
+  if (!pageSelection) return;
+  pageRangeOptions.hidden = pageSelection.value !== "range";
+  skipFirstOption.hidden = pageSelection.value !== "skip_first";
+}
+if (pageSelection) {
+  pageSelection.addEventListener("change", updatePageSelectionControls);
+  updatePageSelectionControls();
+}
 pdfInput.addEventListener("change", () => {
   const file = pdfInput.files[0];
   continueButton.disabled = !file;
@@ -192,7 +214,10 @@ function makeOptions() {
     }
     return options;
   }
-  return {position:document.querySelector("#position").value,format:document.querySelector("#number-format").value,start:Number(document.querySelector("#start").value),font:document.querySelector("#font").value,font_size:Number(document.querySelector("#font-size").value),color:document.querySelector("#color").value,language:lang};
+  const options = {position:document.querySelector("#position").value,format:document.querySelector("#number-format").value,start:Number(document.querySelector("#start").value),font:document.querySelector("#font").value,font_size:Number(document.querySelector("#font-size").value),color:document.querySelector("#color").value,language:lang,page_selection:pageSelection.value,facing_pages:document.querySelector("#facing-pages").checked};
+  if (pageSelection.value === "range") Object.assign(options, {range_start:Number(document.querySelector("#range-start").value),range_end:Number(document.querySelector("#range-end").value)});
+  if (pageSelection.value === "skip_first") options.skip_first = Number(document.querySelector("#skip-first").value);
+  return options;
 }
 async function poll(url) {
   try {
@@ -229,7 +254,21 @@ form.addEventListener("submit", async (event) => {
   try {
     const response = await fetch("/api/jobs", {method:"POST",body});
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error?.code || "failed");
+    if (!response.ok) {
+      const code = payload.error?.code || "failed";
+      if (["invalid_page_range", "invalid_page_selection", "page_range_out_of_bounds"].includes(code)) {
+        const messageKey = {
+          invalid_page_range: "pageRangeInvalid",
+          invalid_page_selection: "invalidPageSelection",
+          page_range_out_of_bounds: "pageRangeOutOfBounds",
+        }[code];
+        error.textContent = t(messageKey).replace("{pages}", String(payload.error?.page_count || "?"));
+        error.hidden = false;
+        status.hidden = true;
+        return;
+      }
+      throw new Error(code);
+    }
     await poll(payload.status_url);
     timer = setInterval(() => poll(payload.status_url), 800);
   } catch {

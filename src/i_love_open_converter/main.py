@@ -333,6 +333,16 @@ def _parse_watermark_placement(parsed_options: dict[str, Any]) -> dict[str, floa
     return extra
 
 
+def _parse_integer_option(value: Any, minimum: int, maximum: int) -> int | None:
+    if type(value) is int:
+        parsed = value
+    elif isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 9:
+        parsed = int(value)
+    else:
+        return None
+    return parsed if minimum <= parsed <= maximum else None
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -830,7 +840,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         try:
             parsed_options: Any = json.loads(options)
-        except json.JSONDecodeError as exc:
+        except ValueError as exc:
             raise HTTPException(
                 status_code=422,
                 detail={
@@ -1451,9 +1461,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if operation == "pdf.page_numbers":
             position = parsed_options.get("position", "bottom_center")
             format_name = parsed_options.get("format", "number")
-            start = parsed_options.get("start", 1)
+            start = _parse_integer_option(parsed_options.get("start", 1), 1, 999999)
             font = parsed_options.get("font", "helv")
-            font_size = parsed_options.get("font_size", 12)
+            font_size = _parse_integer_option(parsed_options.get("font_size", 12), 8, 48)
             color = parsed_options.get("color", "#000000")
             language = parsed_options.get("language", "pt-BR")
             if position not in {
@@ -1473,7 +1483,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Formato inválido."}},
                 )
-            if isinstance(start, bool) or not str(start).isdigit() or not 1 <= int(start) <= 999999:
+            if start is None:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1485,11 +1495,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Fonte inválida."}},
                 )
-            if (
-                isinstance(font_size, bool)
-                or not str(font_size).isdigit()
-                or not 8 <= int(font_size) <= 48
-            ):
+            if font_size is None:
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1509,15 +1515,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=422,
                     detail={"error": {"code": "invalid_options", "message": "Idioma inválido."}},
                 )
+            page_selection = parsed_options.get("page_selection", "all")
+            facing_pages = parsed_options.get("facing_pages", False)
+            if not isinstance(page_selection, str) or page_selection not in {
+                "all",
+                "range",
+                "skip_first",
+            }:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_page_selection",
+                            "message": "Seleção de páginas inválida.",
+                        }
+                    },
+                )
+            if type(facing_pages) is not bool:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "invalid_page_selection",
+                            "message": "A opção de páginas espelhadas é inválida.",
+                        }
+                    },
+                )
             validated_options.update(
                 position=position,
                 format=format_name,
-                start=int(start),
+                start=start,
                 font=font,
-                font_size=int(font_size),
+                font_size=font_size,
                 color=color,
                 language=language,
+                page_selection=page_selection,
+                facing_pages=facing_pages,
             )
+            if page_selection == "range":
+                range_start = _parse_integer_option(parsed_options.get("range_start"), 1, 999999)
+                range_end = _parse_integer_option(parsed_options.get("range_end"), 1, 999999)
+                if range_start is None or range_end is None or range_end < range_start:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "invalid_page_range",
+                                "message": "Informe um intervalo válido de páginas do PDF.",
+                            }
+                        },
+                    )
+                validated_options.update(range_start=range_start, range_end=range_end)
+            elif page_selection == "skip_first":
+                skip_first = _parse_integer_option(parsed_options.get("skip_first"), 1, 999998)
+                if skip_first is None:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "invalid_page_selection",
+                                "message": "Informe quantas páginas iniciais deseja pular.",
+                            }
+                        },
+                    )
+                validated_options["skip_first"] = skip_first
         output_format = "PNG"
         if operation in image_operations:
             default_format = (
@@ -2330,6 +2391,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "size_bytes": file_size,
                     }
                 )
+            if operation == "pdf.page_numbers":
+                page_count = pdf_page_counts[0]
+                exceeds_document = (
+                    validated_options["page_selection"] == "range"
+                    and validated_options["range_end"] > page_count
+                ) or (
+                    validated_options["page_selection"] == "skip_first"
+                    and validated_options["skip_first"] >= page_count
+                )
+                if exceeds_document:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "error": {
+                                "code": "page_range_out_of_bounds",
+                                "message": (
+                                    f"A seleção excede o PDF, que tem {page_count} páginas. "
+                                    f"Escolha páginas entre 1 e {page_count}."
+                                ),
+                                "page_count": page_count,
+                            }
+                        },
+                    )
             if operation == "pdf.organize" and any(
                 file_number > len(pdf_page_counts) or page > pdf_page_counts[file_number - 1]
                 for file_number, page in validated_options["pages"]
