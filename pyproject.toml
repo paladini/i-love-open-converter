@@ -25,7 +25,7 @@ dependencies = [
   "lxml==6.2.1",
   "ctranslate2==4.9.2",
   "sentencepiece==0.2.3",
-  "psd-tools[composite]==1.27.0",
+  "psd-tools[composite]==1.28.0",
   "rawpy==0.28.0",
   "pyhanko==0.38.2",
   "cryptography==51.0.1",
