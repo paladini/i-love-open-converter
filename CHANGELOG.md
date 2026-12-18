@@ -8,6 +8,10 @@ This changelog records user-facing changes included in each release.
 
 - Bind the unauthenticated Compose web port to host loopback by default, with an explicit address setting for trusted LAN or proxy access.
 
+### Changed
+
+- Show worker availability in Compose health and the browser, explain queued jobs during worker downtime, and keep web/database health reporting separate.
+
 ## [1.5.0] - 2026-12-15
 
 ### Added

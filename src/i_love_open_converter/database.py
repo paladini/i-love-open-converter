@@ -7,6 +7,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+WORKER_HEARTBEAT_INTERVAL_SECONDS = 5
+WORKER_HEARTBEAT_TIMEOUT_SECONDS = 20
+
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
@@ -59,8 +62,45 @@ def initialize(database_path: Path) -> None:
                 size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0)
             );
             CREATE INDEX IF NOT EXISTS ix_job_artifacts_job ON job_artifacts(job_id, role);
+
+            CREATE TABLE IF NOT EXISTS worker_heartbeat (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                updated_at TEXT NOT NULL
+            );
             """
         )
+
+
+def record_worker_heartbeat(database_path: Path, *, now: datetime | None = None) -> None:
+    updated_at = (now or utc_now()).isoformat(timespec="microseconds")
+    with closing(connect(database_path)) as connection:
+        connection.execute(
+            """INSERT INTO worker_heartbeat (id, updated_at) VALUES (1, ?)
+               ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at""",
+            (updated_at,),
+        )
+        connection.commit()
+
+
+def worker_is_available(database_path: Path, *, now: datetime | None = None) -> bool:
+    try:
+        with closing(connect(database_path)) as connection:
+            row = connection.execute(
+                "SELECT updated_at FROM worker_heartbeat WHERE id = 1"
+            ).fetchone()
+    except sqlite3.Error:
+        return False
+    if row is None:
+        return False
+    try:
+        heartbeat_at = datetime.fromisoformat(row["updated_at"])
+        current_time = now or utc_now()
+        age = current_time - heartbeat_at
+    except TypeError, ValueError:
+        return False
+    if heartbeat_at.tzinfo is None:
+        return False
+    return timedelta(0) <= age <= timedelta(seconds=WORKER_HEARTBEAT_TIMEOUT_SECONDS)
 
 
 def create_job(

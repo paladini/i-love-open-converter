@@ -3,11 +3,13 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-import time
+import threading
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .config import Settings, get_settings
 from .database import (
+    WORKER_HEARTBEAT_INTERVAL_SECONDS,
     claim_next_job,
     delete_expired_jobs,
     find_expired_jobs,
@@ -15,6 +17,7 @@ from .database import (
     initialize,
     mark_failed,
     mark_succeeded,
+    record_worker_heartbeat,
     requeue_interrupted_jobs,
 )
 from .files import safe_filename, safe_stem
@@ -1061,6 +1064,49 @@ def recover_interrupted_jobs(settings: Settings) -> int:
     return requeue_interrupted_jobs(settings.database_path, requeued, settings.job_retention_hours)
 
 
+def _write_worker_heartbeats(
+    database_path: Path, stop_event: threading.Event, interval_seconds: float
+) -> None:
+    while not stop_event.is_set():
+        try:
+            record_worker_heartbeat(database_path)
+        except Exception:
+            logger.exception("Could not update worker heartbeat")
+        if stop_event.wait(timeout=interval_seconds):
+            break
+
+
+def start_worker_heartbeat(
+    database_path: Path, *, interval_seconds: float = WORKER_HEARTBEAT_INTERVAL_SECONDS
+) -> tuple[threading.Event, threading.Thread]:
+    stop_event = threading.Event()
+    thread = threading.Thread(
+        target=_write_worker_heartbeats,
+        args=(database_path, stop_event, interval_seconds),
+        name="worker-heartbeat",
+        daemon=True,
+    )
+    thread.start()
+    return stop_event, thread
+
+
+def run_worker(settings: Settings, *, stop_event: threading.Event | None = None) -> None:
+    shutdown = stop_event or threading.Event()
+    heartbeat_stop, heartbeat_thread = start_worker_heartbeat(
+        settings.database_path, interval_seconds=WORKER_HEARTBEAT_INTERVAL_SECONDS
+    )
+    try:
+        while not shutdown.is_set():
+            removed = cleanup_expired_jobs(settings)
+            if removed:
+                logger.info("Removed %s expired conversion jobs", removed)
+            if not process_one_job(settings):
+                shutdown.wait(timeout=settings.worker_poll_seconds)
+    finally:
+        heartbeat_stop.set()
+        heartbeat_thread.join(timeout=1)
+
+
 def main() -> None:
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
     settings = get_settings()
@@ -1071,12 +1117,7 @@ def main() -> None:
     if recovered:
         logger.info("Requeued %s interrupted conversion jobs", recovered)
     logger.info("Worker started; waiting for conversion jobs")
-    while True:
-        removed = cleanup_expired_jobs(settings)
-        if removed:
-            logger.info("Removed %s expired conversion jobs", removed)
-        if not process_one_job(settings):
-            time.sleep(settings.worker_poll_seconds)
+    run_worker(settings)
 
 
 if __name__ == "__main__":

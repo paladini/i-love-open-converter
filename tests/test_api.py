@@ -14,7 +14,11 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter.database import claim_next_job, get_job
+from i_love_open_converter.database import (
+    claim_next_job,
+    get_job,
+    record_worker_heartbeat,
+)
 from i_love_open_converter.main import create_app
 from i_love_open_converter.secret_broker import CredentialBrokerError
 from i_love_open_converter.worker import (
@@ -2390,6 +2394,34 @@ def test_pdf_ocr_no_text_failure_removes_partial_output(settings, pdf_bytes, mon
     assert not (settings.jobs_dir / submitted.json()["job_id"] / "output").exists()
 
 
+def test_worker_status_is_separate_and_queued_jobs_recover(settings, jpeg_bytes):
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/healthz").json() == {"status": "ok"}
+        assert client.get("/api/worker-status").json() == {"available": False}
+
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.convert", "options": '{"format":"PNG"}'},
+            files=_multipart("photo.jpg", jpeg_bytes),
+        )
+        assert submitted.status_code == 202
+        status_url = submitted.json()["status_url"]
+        record_worker_heartbeat(
+            settings.database_path,
+            now=datetime(2020, 1, 1, tzinfo=UTC),
+        )
+        queued = client.get(status_url).json()
+        assert queued["state"] == "queued"
+        assert queued["worker_available"] is False
+
+        record_worker_heartbeat(settings.database_path)
+        assert client.get("/api/worker-status").json() == {"available": True}
+        assert client.get(status_url).json()["worker_available"] is True
+
+        assert process_one_job(settings)
+        assert client.get(status_url).json()["state"] == "succeeded"
+
+
 def test_convert_job_moves_from_queued_to_downloadable(settings, jpeg_bytes):
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
@@ -2405,6 +2437,7 @@ def test_convert_job_moves_from_queued_to_downloadable(settings, jpeg_bytes):
         queued = client.get(payload["status_url"])
         assert queued.status_code == 200
         assert queued.json()["state"] == "queued"
+        assert queued.json()["worker_available"] is False
         not_ready = client.get(f"{payload['status_url']}/download")
         assert not_ready.status_code == 409
         assert not_ready.json()["error"]["code"] == "job_not_ready"
