@@ -13,9 +13,11 @@ def test_compose_web_bind_defaults_to_loopback_and_documents_opt_in():
         content = (ROOT / filename).read_text(encoding="utf-8")
         assert "127.0.0.1" in content
         assert "APP_BIND_ADDRESS=192.168.1.20" in content
+        assert "http://web:8080" in content
         assert "reverse proxy" in content.lower() or "proxy reverso" in content.lower()
 
     security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
     assert "127.0.0.1" in security
     assert "APP_BIND_ADDRESS" in security
     assert "28.0.0" in security
+    assert "http://web:8080" in security
