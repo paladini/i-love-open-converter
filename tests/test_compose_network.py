@@ -1,6 +1,14 @@
+import json
+import os
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
+DOCKER = shutil.which("docker")
 
 
 def test_compose_web_bind_defaults_to_loopback_and_documents_opt_in():
@@ -21,3 +29,55 @@ def test_compose_web_bind_defaults_to_loopback_and_documents_opt_in():
     assert "APP_BIND_ADDRESS" in security
     assert "28.0.0" in security
     assert "http://web:8080" in security
+
+
+def test_compose_config_renders_default_and_explicit_web_bind_address():
+    if DOCKER is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+
+    version = subprocess.run(
+        [DOCKER, "compose", "version"], capture_output=True, check=False, text=True
+    )
+    if version.returncode != 0:
+        pytest.skip("Docker Compose CLI is unavailable")
+
+    def render_config(bind_address: str | None) -> dict:
+        environment = os.environ.copy()
+        environment.pop("APP_BIND_ADDRESS", None)
+        environment.pop("APP_PORT", None)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            env_file = Path(temporary_directory) / "compose.env"
+            env_file.write_text(
+                "APP_PORT=8080\n"
+                if bind_address is None
+                else f"APP_PORT=8080\nAPP_BIND_ADDRESS={bind_address}\n",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [
+                    DOCKER,
+                    "compose",
+                    "--env-file",
+                    str(env_file),
+                    "--file",
+                    str(ROOT / "compose.yaml"),
+                    "config",
+                    "--format",
+                    "json",
+                ],
+                capture_output=True,
+                check=False,
+                cwd=ROOT,
+                env=environment,
+                text=True,
+            )
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    default_config = render_config(None)
+    override_config = render_config("192.168.1.20")
+
+    assert default_config["services"]["web"]["ports"][0]["host_ip"] == "127.0.0.1"
+    assert override_config["services"]["web"]["ports"][0]["host_ip"] == "192.168.1.20"
+    assert default_config["services"]["worker"]["network_mode"] == "none"
+    assert override_config["services"]["worker"]["network_mode"] == "none"
