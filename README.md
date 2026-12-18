@@ -80,7 +80,9 @@ mkdir -p data
 docker compose up -d
 ```
 
-Open <http://localhost:8080>. The web app and worker run as separate services, and data stays in `./data`. On Windows PowerShell, use `Copy-Item .env.example .env` and `New-Item -ItemType Directory -Force data`.
+Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`. On Windows PowerShell, use `Copy-Item .env.example .env` and `New-Item -ItemType Directory -Force data`.
+
+For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy on the same host can use `http://127.0.0.1:8080` as its upstream. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
 
 ## Limits and privacy
 
@@ -96,6 +98,7 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 
 | Setting | Default |
 | --- | --- |
+| `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.5.0` |
 | `MAX_FILE_SIZE_MB` | `100` |

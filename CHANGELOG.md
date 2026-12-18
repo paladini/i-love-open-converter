@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Security
+
+- Bind the unauthenticated Compose web port to host loopback by default, with an explicit address setting for trusted LAN or proxy access.
+
 ## [1.5.0] - 2026-12-15
 
 ### Added

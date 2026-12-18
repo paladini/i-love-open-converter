@@ -4,7 +4,7 @@ services:
     init: true
     restart: unless-stopped
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
     environment: &app-environment
       DATA_DIR: /data
       PDF_CREDENTIAL_SOCKET: /run/i-love-open-converter/secret.sock
