@@ -80,7 +80,9 @@ mkdir -p data
 docker compose up -d
 ```
 
-Abra <http://localhost:8080>. O aplicativo web e o worker são serviços separados, e os dados ficam em `./data`. No PowerShell, use `Copy-Item .env.example .env` e `New-Item -ItemType Directory -Force data`.
+Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o serviço web, que não tem autenticação, ao endereço de loopback do host Docker. O aplicativo web e o worker são serviços separados, e os dados ficam em `./data`. No PowerShell, use `Copy-Item .env.example .env` e `New-Item -ItemType Directory -Force data`.
+
+Para acessar pela rede local confiável, defina `APP_BIND_ADDRESS` no arquivo `.env` com um endereço privado específico do host Docker, por exemplo `APP_BIND_ADDRESS=192.168.1.20`, e restrinja o acesso pelo firewall do host. Um processo de proxy reverso executado diretamente no host Docker pode usar `http://127.0.0.1:8080` como destino. Um proxy em contêiner conectado à mesma rede do Compose pode usar `http://web:8080` (consulte a [documentação de rede do Docker Compose](https://docs.docker.com/compose/how-tos/networking/)); essa rota não depende da porta publicada no host. Para um proxy em outro host, vincule o serviço ao endereço privado do host Docker e permita no firewall somente o proxy. Evite `0.0.0.0`, a menos que queira expor o serviço por todas as interfaces. Versões do Docker Engine anteriores à 28.0.0 têm uma ressalva documentada para acesso de hosts na mesma rede de camada 2 a portas publicadas em localhost; consulte [SECURITY.md](SECURITY.md).
 
 ## Limites e privacidade
 
@@ -96,6 +98,7 @@ Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose d
 
 | Configuração | Padrão |
 | --- | --- |
+| `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.5.0` |
 | `MAX_FILE_SIZE_MB` | `100` |
