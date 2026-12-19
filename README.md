@@ -84,6 +84,8 @@ Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to t
 
 For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy process running directly on the Docker host can use `http://127.0.0.1:8080` as its upstream. A proxy container attached to the same Compose network can use `http://web:8080` (see [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/)); this route does not depend on the published host port. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
 
+The app reports when the conversion worker is unavailable; jobs waiting in the queue are kept on this server and start when it returns. Check the worker's Compose health with `docker compose ps worker`, or query `http://127.0.0.1:8080/api/worker-status`. The web `/healthz` endpoint checks web/database liveness separately.
+
 ## Limits and privacy
 
 - Defaults: 100 MB per file, 500 MB per request, 10 files per job, and 24-hour retention. Change settings in `.env`.

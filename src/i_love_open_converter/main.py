@@ -29,7 +29,7 @@ from starlette.datastructures import FormData, Headers, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from .config import Settings, get_settings
-from .database import create_job, get_job, initialize
+from .database import create_job, get_job, initialize, worker_is_available
 from .files import safe_filename
 from .heic_ops import MAX_HEIC_INPUT_BYTES, InvalidHeicError, inspect_heic_header
 from .html_ops import MAX_HTML_BYTES
@@ -1064,6 +1064,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 },
             ) from exc
         return {"status": "ok"}
+
+    @app.get("/api/worker-status")
+    async def worker_status(response: Response) -> dict[str, bool]:
+        response.headers["Cache-Control"] = "no-store"
+        return {"available": worker_is_available(settings.database_path)}
 
     @app.post("/api/jobs", status_code=202)
     async def submit_job(request: Request) -> dict[str, str]:
@@ -3095,7 +3100,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"job_id": job_id, "state": "queued", "status_url": f"/api/jobs/{job_id}"}
 
     @app.get("/api/jobs/{job_id}")
-    async def job_status(job_id: str) -> dict[str, Any]:
+    async def job_status(job_id: str, http_response: Response) -> dict[str, Any]:
+        http_response.headers["Cache-Control"] = "no-store"
         try:
             normalized_id = str(UUID(job_id))
         except ValueError as exc:
@@ -3110,6 +3116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail={"error": {"code": "job_not_found", "message": "Conversão não encontrada."}},
             )
         response: dict[str, Any] = {"job_id": normalized_id, "state": job["state"]}
+        if job["state"] == "queued":
+            response["worker_available"] = worker_is_available(settings.database_path)
         if job["state"] == "failed":
             response["error"] = {"code": job["error_code"], "message": job["error_message"]}
         if job["state"] == "succeeded":

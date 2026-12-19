@@ -1,4 +1,8 @@
 (() => {
+  const workerStatusScript = document.createElement("script");
+  workerStatusScript.src = "/static/js/worker-status.js";
+  document.head.append(workerStatusScript);
+
   window.__ilovepdfDropzoneReady = true;
   const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
   const fileInput = fileInputs[0] || null;

@@ -136,6 +136,69 @@ def test_home_conversion_flow_is_usable_at_360px(
             browser.close()
 
 
+@pytest.mark.parametrize(
+    ("page_path", "language", "expected_message"),
+    [
+        (
+            "/",
+            "en",
+            (
+                "Conversions are paused: the worker is unavailable. Jobs waiting in the queue are "
+                "kept on this server and will start when it returns."
+            ),
+        ),
+        (
+            "/",
+            "pt-BR",
+            (
+                "As conversões estão pausadas: o worker está indisponível. Os jobs que aguardam na "
+                "fila são mantidos neste servidor e começam quando o worker voltar."
+            ),
+        ),
+        (
+            "/tools/pdf-to-word",
+            "en",
+            (
+                "Conversions are paused: the worker is unavailable. Jobs waiting in the queue are "
+                "kept on this server and will start when it returns."
+            ),
+        ),
+        (
+            "/tools/pdf-to-word",
+            "pt-BR",
+            (
+                "As conversões estão pausadas: o worker está indisponível. Os jobs que aguardam na "
+                "fila são mantidos neste servidor e começam quando o worker voltar."
+            ),
+        ),
+    ],
+)
+def test_worker_unavailable_banner_is_localized_and_clears(
+    settings, page_path, language, expected_message
+):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        status = {"available": False}
+        page.route(
+            "**/api/worker-status",
+            lambda route: route.fulfill(status=200, json=status),
+        )
+
+        try:
+            page.goto(f"{base_url}{page_path}", wait_until="networkidle")
+            page.locator("#language").select_option(language)
+            banner = page.locator("#worker-status-banner")
+            expect(banner).to_have_text(expected_message)
+
+            status["available"] = True
+            expect(banner).to_be_hidden(timeout=7000)
+        finally:
+            context.close()
+            browser.close()
+
+
 def test_pdf_organize_password_revalidation_preserves_selected_sources_and_pages(settings):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()

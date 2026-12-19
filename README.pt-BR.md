@@ -84,6 +84,8 @@ Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o serviço web, que
 
 Para acessar pela rede local confiável, defina `APP_BIND_ADDRESS` no arquivo `.env` com um endereço privado específico do host Docker, por exemplo `APP_BIND_ADDRESS=192.168.1.20`, e restrinja o acesso pelo firewall do host. Um processo de proxy reverso executado diretamente no host Docker pode usar `http://127.0.0.1:8080` como destino. Um proxy em contêiner conectado à mesma rede do Compose pode usar `http://web:8080` (consulte a [documentação de rede do Docker Compose](https://docs.docker.com/compose/how-tos/networking/)); essa rota não depende da porta publicada no host. Para um proxy em outro host, vincule o serviço ao endereço privado do host Docker e permita no firewall somente o proxy. Evite `0.0.0.0`, a menos que queira expor o serviço por todas as interfaces. Versões do Docker Engine anteriores à 28.0.0 têm uma ressalva documentada para acesso de hosts na mesma rede de camada 2 a portas publicadas em localhost; consulte [SECURITY.md](SECURITY.md).
 
+O app avisa quando o worker de conversão está indisponível; os jobs que aguardam na fila são mantidos neste servidor e começam quando ele retorna. Confira a saúde do worker no Compose com `docker compose ps worker` ou consulte `http://127.0.0.1:8080/api/worker-status`. O endpoint web `/healthz` verifica separadamente a disponibilidade do app e do banco.
+
 ## Limites e privacidade
 
 - Padrões: 100 MB por arquivo, 500 MB por requisição, 10 arquivos por job e retenção de 24 horas. Altere em `.env`.

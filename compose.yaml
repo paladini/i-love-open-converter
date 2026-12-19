@@ -58,6 +58,16 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "from i_love_open_converter.config import get_settings; from i_love_open_converter.database import worker_is_available; raise SystemExit(0 if worker_is_available(get_settings().database_path) else 1)"
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 25s
     depends_on:
       web:
         condition: service_healthy
