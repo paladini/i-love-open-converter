@@ -17,7 +17,7 @@ dependencies = [
   "pdf2docx==0.5.13",
   "python-pptx==1.0.2",
   "xlsxwriter==3.3.5",
-  "rembg[cpu]==2.0.91",
+  "rembg[cpu]==2.0.92",
   "onnxruntime==1.32.0",
   "opencv-python-headless==4.14.0.94",
   "ocrmypdf==17.15.1",
