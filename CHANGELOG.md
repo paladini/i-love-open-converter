@@ -4,6 +4,8 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-19
+
 ### Security
 
 - Bind the unauthenticated Compose web port to host loopback by default, with an explicit address setting for trusted LAN or proxy access.
@@ -11,6 +13,10 @@ This changelog records user-facing changes included in each release.
 ### Changed
 
 - Show worker availability in Compose health and the browser, explain queued jobs during worker downtime, and keep web/database health reporting separate.
+
+### Fixed
+
+- Point the Compose and quick-start image defaults to release 1.6.0.
 
 ## [1.5.0] - 2026-12-15
 
