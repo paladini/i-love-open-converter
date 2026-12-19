@@ -23,7 +23,7 @@ dependencies = [
   "ocrmypdf==17.15.1",
   "weasyprint==70.0",
   "lxml==6.2.1",
-  "ctranslate2==4.9.2",
+  "ctranslate2==4.9.3",
   "sentencepiece==0.2.3",
   "psd-tools[composite]==1.27.0",
   "rawpy==0.28.0",
