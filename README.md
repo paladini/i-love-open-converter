@@ -6,11 +6,11 @@ Upload a file, choose a tool, and download the result from a simple web
 interface. Processing and file storage stay on your own server.
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" alt="English home page showing the PDF and image tool catalog" width="100%">
+  <img src="docs/screenshots/home.jpg" alt="I Love Open Converter home page with the heart mark and PDF and image tool catalog" width="100%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression completed in the English interface" width="49%">
-  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering completed in the English interface" width="49%">
+  <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression result: a synthetic landscape converted to JPG and reduced by 86 percent" width="49%">
+  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering options and the completed numbered.pdf result" width="49%">
 </p>
 
 <p align="center">
