@@ -2,6 +2,17 @@
 
 This changelog records user-facing changes included in each release.
 
+## [1.6.2] - 2026-12-21
+
+### Security
+
+- Update psd-tools to 1.28.0 to fix [GHSA-hg7h-whjw-w9gj](https://github.com/psd-tools/psd-tools/security/advisories/GHSA-hg7h-whjw-w9gj), which allowed crafted PSD/PSB files to raise unexpected exceptions or cause unbounded allocations during compositing.
+
+### Changed
+
+- Update FastAPI, CTranslate2, rembg, Ruff, and GitHub Actions dependencies.
+- Thanks to @dependabot[bot] for these dependency updates.
+
 ## [1.6.1] - 2026-12-21
 
 ### Changed
