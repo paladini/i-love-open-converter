@@ -1417,14 +1417,16 @@ def test_studio_workspace_switches_domain_theme_and_renders_visual_file_cards(se
             browser.close()
 
 
-def test_dedicated_tool_page_supports_dropzone_shell_and_svg_brand(settings, pdf_bytes):
+def test_dedicated_tool_page_supports_dropzone_shell_and_brand_asset(settings, pdf_bytes):
     with _serve_app(settings) as base_url, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         context = browser.new_context(viewport={"width": 1280, "height": 900})
         page = context.new_page()
         try:
             page.goto(f"{base_url}/tools/pdf-to-markdown", wait_until="networkidle")
-            expect(page.locator(".brand-mark svg")).to_be_visible()
+            brand_mark = page.locator(".brand-mark img")
+            expect(brand_mark).to_be_visible()
+            expect(brand_mark).to_have_attribute("src", "/static/brand/mark.png")
             assert page.evaluate("Boolean(window.__ilovepdfDropzoneReady)")
         finally:
             context.close()
