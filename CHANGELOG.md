@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt the approved visual identity across the app and add the reusable brand asset kit.
+
 ## [1.6.0] - 2026-12-19
 
 ### Security

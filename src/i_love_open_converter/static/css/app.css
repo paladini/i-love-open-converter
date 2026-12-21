@@ -154,30 +154,26 @@ input:focus-visible + .drop-zone,
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--pdf-accent) 0%, var(--img-accent) 100%);
-  box-shadow: 0 6px 14px rgba(76, 92, 232, 0.22);
-  font-weight: 800;
-  font-size: 16px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
 }
 
-.brand-mark svg {
-  width: 24px;
-  height: 24px;
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .brand-name {
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 800;
   color: var(--ink);
 }
 
 .brand-name strong {
   font-weight: 800;
-  color: var(--pdf-accent);
+  color: var(--ink);
 }
 
 .header-nav {
@@ -3430,13 +3426,9 @@ fieldset.option-grid legend {
     gap: 8px;
   }
   .brand-mark {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-  }
-  .brand-mark svg {
-    width: 20px;
-    height: 20px;
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
   }
   .brand-name {
     font-size: 14px;
