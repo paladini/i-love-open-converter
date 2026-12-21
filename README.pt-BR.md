@@ -6,11 +6,11 @@ Envie um arquivo, escolha uma ferramenta e baixe o resultado em uma interface
 web simples. O processamento e os arquivos ficam no seu próprio servidor.
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" alt="Página inicial em inglês com o catálogo de ferramentas para PDF e imagens" width="100%">
+  <img src="docs/screenshots/home.jpg" alt="Página inicial do I Love Open Converter com o símbolo de coração e o catálogo de ferramentas para PDF e imagens" width="100%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/image-compress-result.jpg" alt="Compressão de imagem concluída na interface em inglês" width="49%">
-  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="Numeração de páginas de PDF concluída na interface em inglês" width="49%">
+  <img src="docs/screenshots/image-compress-result.jpg" alt="Resultado da compressão de uma paisagem sintética: conversão para JPG e redução de 86 por cento" width="49%">
+  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="Opções de numeração de páginas de PDF e resultado com o arquivo numbered.pdf" width="49%">
 </p>
 
 <p align="center">
