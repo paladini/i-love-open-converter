@@ -2,11 +2,13 @@
 
 This changelog records user-facing changes included in each release.
 
-## [Unreleased]
+## [1.6.1] - 2026-12-21
 
 ### Changed
 
 - Adopt the approved visual identity across the app and add the reusable brand asset kit.
+- Refresh the English and Brazilian Portuguese README screenshots and repository social preview with the approved brand.
+- Update Compose, `.env.example`, and README defaults to image tag 1.6.1.
 
 ## [1.6.0] - 2026-12-19
 
