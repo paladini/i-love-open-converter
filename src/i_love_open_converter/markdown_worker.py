@@ -59,12 +59,14 @@ def main(source: Path, output: Path) -> None:
                 assets.append(path)
                 return f"![{match.group(1)}]({path.name})"
 
-            chunks.append(re.sub(
-                r"!\[([^\]]*)\]\(data:image/png;base64,([A-Za-z0-9+/=\s]+)\)",
-                store_image,
-                markdown,
-                flags=re.DOTALL,
-            ))
+            chunks.append(
+                re.sub(
+                    r"!\[([^\]]*)\]\(data:image/png;base64,([A-Za-z0-9+/=\s]+)\)",
+                    store_image,
+                    markdown,
+                    flags=re.DOTALL,
+                )
+            )
             if sum(len(chunk) for chunk in chunks) > 256 * 1024 * 1024:
                 raise ValueError("Markdown text exceeds the output limit")
     (output / "document.md").write_text("\n\n".join(chunks), encoding="utf-8")

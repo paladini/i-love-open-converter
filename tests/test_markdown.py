@@ -22,7 +22,8 @@ def test_pdf_to_markdown_packages_text_and_images(settings):
     with TestClient(create_app(settings)) as client:
         assert client.get("/tools/pdf-to-markdown").status_code == 200
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("sample.pdf", source, "application/pdf")},
         )
         assert response.status_code == 202
@@ -41,12 +42,14 @@ def test_pdf_to_markdown_packages_text_and_images(settings):
 def test_pdf_to_markdown_rejects_multiple_files(settings, pdf_bytes):
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files=[("files", ("a.pdf", pdf_bytes)), ("files", ("b.pdf", pdf_bytes))],
         )
         assert response.status_code == 422
         invalid = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("invalid.pdf", b"not a pdf", "application/pdf")},
         )
         assert invalid.status_code == 422
@@ -54,11 +57,13 @@ def test_pdf_to_markdown_rejects_multiple_files(settings, pdf_bytes):
         document.new_page()
         encrypted = document.tobytes(
             encryption=pymupdf.PDF_ENCRYPT_AES_256,
-            owner_pw="owner-password", user_pw="user-password",
+            owner_pw="owner-password",
+            user_pw="user-password",
         )
         document.close()
         protected = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("protected.pdf", encrypted, "application/pdf")},
         )
         assert protected.status_code == 422
@@ -71,14 +76,19 @@ def test_pdf_to_markdown_includes_detectable_table(settings):
         page.draw_line((x, 100), (x, 160))
     for y in (100, 130, 160):
         page.draw_line((72, y), (288, y))
-    for x, y, text in [(80, 120, "Name"), (188, 120, "Count"),
-                       (80, 150, "Apples"), (188, 150, "Three")]:
+    for x, y, text in [
+        (80, 120, "Name"),
+        (188, 120, "Count"),
+        (80, 150, "Apples"),
+        (188, 150, "Three"),
+    ]:
         page.insert_text((x, y), text)
     source = document.tobytes()
     document.close()
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("table.pdf", source, "application/pdf")},
         )
         assert response.status_code == 202
@@ -97,7 +107,8 @@ def test_pdf_to_markdown_rejects_extreme_page_without_download(settings):
     document.close()
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("large.pdf", source, "application/pdf")},
         )
         assert response.status_code == 202
@@ -117,7 +128,8 @@ def test_pdf_to_markdown_preserves_detectable_heading(settings):
     document.close()
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("heading.pdf", source, "application/pdf")},
         )
         assert response.status_code == 202
@@ -141,7 +153,8 @@ def test_pdf_to_markdown_preserves_reading_order_across_columns(settings):
     document.close()
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            "/api/jobs",
+            data={"operation": "pdf.to_markdown"},
             files={"files": ("columns.pdf", source, "application/pdf")},
         )
         assert response.status_code == 202
@@ -149,6 +162,8 @@ def test_pdf_to_markdown_preserves_reading_order_across_columns(settings):
         result = client.get(response.json()["status_url"] + "/download")
         with ZipFile(BytesIO(result.content)) as archive:
             markdown = archive.read("document.md").decode("utf-8")
-            assert markdown.index("Left column begins here.") < markdown.index(
-                "Right column continues the report."
-            ) < markdown.index("The page ends with a summary.")
+            assert (
+                markdown.index("Left column begins here.")
+                < markdown.index("Right column continues the report.")
+                < markdown.index("The page ends with a summary.")
+            )
