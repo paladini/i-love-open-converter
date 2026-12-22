@@ -37,6 +37,8 @@ def _write_oci_export(
     layer_media_type: str = "application/vnd.oci.image.layer.v1.tar+gzip",
     layer_content: bytes = b"rootfs bytes",
     omit_layer_blob: bool = False,
+    include_platform: bool = True,
+    include_attestation: bool = False,
 ) -> tuple[int, int, int]:
     layer_blob = (
         gzip.compress(layer_content, mtime=0)
@@ -57,15 +59,25 @@ def _write_oci_export(
         }
     ).encode()
     manifest_descriptor = _descriptor(manifest_bytes, "application/vnd.oci.image.manifest.v1+json")
-    index = {
-        "schemaVersion": 2,
-        "manifests": [
+    image_index_descriptor = dict(manifest_descriptor)
+    if include_platform:
+        image_index_descriptor["platform"] = {
+            "os": "linux",
+            "architecture": architecture,
+        }
+    index_manifests = [image_index_descriptor]
+    if include_attestation:
+        attestation_descriptor = _descriptor(
+            b"attestation", "application/vnd.oci.image.manifest.v1+json"
+        )
+        index_manifests.append(
             {
-                **manifest_descriptor,
-                "platform": {"os": "linux", "architecture": architecture},
+                **attestation_descriptor,
+                "annotations": {"vnd.docker.reference.type": "attestation-manifest"},
+                "platform": {"os": "unknown", "architecture": "unknown"},
             }
-        ],
-    }
+        )
+    index = {"schemaVersion": 2, "manifests": index_manifests}
     blobs = {
         f"blobs/sha256/{hashlib.sha256(config_bytes).hexdigest()}": config_bytes,
         f"blobs/sha256/{hashlib.sha256(manifest_bytes).hexdigest()}": manifest_bytes,
@@ -100,6 +112,16 @@ def test_measure_oci_image_reports_compressed_and_unpacked_bytes(tmp_path):
     assert report["build_and_export_seconds"] == 42
     assert "outer tar framing" in report["method"]
     assert "linux/amd64" in render_markdown(report)
+
+
+def test_measure_oci_image_uses_config_platform_when_index_has_attestation(tmp_path):
+    oci_tar = tmp_path / "image.oci.tar"
+    _write_oci_export(oci_tar, include_platform=False, include_attestation=True)
+
+    report = measure_oci_image(oci_tar, "linux/amd64")
+
+    assert report["architecture"] == "amd64"
+    assert report["unpacked_layer_bytes"] == len(b"rootfs bytes")
 
 
 def test_measure_oci_image_counts_uncompressed_layer_descriptor(tmp_path):
@@ -137,7 +159,7 @@ def test_measure_oci_image_requires_requested_architecture(tmp_path):
     oci_tar = tmp_path / "image.oci.tar"
     _write_oci_export(oci_tar, architecture="arm64")
 
-    with pytest.raises(OCIReportError, match="found 0"):
+    with pytest.raises(OCIReportError, match="config platform does not match"):
         measure_oci_image(oci_tar, "linux/amd64")
 
 

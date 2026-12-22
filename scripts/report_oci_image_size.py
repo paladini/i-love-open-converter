@@ -22,6 +22,12 @@ PLAIN_TAR_MEDIA_TYPES = {
     "application/vnd.docker.image.rootfs.diff.tar",
     "application/vnd.oci.image.layer.v1.tar",
 }
+IMAGE_MANIFEST_MEDIA_TYPES = {
+    "application/vnd.docker.distribution.manifest.v2+json",
+    "application/vnd.oci.image.manifest.v1+json",
+}
+ATTESTATION_REFERENCE_TYPE = "vnd.docker.reference.type"
+ATTESTATION_MANIFEST = "attestation-manifest"
 
 
 class OCIReportError(ValueError):
@@ -138,9 +144,23 @@ def measure_oci_image(
             and item["platform"].get("os") == "linux"
             and item["platform"].get("architecture") == architecture
         ]
+        if not matches:
+            # Some OCI exporters omit platform metadata from the image descriptor
+            # when provenance attestations add an index. The image config below
+            # still provides an authoritative OS/architecture check.
+            matches = [
+                item
+                for item in manifests
+                if isinstance(item, dict)
+                and item.get("mediaType") in IMAGE_MANIFEST_MEDIA_TYPES
+                and not (
+                    isinstance(item.get("annotations"), dict)
+                    and item["annotations"].get(ATTESTATION_REFERENCE_TYPE) == ATTESTATION_MANIFEST
+                )
+            ]
         if len(matches) != 1:
             raise OCIReportError(
-                f"expected one linux/{architecture} manifest, found {len(matches)}"
+                f"expected one linux/{architecture} image manifest, found {len(matches)}"
             )
 
         manifest_descriptor = matches[0]
