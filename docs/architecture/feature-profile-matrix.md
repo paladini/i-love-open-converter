@@ -5,8 +5,11 @@ This inventory describes the full compatibility image at v1.6.2 (`main`,
 [issue #34](https://github.com/paladini/i-love-open-converter/issues/34) and
 the profile initiative in
 [issue #33](https://github.com/paladini/i-love-open-converter/issues/33).
-Candidate packs are analysis labels only; the application does not yet build
-or publish profile-specific images.
+Candidate packs remain analysis labels for image contents; the application
+still builds and publishes the full compatibility image. A versioned capability
+manifest now describes the operations and their runtime requirements and is
+shared by the web app and worker. Profile-specific package and asset selection
+is the follow-up in #36.
 
 The operation list comes from `SUPPORTED_OPERATIONS` in `main.py` plus
 `FAMILIES` in `office_ops.py`. The checked-in `OPERATION_CASES` map in
@@ -38,10 +41,11 @@ surfaces.
 
 The common application and job-queue layer is shared by every candidate
 profile: FastAPI, Uvicorn, Jinja2, multipart parsing, SQLite-backed job state,
-shared input/output storage, and the worker. Today `main.py` and `worker.py`
-import operation modules eagerly, so simply omitting a package would risk
-startup failures. Profile work must first make import/dispatch availability
-agree with a build-time manifest (tracked separately in #35).
+shared input/output storage, and the worker. The manifest and lazy import
+boundary are implemented in #35, so catalog visibility, route registration,
+API validation, and worker dispatch use the same operation contract. #36 will
+select the matching Python packages, native tools, model files, and static
+assets when each image is built.
 
 All 53 current operation IDs are listed above. A dependency can belong to more
 than one pack: Pillow and PyMuPDF are used across tools; `html-render` is also

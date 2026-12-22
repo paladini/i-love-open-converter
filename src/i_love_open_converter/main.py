@@ -15,10 +15,9 @@ import threading
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
-import pymupdf
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -28,70 +27,15 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, Headers, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
+from .capabilities import CapabilityManifest, CapabilityManifestError, load_capability_manifest
 from .config import Settings, get_settings
 from .database import create_job, get_job, initialize, worker_is_available
+from .feature_runtime import (
+    install_feature_exception_fallbacks,
+    lazy_feature_attribute,
+    load_feature_symbols,
+)
 from .files import safe_filename
-from .heic_ops import MAX_HEIC_INPUT_BYTES, InvalidHeicError, inspect_heic_header
-from .html_ops import MAX_HTML_BYTES
-from .image_ops import (
-    EDITOR_COLORS,
-    EDITOR_FILTERS,
-    EDITOR_FRAMES,
-    EDITOR_POSITIONS,
-    EDITOR_SIZES,
-    EDITOR_STICKERS,
-    INPUT_FORMATS,
-    MAX_BACKGROUND_REMOVAL_PIXELS,
-    MAX_FACE_BLUR_PIXELS,
-    MAX_PRIVACY_BLUR_PIXELS,
-    MAX_UPSCALE_PIXELS,
-    InvalidImageError,
-    InvalidImageOptionsError,
-    UnsupportedImageError,
-    inspect_image,
-    inspect_image_dimensions,
-    validate_image_blur_regions,
-    validate_image_crop_options,
-)
-from .ocr_ops import MAX_OCR_PAGES
-from .office_ops import FAMILIES
-from .pdf_archive import pdfa_available
-from .pdf_ops import (
-    MAX_SPLIT_PAGE_OUTPUTS,
-    InvalidPdfError,
-    PdfPasswordError,
-    PdfPasswordInvalidError,
-    _open_pdf,
-    inspect_pdf,
-    inspect_pdf_text,
-    inspect_protected_pdf,
-    list_form_fields,
-    validate_crop_options,
-    validate_edit_options,
-    validate_form_fields,
-    validate_form_updates,
-    validate_page_ranges,
-    validate_redactions,
-)
-from .pdf_signatures import MAX_PKCS12_BYTES
-from .pdf_text_edit import (
-    PdfTextEditError,
-    inspect_pdf_text_page,
-    validate_pdf_text_edit_options,
-)
-from .psd_ops import InvalidPsdError, inspect_psd
-from .raw_ops import MAX_RAW_INPUT_BYTES, RAW_EXTENSIONS
-from .scan_ops import (
-    MAX_SCAN_PIXELS,
-    MAX_SCAN_SIDE,
-    SCAN_PRESETS,
-    InvalidScanImageError,
-    InvalidScanOptionsError,
-    inspect_scan_dimensions,
-    make_scan_preview,
-    validate_corners_for_image,
-    validate_normalized_corners,
-)
 from .secret_broker import (
     CredentialBroker,
     CredentialBrokerError,
@@ -99,14 +43,77 @@ from .secret_broker import (
     credential_socket_path,
     remove_legacy_password_sidecars,
 )
-from .svg_ops import MAX_SVG_BYTES, InvalidSvgError, inspect_svg
-from .url_snapshot import (
-    MAX_URL_TOTAL_BYTES,
-    UrlSnapshotError,
-    UrlSnapshotTooLargeError,
-    UrlSnapshotUnsupportedError,
-    fetch_public_html,
-)
+
+if TYPE_CHECKING:
+    import pymupdf
+
+    from .heic_ops import MAX_HEIC_INPUT_BYTES, InvalidHeicError, inspect_heic_header
+    from .html_ops import MAX_HTML_BYTES
+    from .image_ops import (
+        EDITOR_COLORS,
+        EDITOR_FILTERS,
+        EDITOR_FRAMES,
+        EDITOR_POSITIONS,
+        EDITOR_SIZES,
+        EDITOR_STICKERS,
+        INPUT_FORMATS,
+        MAX_BACKGROUND_REMOVAL_PIXELS,
+        MAX_FACE_BLUR_PIXELS,
+        MAX_PRIVACY_BLUR_PIXELS,
+        MAX_UPSCALE_PIXELS,
+        InvalidImageError,
+        InvalidImageOptionsError,
+        UnsupportedImageError,
+        inspect_image,
+        inspect_image_dimensions,
+        validate_image_blur_regions,
+        validate_image_crop_options,
+    )
+    from .ocr_ops import MAX_OCR_PAGES
+    from .pdf_archive import pdfa_available
+    from .pdf_ops import (
+        MAX_SPLIT_PAGE_OUTPUTS,
+        InvalidPdfError,
+        PdfPasswordError,
+        PdfPasswordInvalidError,
+        _open_pdf,
+        inspect_pdf,
+        inspect_pdf_text,
+        inspect_protected_pdf,
+        list_form_fields,
+        validate_crop_options,
+        validate_edit_options,
+        validate_form_fields,
+        validate_form_updates,
+        validate_page_ranges,
+        validate_redactions,
+    )
+    from .pdf_signatures import MAX_PKCS12_BYTES
+    from .pdf_text_edit import (
+        PdfTextEditError,
+        inspect_pdf_text_page,
+        validate_pdf_text_edit_options,
+    )
+    from .psd_ops import InvalidPsdError, inspect_psd
+    from .scan_ops import (
+        MAX_SCAN_PIXELS,
+        MAX_SCAN_SIDE,
+        SCAN_PRESETS,
+        InvalidScanImageError,
+        InvalidScanOptionsError,
+        inspect_scan_dimensions,
+        make_scan_preview,
+        validate_corners_for_image,
+        validate_normalized_corners,
+    )
+    from .svg_ops import MAX_SVG_BYTES, InvalidSvgError, inspect_svg
+    from .url_snapshot import (
+        MAX_URL_TOTAL_BYTES,
+        UrlSnapshotError,
+        UrlSnapshotTooLargeError,
+        UrlSnapshotUnsupportedError,
+        fetch_public_html,
+    )
 
 logger = logging.getLogger(__name__)
 _URL_FETCH_SLOTS = threading.BoundedSemaphore(4)
@@ -117,7 +124,6 @@ MAX_SCAN_PREVIEW_INPUT_BYTES = 100 * 1024 * 1024
 PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
 MAX_PDF_INPUT_PASSWORD_BYTES = 1024
 MAX_CERTIFICATE_PASSPHRASE_BYTES = 4096
-SIGNATURE_REPORT_OPERATIONS = frozenset({"pdf.sign_certificate", "pdf.verify_signature"})
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -151,65 +157,32 @@ def _restrict_certificate_file_acl(path: Path) -> None:
     )
 
 
+DEFAULT_CAPABILITY_MANIFEST = load_capability_manifest()
+SUPPORTED_OPERATIONS = DEFAULT_CAPABILITY_MANIFEST.implemented_operation_ids
+FAMILIES = DEFAULT_CAPABILITY_MANIFEST.office_families
+_DEFAULT_RAW_OPERATION = DEFAULT_CAPABILITY_MANIFEST.operation("image.from_raw")
+MAX_RAW_INPUT_BYTES = (
+    _DEFAULT_RAW_OPERATION.max_input_bytes
+    if _DEFAULT_RAW_OPERATION and _DEFAULT_RAW_OPERATION.max_input_bytes
+    else 100 * 1024 * 1024
+)
 PDF_COMING_SOON = [
-    ("PDF para PDF/A", "PDF to PDF/A", "convert", 20),
+    (
+        item["name"]["pt-BR"],
+        item["name"]["en"],
+        item["category"],
+        item["order"],
+    )
+    for item in DEFAULT_CAPABILITY_MANIFEST.catalog_placeholders
+    if item["product"] == "pdf"
 ]
 IMAGE_COMING_SOON: list[tuple[str, str, str, int]] = []
-SUPPORTED_OPERATIONS = frozenset(
-    {
-        *FAMILIES,
-        "image.convert",
-        "image.from_jpg",
-        "image.from_heic",
-        "image.from_raw",
-        "image.from_psd",
-        "image.from_svg",
-        "image.resize",
-        "image.compress",
-        "image.rotate",
-        "image.meme",
-        "image.upscale",
-        "image.remove_background",
-        "image.blur_faces",
-        "image.blur_plates",
-        "image.blur_regions",
-        "image.editor",
-        "image.crop",
-        "image.watermark",
-        "image.to_pdf",
-        "pdf.merge",
-        "pdf.split",
-        "pdf.rotate",
-        "pdf.compress",
-        "pdf.to_image",
-        "pdf.extract_images",
-        "pdf.to_markdown",
-        "pdf.to_word",
-        "pdf.to_powerpoint",
-        "pdf.to_excel",
-        "html.to_pdf",
-        "html.to_image",
-        "pdf.watermark",
-        "pdf.page_numbers",
-        "pdf.organize",
-        "pdf.crop",
-        "pdf.edit",
-        "pdf.edit_text",
-        "pdf.sign",
-        "pdf.sign_certificate",
-        "pdf.verify_signature",
-        "pdf.protect",
-        "pdf.unlock",
-        "pdf.redact",
-        "pdf.forms",
-        "pdf.repair",
-        "pdf.compare",
-        "pdf.pdfa",
-        "pdf.ocr",
-        "pdf.summary",
-        "pdf.translate",
-    }
+SIGNATURE_REPORT_OPERATIONS = frozenset(
+    operation.id
+    for operation in DEFAULT_CAPABILITY_MANIFEST.operations.values()
+    if operation.pack == "pdf-signatures" and operation.status == "implemented"
 )
+install_feature_exception_fallbacks(globals())
 
 
 def _run_pdf_form_suggestions(path: Path) -> list[dict[str, Any]]:
@@ -284,6 +257,7 @@ class LimitedMultiPartParser(MultiPartParser):
         max_files: int,
         max_file_bytes: int,
         max_raw_file_bytes: int,
+        raw_extensions: frozenset[str],
         max_total_bytes: int,
     ) -> None:
         super().__init__(
@@ -295,6 +269,7 @@ class LimitedMultiPartParser(MultiPartParser):
         )
         self.max_file_bytes = max_file_bytes
         self.max_raw_file_bytes = max_raw_file_bytes
+        self.raw_extensions = raw_extensions
         self.max_total_bytes = max_total_bytes
         self._current_file_bytes = 0
         self._total_file_bytes = 0
@@ -310,7 +285,7 @@ class LimitedMultiPartParser(MultiPartParser):
             self._total_file_bytes += chunk_size
             file_limit = self.max_file_bytes
             filename = self._current_part.file.filename
-            if Path(filename).suffix.lower() in RAW_EXTENSIONS:
+            if Path(filename).suffix.lower() in self.raw_extensions:
                 file_limit = min(file_limit, self.max_raw_file_bytes)
             if self._current_file_bytes > file_limit:
                 raise UploadLimitExceeded(
@@ -321,7 +296,13 @@ class LimitedMultiPartParser(MultiPartParser):
         super().on_part_data(data, start, end)
 
 
-async def parse_limited_upload_form(request: Request, settings: Settings):
+async def parse_limited_upload_form(
+    request: Request,
+    settings: Settings,
+    *,
+    max_raw_file_bytes: int = 100 * 1024 * 1024,
+    raw_extensions: frozenset[str] = frozenset(),
+):
     if not request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
         raise HTTPException(
             status_code=400,
@@ -360,7 +341,8 @@ async def parse_limited_upload_form(request: Request, settings: Settings):
         bounded_stream(),
         max_files=settings.max_files_per_job,
         max_file_bytes=settings.max_file_size_bytes,
-        max_raw_file_bytes=MAX_RAW_INPUT_BYTES,
+        max_raw_file_bytes=max_raw_file_bytes,
+        raw_extensions=raw_extensions,
         max_total_bytes=settings.max_total_upload_bytes,
     )
     try:
@@ -453,12 +435,33 @@ def _parse_integer_option(value: Any, minimum: int, maximum: int) -> int | None:
     return parsed if minimum <= parsed <= maximum else None
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    capability_manifest: CapabilityManifest | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
+    manifest = capability_manifest or DEFAULT_CAPABILITY_MANIFEST
+    enabled_operations = manifest.implemented_operation_ids
+    raw_operation = manifest.operation("image.from_raw")
+    raw_extensions = frozenset(raw_operation.input_extensions) if raw_operation else frozenset()
+    raw_input_limit = (
+        raw_operation.max_input_bytes
+        if raw_operation and raw_operation.max_input_bytes
+        else settings.max_file_size_bytes
+    )
+    if raw_operation and raw_operation.max_input_bytes:
+        raw_input_limit = min(raw_input_limit, MAX_RAW_INPUT_BYTES)
+    office_families = manifest.office_families
+    signature_report_operations = frozenset(
+        operation.id
+        for operation in manifest.operations.values()
+        if operation.pack == "pdf-signatures" and operation.status == "implemented"
+    )
     credential_broker = CredentialBroker(credential_socket_path(settings.data_dir))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        load_feature_symbols(manifest.module_ids, globals(), package=__package__)
         settings.prepare()
         remove_legacy_password_sidecars(settings.jobs_dir)
         initialize(settings.database_path)
@@ -470,6 +473,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="I Love Open Converter", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.settings = settings
+    app.state.capability_manifest = manifest
     app.state.credential_broker = credential_broker
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
@@ -494,17 +498,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     async def index(request: Request):
+        pdfa_is_available = "pdf.pdfa" in enabled_operations and pdfa_available()
+        coming_soon = [
+            (
+                item["name"]["pt-BR"],
+                item["name"]["en"],
+                item["category"],
+                item["order"],
+            )
+            for item in manifest.catalog_placeholders
+            if item["product"] == "pdf"
+            and (
+                item.get("related_operation") is None
+                or item["related_operation"] in enabled_operations
+            )
+            and (item["order"] != 20 or not pdfa_is_available)
+        ]
+        if not any(
+            operation.product == "pdf" and operation.status == "implemented"
+            for operation in manifest.operations.values()
+        ):
+            coming_soon = []
         return TEMPLATES.TemplateResponse(
             request,
             "index.html",
             {
                 "request": request,
                 "max_file_size_mb": settings.max_file_size_mb,
-                "pdf_coming_soon": [
-                    item for item in PDF_COMING_SOON if item[3] != 20 or not pdfa_available()
-                ],
-                "pdfa_available": pdfa_available(),
+                "pdf_coming_soon": coming_soon,
+                "pdfa_available": pdfa_is_available,
                 "image_coming_soon": IMAGE_COMING_SOON,
+                "enabled_operations": sorted(enabled_operations),
+                "capability_routes": [
+                    {"path": route.path, "operations": route.operations}
+                    for route in manifest.routes
+                ],
             },
         )
 
@@ -743,7 +771,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/pdf/pages")
     async def pdf_pages(request: Request):
-        form = await parse_limited_upload_form(request, settings)
+        form = await parse_limited_upload_form(
+            request,
+            settings,
+            max_raw_file_bytes=raw_input_limit,
+            raw_extensions=raw_extensions,
+        )
         try:
             files = form.getlist("files")
             include_text_detection = form.get("include_text_detection", "false")
@@ -1072,7 +1105,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/jobs", status_code=202)
     async def submit_job(request: Request) -> dict[str, str]:
-        form = await parse_limited_upload_form(request, settings)
+        form = await parse_limited_upload_form(
+            request,
+            settings,
+            max_raw_file_bytes=raw_input_limit,
+            raw_extensions=raw_extensions,
+        )
         try:
             return await process_upload_form(request, form)
         finally:
@@ -1110,7 +1148,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     }
                 },
             )
-        if operation not in SUPPORTED_OPERATIONS:
+        if operation not in enabled_operations:
             raise HTTPException(
                 status_code=422,
                 detail={
@@ -1449,7 +1487,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if (
             (
                 operation in single_pdf_operations
-                or operation in FAMILIES
+                or operation in office_families
                 or operation
                 in {
                     "html.to_pdf",
@@ -2435,7 +2473,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 elif operation == "image.from_heic":
                     accepted_extensions = {".heic", ".heif", ".hif"}
                 elif operation == "image.from_raw":
-                    accepted_extensions = RAW_EXTENSIONS
+                    accepted_extensions = raw_extensions
                 elif operation == "image.from_svg":
                     accepted_extensions = {".svg"}
                 elif operation == "image.from_psd":
@@ -2445,7 +2483,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 is_pdf_operation = operation.startswith("pdf.")
                 is_certificate_upload = operation == "pdf.sign_certificate" and index == 1
                 is_html_operation = operation in {"html.to_pdf", "html.to_image"}
-                if operation in FAMILIES and extension not in FAMILIES[operation]:
+                if operation in office_families and extension not in office_families[operation]:
                     raise HTTPException(
                         status_code=415,
                         detail={
@@ -2506,7 +2544,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if (
                     not is_pdf_operation
                     and not is_html_operation
-                    and operation not in FAMILIES
+                    and operation not in office_families
                     and extension not in accepted_extensions
                 ):
                     raise HTTPException(
@@ -2591,7 +2629,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     }
                                 },
                             )
-                        if operation == "image.from_raw" and file_size > MAX_RAW_INPUT_BYTES:
+                        if operation == "image.from_raw" and file_size > raw_input_limit:
                             raise HTTPException(
                                 status_code=413,
                                 detail={
@@ -3128,7 +3166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response["files"] = [
                 {"name": item["name"], "size_bytes": item["size_bytes"]} for item in outputs
             ]
-            if job["operation"] in SIGNATURE_REPORT_OPERATIONS:
+            if job["operation"] in signature_report_operations:
                 response["signature_report_url"] = f"/api/jobs/{normalized_id}/signature-report"
         return response
 
@@ -3142,7 +3180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
             ) from exc
         job = get_job(settings.database_path, normalized_id)
-        if job is None or job["operation"] not in SIGNATURE_REPORT_OPERATIONS:
+        if job is None or job["operation"] not in signature_report_operations:
             raise HTTPException(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
@@ -3289,7 +3327,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             media_type=media_type or "application/octet-stream",
         )
 
+    def is_manifest_route(path: str) -> bool:
+        return path.startswith(("/tools/", "/api/scan/", "/api/pdf/")) or path in {
+            "/api/jobs/{job_id}/signature-report",
+            "/api/jobs/{job_id}/preview",
+        }
+
+    registered_manifest_paths = {
+        route.path for route in app.router.routes if is_manifest_route(route.path)
+    }
+    declared_manifest_paths = {route.path for route in manifest.routes}
+    if registered_manifest_paths != declared_manifest_paths:
+        missing = registered_manifest_paths - declared_manifest_paths
+        unknown = declared_manifest_paths - registered_manifest_paths
+        raise CapabilityManifestError(
+            "Capability route contract does not match the application routes; "
+            f"missing descriptors={sorted(missing)}, unknown routes={sorted(unknown)}."
+        )
+    active_manifest_paths = manifest.route_paths
+    app.router.routes = [
+        route
+        for route in app.router.routes
+        if not is_manifest_route(route.path) or route.path in active_manifest_paths
+    ]
+
     return app
 
 
 app = create_app()
+
+
+def __getattr__(name: str) -> object:
+    return lazy_feature_attribute(name, package=__package__)

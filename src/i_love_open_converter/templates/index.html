@@ -21,7 +21,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">
 <link rel="manifest" href="/static/brand/site.webmanifest">
 </head>
-  <body>
+  <body
+    data-enabled-operations="{{ enabled_operations|join(',') }}"
+    data-capability-routes="{{ capability_routes|tojson|forceescape }}">
     <header class="site-header">
       <a class="brand" href="/" aria-label="I Love Open Converter — início" data-i18n-aria="brandHome">
         <span class="brand-mark" aria-hidden="true"><img src="/static/brand/mark.png" alt=""></span>

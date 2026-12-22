@@ -1,3 +1,55 @@
+const capabilityData = (() => {
+  const rawEnabled = document.body?.dataset.enabledOperations;
+  if (rawEnabled === undefined) return null;
+  let routes = [];
+  try {
+    routes = JSON.parse(document.body.dataset.capabilityRoutes || "[]");
+  } catch {
+    routes = [];
+  }
+  return {
+    enabled: new Set(rawEnabled.split(",").filter(Boolean)),
+    routes,
+  };
+})();
+
+if (capabilityData) {
+  document.querySelectorAll("[data-tool]").forEach((card) => {
+    if (!capabilityData.enabled.has(card.dataset.tool)) card.remove();
+  });
+
+  const routePattern = (path) => {
+    const escaped = path.split(/(\{[^/]+\})/g).map((part) => {
+      if (part.startsWith("{") && part.endsWith("}")) return "[^/]+";
+      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    });
+    return new RegExp(`^${escaped.join("")}$`);
+  };
+  const routes = capabilityData.routes.map((route) => ({
+    operations: route.operations,
+    pattern: routePattern(route.path),
+  }));
+  document.querySelectorAll('a[href^="/tools/"]').forEach((card) => {
+    const path = new URL(card.href, window.location.origin).pathname;
+    const route = routes.find((entry) => entry.pattern.test(path));
+    if (route && !route.operations.some((operation) => capabilityData.enabled.has(operation))) {
+      card.remove();
+    }
+  });
+
+  document.querySelectorAll(".tool-group").forEach((group) => {
+    if (!group.querySelector(".tool-card")) group.hidden = true;
+  });
+  document.querySelectorAll('[data-domain-link="pdf"]').forEach((link) => {
+    const group = document.querySelector("#pdf-tools-heading")?.closest(".tool-group");
+    if (!group?.querySelector(".tool-card")) link.hidden = true;
+  });
+  document.querySelectorAll('[data-domain-link="image"]').forEach((link) => {
+    const group = document.querySelector("#image-tools-heading")?.closest(".tool-group");
+    if (!group?.querySelector(".tool-card")) link.hidden = true;
+  });
+}
+
 const messages = {
   "pt-BR": {
     localBadge: "100% local", languageLabel: "Idioma", brandHome: "I Love Open Converter — início", quickNavLabel: "Atalhos de ferramentas",
@@ -166,6 +218,17 @@ const messages = {
     splitEmptySelection: "Select pages or enter ranges to continue; use Select all when previews are available.",
   },
 };
+
+if (capabilityData) {
+  const groupCount = (selector) =>
+    document.querySelectorAll(`${selector} .tool-card:not(.coming-soon-card)`).length;
+  const imageCount = groupCount(".image-group");
+  const pdfCount = groupCount(".pdf-group");
+  messages["pt-BR"].imageCount = `${imageCount} disponíveis`;
+  messages.en.imageCount = `${imageCount} available`;
+  messages["pt-BR"].pdfCount = `${pdfCount} ferramentas`;
+  messages.en.pdfCount = `${pdfCount} tools`;
+}
 
 const converterPanel = document.querySelector("#converter-panel");
 const converterHeadingIcon = document.querySelector("#converter-heading-icon");

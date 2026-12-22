@@ -1,0 +1,1592 @@
+{
+  "schema_version": 1,
+  "profile": "full",
+  "packs": [
+    {
+      "id": "image-raster",
+      "product": "images",
+      "python_packages": [
+        "Pillow"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "image-privacy",
+      "product": "images",
+      "python_packages": [
+        "Pillow",
+        "opencv-python-headless",
+        "NumPy"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "image-background",
+      "product": "images",
+      "python_packages": [
+        "rembg[cpu]",
+        "onnxruntime"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [
+        "u2netp.onnx"
+      ],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "image-heif",
+      "product": "images",
+      "python_packages": [],
+      "system_packages": [
+        "libheif",
+        "libde265",
+        "libjpeg-turbo"
+      ],
+      "executables": [
+        "heif-info",
+        "heif-dec"
+      ],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "image-raw",
+      "product": "images",
+      "python_packages": [
+        "rawpy"
+      ],
+      "system_packages": [
+        "LibRaw",
+        "OpenMP",
+        "LittleCMS"
+      ],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "image-psd",
+      "product": "images",
+      "python_packages": [
+        "psd-tools[composite]",
+        "olefile",
+        "Pillow"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "image-svg",
+      "product": "images",
+      "python_packages": [
+        "WeasyPrint"
+      ],
+      "system_packages": [
+        "Pango",
+        "HarfBuzz",
+        "fonts"
+      ],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-core",
+      "product": "pdf",
+      "python_packages": [
+        "PyMuPDF",
+        "pypdf",
+        "Pillow",
+        "NumPy"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-office-export",
+      "product": "pdf",
+      "python_packages": [
+        "pdf2docx",
+        "python-pptx",
+        "xlsxwriter"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "office-import",
+      "product": "pdf",
+      "python_packages": [],
+      "system_packages": [
+        "LibreOffice Writer",
+        "LibreOffice Calc",
+        "LibreOffice Impress",
+        "headless Java runtime"
+      ],
+      "executables": [
+        "soffice"
+      ],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "html-render",
+      "product": "pdf",
+      "python_packages": [
+        "WeasyPrint"
+      ],
+      "system_packages": [
+        "Pango",
+        "HarfBuzz",
+        "fonts"
+      ],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-ocr",
+      "product": "pdf",
+      "python_packages": [
+        "ocrmypdf"
+      ],
+      "system_packages": [
+        "Ghostscript",
+        "Tesseract",
+        "English OCR data",
+        "Portuguese OCR data"
+      ],
+      "executables": [
+        "gs",
+        "tesseract"
+      ],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-pdfa",
+      "product": "pdf",
+      "python_packages": [],
+      "system_packages": [
+        "Ghostscript",
+        "sRGB ICC profile",
+        "Java runtime",
+        "veraPDF"
+      ],
+      "executables": [
+        "gs",
+        "java",
+        "verapdf"
+      ],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-summary",
+      "product": "pdf",
+      "python_packages": [
+        "ctranslate2",
+        "sentencepiece"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [
+        "FLAN-T5-small INT8"
+      ],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-translation",
+      "product": "pdf",
+      "python_packages": [
+        "ctranslate2",
+        "sentencepiece"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [
+        "Argos English-to-Portuguese model",
+        "Argos Portuguese-to-English model"
+      ],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-signatures",
+      "product": "pdf",
+      "python_packages": [
+        "pyHanko",
+        "cryptography"
+      ],
+      "system_packages": [
+        "OpenSSL runtime"
+      ],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    },
+    {
+      "id": "pdf-text-edit",
+      "product": "pdf",
+      "python_packages": [
+        "PyMuPDF"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none"
+    }
+  ],
+  "shared_assets": [
+    "css/app.css",
+    "brand/mark.png",
+    "js/app.js",
+    "js/pdf-thumbnails.js",
+    "js/watermark-preview.js",
+    "js/region-editor.js",
+    "js/tool-chaining.js",
+    "js/worker-status.js",
+    "vendor/cropper.min.css",
+    "vendor/cropper.min.js"
+  ],
+  "catalog_placeholders": [
+    {
+      "id": "pdf.pdfa-create",
+      "product": "pdf",
+      "status": "coming_soon",
+      "name": {
+        "pt-BR": "PDF para PDF/A",
+        "en": "PDF to PDF/A"
+      },
+      "category": "convert",
+      "order": 20,
+      "related_operation": "pdf.pdfa"
+    }
+  ],
+  "operations": [
+    {
+      "id": "image.convert",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter imagem",
+        "en": "Convert images"
+      }
+    },
+    {
+      "id": "image.from_jpg",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter JPG",
+        "en": "Convert JPG"
+      }
+    },
+    {
+      "id": "image.from_heic",
+      "product": "images",
+      "pack": "image-heif",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "heic",
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter HEIC/HEIF",
+        "en": "Convert HEIC/HEIF"
+      },
+      "input_extensions": [
+        ".heic",
+        ".heif",
+        ".hif"
+      ],
+      "max_input_bytes": 104857600
+    },
+    {
+      "id": "image.from_raw",
+      "product": "images",
+      "pack": "image-raw",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "raw",
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter imagem RAW",
+        "en": "Convert RAW image"
+      },
+      "input_extensions": [
+        ".3fr",
+        ".ari",
+        ".arw",
+        ".bay",
+        ".cap",
+        ".cr2",
+        ".cr3",
+        ".crw",
+        ".dcr",
+        ".dcs",
+        ".dng",
+        ".drf",
+        ".eip",
+        ".erf",
+        ".fff",
+        ".gpr",
+        ".iiq",
+        ".k25",
+        ".kdc",
+        ".mdc",
+        ".mef",
+        ".mos",
+        ".mrw",
+        ".nef",
+        ".nrw",
+        ".orf",
+        ".pef",
+        ".ptx",
+        ".raf",
+        ".raw",
+        ".rw2",
+        ".rwl",
+        ".sr2",
+        ".srf",
+        ".srw"
+      ],
+      "max_input_bytes": 104857600
+    },
+    {
+      "id": "image.from_psd",
+      "product": "images",
+      "pack": "image-psd",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "psd",
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter PSD",
+        "en": "Convert PSD"
+      }
+    },
+    {
+      "id": "image.from_svg",
+      "product": "images",
+      "pack": "image-svg",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "svg",
+        "html",
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter SVG",
+        "en": "Convert SVG"
+      },
+      "input_extensions": [
+        ".svg"
+      ],
+      "max_input_bytes": 10485760
+    },
+    {
+      "id": "image.resize",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Redimensionar imagem",
+        "en": "Resize image"
+      }
+    },
+    {
+      "id": "image.compress",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Comprimir imagem",
+        "en": "Compress image"
+      }
+    },
+    {
+      "id": "image.rotate",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Girar imagem",
+        "en": "Rotate image"
+      }
+    },
+    {
+      "id": "image.meme",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Criar meme",
+        "en": "Create a meme"
+      }
+    },
+    {
+      "id": "image.upscale",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Ampliar imagem",
+        "en": "Upscale image"
+      }
+    },
+    {
+      "id": "image.remove_background",
+      "product": "images",
+      "pack": "image-background",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Remover fundo",
+        "en": "Remove background"
+      }
+    },
+    {
+      "id": "image.blur_faces",
+      "product": "images",
+      "pack": "image-privacy",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Desfocar rostos",
+        "en": "Blur faces"
+      }
+    },
+    {
+      "id": "image.blur_plates",
+      "product": "images",
+      "pack": "image-privacy",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Desfocar placas",
+        "en": "Blur license plates"
+      }
+    },
+    {
+      "id": "image.blur_regions",
+      "product": "images",
+      "pack": "image-privacy",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Desfocar regiões",
+        "en": "Blur regions"
+      }
+    },
+    {
+      "id": "image.editor",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Editar imagem",
+        "en": "Edit image"
+      }
+    },
+    {
+      "id": "image.crop",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Recortar imagem",
+        "en": "Crop image"
+      }
+    },
+    {
+      "id": "image.watermark",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "image",
+      "modules": [
+        "image"
+      ],
+      "template": "index.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Adicionar marca dágua",
+        "en": "Add image watermark"
+      }
+    },
+    {
+      "id": "image.to_pdf",
+      "product": "images",
+      "pack": "image-raster",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "image",
+        "pdf",
+        "scan",
+        "pymupdf"
+      ],
+      "template": "scan-to-pdf.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Imagens para PDF",
+        "en": "Images to PDF"
+      }
+    },
+    {
+      "id": "pdf.merge",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Unir PDFs",
+        "en": "Merge PDFs"
+      }
+    },
+    {
+      "id": "pdf.split",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Dividir PDF",
+        "en": "Split PDF"
+      }
+    },
+    {
+      "id": "pdf.rotate",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Girar PDF",
+        "en": "Rotate PDF"
+      }
+    },
+    {
+      "id": "pdf.compress",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Comprimir PDF",
+        "en": "Compress PDF"
+      }
+    },
+    {
+      "id": "pdf.to_image",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "image",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "PDF para imagem",
+        "en": "PDF to image"
+      }
+    },
+    {
+      "id": "pdf.extract_images",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "image",
+        "pymupdf"
+      ],
+      "template": "pdf-extract-images.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Extrair imagens do PDF",
+        "en": "Extract images from PDF"
+      }
+    },
+    {
+      "id": "pdf.to_markdown",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "image",
+        "pymupdf",
+        "ocr"
+      ],
+      "template": "pdf-to-markdown.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "PDF para Markdown",
+        "en": "PDF to Markdown"
+      }
+    },
+    {
+      "id": "pdf.to_word",
+      "product": "pdf",
+      "pack": "pdf-office-export",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf",
+        "ocr"
+      ],
+      "template": "pdf-to-word.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "PDF para Word",
+        "en": "PDF to Word"
+      }
+    },
+    {
+      "id": "pdf.to_powerpoint",
+      "product": "pdf",
+      "pack": "pdf-office-export",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-to-powerpoint.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "PDF para PowerPoint",
+        "en": "PDF to PowerPoint"
+      }
+    },
+    {
+      "id": "pdf.to_excel",
+      "product": "pdf",
+      "pack": "pdf-office-export",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf",
+        "ocr"
+      ],
+      "template": "pdf-to-excel.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "PDF para Excel",
+        "en": "PDF to Excel"
+      }
+    },
+    {
+      "id": "html.to_pdf",
+      "product": "pdf",
+      "pack": "html-render",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "html",
+        "urls",
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "html-to-pdf.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "HTML para PDF",
+        "en": "HTML to PDF"
+      }
+    },
+    {
+      "id": "html.to_image",
+      "product": "pdf",
+      "pack": "html-render",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "html",
+        "urls",
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "html-to-image.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "HTML para imagem",
+        "en": "HTML to image"
+      }
+    },
+    {
+      "id": "pdf.watermark",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Marca dágua em PDF",
+        "en": "Add a PDF watermark"
+      }
+    },
+    {
+      "id": "pdf.page_numbers",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-tool.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Numerar páginas do PDF",
+        "en": "Add PDF page numbers"
+      }
+    },
+    {
+      "id": "pdf.organize",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-organize.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Organizar PDF",
+        "en": "Organize PDF"
+      }
+    },
+    {
+      "id": "pdf.crop",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-crop.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Recortar PDF",
+        "en": "Crop PDF"
+      }
+    },
+    {
+      "id": "pdf.edit",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-edit.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Editar PDF",
+        "en": "Edit PDF"
+      }
+    },
+    {
+      "id": "pdf.edit_text",
+      "product": "pdf",
+      "pack": "pdf-text-edit",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "text_edit",
+        "pymupdf"
+      ],
+      "template": "pdf-edit.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Editar texto do PDF",
+        "en": "Edit PDF text"
+      }
+    },
+    {
+      "id": "pdf.sign",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-signature.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Assinar PDF",
+        "en": "Sign PDF"
+      }
+    },
+    {
+      "id": "pdf.sign_certificate",
+      "product": "pdf",
+      "pack": "pdf-signatures",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "signatures",
+        "pymupdf"
+      ],
+      "template": "pdf-signature.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Assinar com certificado",
+        "en": "Sign with a certificate"
+      }
+    },
+    {
+      "id": "pdf.verify_signature",
+      "product": "pdf",
+      "pack": "pdf-signatures",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "signatures",
+        "pymupdf"
+      ],
+      "template": "pdf-signature.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Verificar assinatura",
+        "en": "Verify a signature"
+      }
+    },
+    {
+      "id": "pdf.protect",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "secret",
+        "pymupdf"
+      ],
+      "template": "pdf-password.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Proteger PDF",
+        "en": "Protect PDF"
+      }
+    },
+    {
+      "id": "pdf.unlock",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "secret",
+        "pymupdf"
+      ],
+      "template": "pdf-password.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Desbloquear PDF",
+        "en": "Unlock PDF"
+      }
+    },
+    {
+      "id": "pdf.redact",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-redact.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Ocultar conteúdo do PDF",
+        "en": "Redact PDF content"
+      }
+    },
+    {
+      "id": "pdf.forms",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-forms.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Editar formulários PDF",
+        "en": "Edit PDF forms"
+      }
+    },
+    {
+      "id": "pdf.repair",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-repair.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Reparar PDF",
+        "en": "Repair PDF"
+      }
+    },
+    {
+      "id": "pdf.compare",
+      "product": "pdf",
+      "pack": "pdf-core",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf"
+      ],
+      "template": "pdf-compare.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Comparar PDFs",
+        "en": "Compare PDFs"
+      }
+    },
+    {
+      "id": "pdf.pdfa",
+      "product": "pdf",
+      "pack": "pdf-pdfa",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "archive",
+        "pymupdf"
+      ],
+      "template": "pdf-pdfa.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Converter para PDF/A",
+        "en": "Convert to PDF/A"
+      }
+    },
+    {
+      "id": "pdf.ocr",
+      "product": "pdf",
+      "pack": "pdf-ocr",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "ocr",
+        "pymupdf"
+      ],
+      "template": "pdf-ocr.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Aplicar OCR ao PDF",
+        "en": "Run OCR on PDF"
+      }
+    },
+    {
+      "id": "pdf.summary",
+      "product": "pdf",
+      "pack": "pdf-summary",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "pymupdf",
+        "ocr"
+      ],
+      "template": "pdf-summary.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Resumir PDF",
+        "en": "Summarize PDF"
+      }
+    },
+    {
+      "id": "pdf.translate",
+      "product": "pdf",
+      "pack": "pdf-translation",
+      "status": "implemented",
+      "handler": "pdf",
+      "modules": [
+        "pdf",
+        "translation",
+        "pymupdf",
+        "ocr"
+      ],
+      "template": "pdf-translate.html",
+      "assets": [],
+      "name": {
+        "pt-BR": "Traduzir PDF",
+        "en": "Translate PDF"
+      }
+    },
+    {
+      "id": "office.word_to_pdf",
+      "product": "pdf",
+      "pack": "office-import",
+      "status": "implemented",
+      "handler": "office",
+      "modules": [
+        "office",
+        "pymupdf"
+      ],
+      "template": "office-to-pdf.html",
+      "assets": [],
+      "input_extensions": [
+        ".doc",
+        ".docx"
+      ],
+      "name": {
+        "pt-BR": "Word para PDF",
+        "en": "Word to PDF"
+      }
+    },
+    {
+      "id": "office.powerpoint_to_pdf",
+      "product": "pdf",
+      "pack": "office-import",
+      "status": "implemented",
+      "handler": "office",
+      "modules": [
+        "office",
+        "pymupdf"
+      ],
+      "template": "office-to-pdf.html",
+      "assets": [],
+      "input_extensions": [
+        ".ppt",
+        ".pptx"
+      ],
+      "name": {
+        "pt-BR": "PowerPoint para PDF",
+        "en": "PowerPoint to PDF"
+      }
+    },
+    {
+      "id": "office.excel_to_pdf",
+      "product": "pdf",
+      "pack": "office-import",
+      "status": "implemented",
+      "handler": "office",
+      "modules": [
+        "office",
+        "pymupdf"
+      ],
+      "template": "office-to-pdf.html",
+      "assets": [],
+      "input_extensions": [
+        ".xls",
+        ".xlsx"
+      ],
+      "name": {
+        "pt-BR": "Excel para PDF",
+        "en": "Excel to PDF"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "path": "/tools/pdf-watermark",
+      "operations": [
+        "pdf.watermark"
+      ]
+    },
+    {
+      "path": "/tools/pdf-page-numbers",
+      "operations": [
+        "pdf.page_numbers"
+      ]
+    },
+    {
+      "path": "/tools/pdf-organize",
+      "operations": [
+        "pdf.organize"
+      ]
+    },
+    {
+      "path": "/tools/pdf-crop",
+      "operations": [
+        "pdf.crop"
+      ]
+    },
+    {
+      "path": "/tools/pdf-edit",
+      "operations": [
+        "pdf.edit",
+        "pdf.edit_text"
+      ]
+    },
+    {
+      "path": "/tools/pdf-sign",
+      "operations": [
+        "pdf.sign"
+      ]
+    },
+    {
+      "path": "/tools/pdf-sign-certificate",
+      "operations": [
+        "pdf.sign_certificate"
+      ]
+    },
+    {
+      "path": "/tools/pdf-verify-signature",
+      "operations": [
+        "pdf.verify_signature"
+      ]
+    },
+    {
+      "path": "/tools/pdf-redact",
+      "operations": [
+        "pdf.redact"
+      ]
+    },
+    {
+      "path": "/tools/pdf-forms",
+      "operations": [
+        "pdf.forms"
+      ]
+    },
+    {
+      "path": "/tools/pdf-repair",
+      "operations": [
+        "pdf.repair"
+      ]
+    },
+    {
+      "path": "/tools/pdf-extract-images",
+      "operations": [
+        "pdf.extract_images"
+      ]
+    },
+    {
+      "path": "/tools/pdf-to-markdown",
+      "operations": [
+        "pdf.to_markdown"
+      ]
+    },
+    {
+      "path": "/tools/pdf-ocr",
+      "operations": [
+        "pdf.ocr"
+      ]
+    },
+    {
+      "path": "/tools/pdf-summary",
+      "operations": [
+        "pdf.summary"
+      ]
+    },
+    {
+      "path": "/tools/pdf-translate",
+      "operations": [
+        "pdf.translate"
+      ]
+    },
+    {
+      "path": "/tools/scan-to-pdf",
+      "operations": [
+        "image.to_pdf"
+      ]
+    },
+    {
+      "path": "/tools/pdf-to-word",
+      "operations": [
+        "pdf.to_word"
+      ]
+    },
+    {
+      "path": "/tools/pdf-to-powerpoint",
+      "operations": [
+        "pdf.to_powerpoint"
+      ]
+    },
+    {
+      "path": "/tools/pdf-to-excel",
+      "operations": [
+        "pdf.to_excel"
+      ]
+    },
+    {
+      "path": "/tools/html-to-pdf",
+      "operations": [
+        "html.to_pdf"
+      ]
+    },
+    {
+      "path": "/tools/html-to-image",
+      "operations": [
+        "html.to_image"
+      ]
+    },
+    {
+      "path": "/tools/office-to-pdf/{family}",
+      "operations": [
+        "office.word_to_pdf",
+        "office.powerpoint_to_pdf",
+        "office.excel_to_pdf"
+      ]
+    },
+    {
+      "path": "/tools/pdf-compare",
+      "operations": [
+        "pdf.compare"
+      ]
+    },
+    {
+      "path": "/tools/pdf-pdfa",
+      "operations": [
+        "pdf.pdfa"
+      ]
+    },
+    {
+      "path": "/tools/pdf-{action}",
+      "operations": [
+        "pdf.protect",
+        "pdf.unlock"
+      ]
+    },
+    {
+      "path": "/api/scan/preview",
+      "operations": [
+        "image.to_pdf"
+      ]
+    },
+    {
+      "path": "/api/pdf/pages",
+      "operations": [
+        "pdf.merge",
+        "pdf.split",
+        "pdf.rotate",
+        "pdf.organize"
+      ]
+    },
+    {
+      "path": "/api/pdf/preview",
+      "operations": [
+        "pdf.crop",
+        "pdf.edit",
+        "pdf.edit_text",
+        "pdf.redact",
+        "pdf.sign"
+      ]
+    },
+    {
+      "path": "/api/pdf/text-runs",
+      "operations": [
+        "pdf.edit_text"
+      ]
+    },
+    {
+      "path": "/api/pdf/thumbnails",
+      "operations": [
+        "pdf.split",
+        "pdf.rotate",
+        "pdf.organize"
+      ]
+    },
+    {
+      "path": "/api/pdf/fields",
+      "operations": [
+        "pdf.forms"
+      ]
+    },
+    {
+      "path": "/api/pdf/form-fields/suggest",
+      "operations": [
+        "pdf.forms"
+      ]
+    },
+    {
+      "path": "/api/jobs/{job_id}/signature-report",
+      "operations": [
+        "pdf.sign_certificate",
+        "pdf.verify_signature"
+      ]
+    },
+    {
+      "path": "/api/jobs/{job_id}/preview",
+      "operations": [
+        "pdf.edit_text"
+      ]
+    }
+  ],
+  "core_runtime": {
+    "python_packages": [
+      "fastapi",
+      "uvicorn",
+      "jinja2",
+      "python-multipart"
+    ],
+    "system_packages": [
+      "ca-certificates",
+      "libc6"
+    ],
+    "executables": [],
+    "models": [],
+    "assets": [
+      "css/app.css",
+      "brand/mark.png",
+      "js/app.js",
+      "js/pdf-thumbnails.js",
+      "js/watermark-preview.js",
+      "js/region-editor.js",
+      "js/tool-chaining.js",
+      "js/worker-status.js",
+      "vendor/cropper.min.css",
+      "vendor/cropper.min.js"
+    ],
+    "architectures": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "worker_network": "none"
+  }
+}

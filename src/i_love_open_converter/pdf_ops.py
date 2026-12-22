@@ -16,31 +16,32 @@ from collections import Counter
 from difflib import SequenceMatcher
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from xml.etree import ElementTree
 
 import pymupdf
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
-from .html_ops import HtmlConversionError, convert_html, convert_html_to_images
-from .ocr_ops import MAX_OCR_PAGES, NoOcrTextError, OcrProcessingError, make_searchable_pdf
-from .pdf_archive import convert_pdfa
+from .feature_runtime import (
+    install_feature_exception_fallbacks,
+    lazy_feature_attribute,
+    load_feature_symbols,
+)
 from .pdf_image_order import image_order
-from .pdf_signatures import (
-    PdfSignatureError,
-    sign_pdf_with_certificate,
-    verify_pdf_signatures,
-)
-from .pdf_text_edit import (
-    PdfTextEditError,
-    apply_pdf_text_edits,
-    document_has_accessibility_text,
-    validate_pdf_text_edit_options,
-)
-from .pdf_translation import (
-    InvalidTranslatedPdfError,
-    translate_pdf,
-)
+
+if TYPE_CHECKING:
+    from .html_ops import HtmlConversionError, convert_html, convert_html_to_images
+    from .ocr_ops import MAX_OCR_PAGES, NoOcrTextError, OcrProcessingError, make_searchable_pdf
+    from .pdf_archive import convert_pdfa
+    from .pdf_signatures import PdfSignatureError, sign_pdf_with_certificate, verify_pdf_signatures
+    from .pdf_text_edit import (
+        PdfTextEditError,
+        apply_pdf_text_edits,
+        validate_pdf_text_edit_options,
+    )
+    from .pdf_translation import InvalidTranslatedPdfError, translate_pdf
+
+install_feature_exception_fallbacks(globals())
 
 
 class InvalidPdfError(Exception):
@@ -488,9 +489,31 @@ def validate_redactions(options: dict[str, Any], page_count: int) -> None:
         )
 
 
+def _document_has_accessibility_text(document) -> bool:
+    forbidden = re.compile(rb"/(?:ActualText|Alt|StructTreeRoot)\b")
+
+    def contains_forbidden(data: bytes) -> bool:
+        decoded = re.sub(rb"#([0-9a-fA-F]{2})", lambda match: bytes([int(match[1], 16)]), data)
+        return bool(forbidden.search(decoded))
+
+    for xref in range(1, document.xref_length()):
+        if contains_forbidden(document.xref_object(xref).encode("utf-8")):
+            return True
+        if not document.xref_is_stream(xref):
+            continue
+        if document.xref_get_key(xref, "Subtype") == ("name", "/Image"):
+            continue
+        stream = document.xref_stream(xref) or b""
+        if contains_forbidden(stream) or re.search(
+            rb"(?<![A-Za-z])(?:BDC|BMC)(?![A-Za-z])", stream
+        ):
+            return True
+    return False
+
+
 def _reject_accessibility_text(document) -> None:
     """Fail closed when PDF accessibility structures could retain redacted content."""
-    if document_has_accessibility_text(document):
+    if _document_has_accessibility_text(document):
         raise InvalidPdfError("Accessibility content requires a different redaction method")
 
 
@@ -841,6 +864,7 @@ def inspect_pdf(path: Path, password: str | None = None) -> int:
 
 def inspect_pdf_text(path: Path) -> tuple[int, bool | None]:
     """Inspect at most the OCR page limit without returning or retaining document text."""
+    load_feature_symbols({"ocr"}, globals(), package=__package__)
     try:
         with pymupdf.open(path) as document:
             if (
@@ -1189,11 +1213,13 @@ def process_pdf(
 ) -> tuple[list[Path], str]:
     """Run one document conversion; returned paths are ready-to-download artifacts."""
     if operation == "html.to_pdf":
+        load_feature_symbols({"html"}, globals(), package=__package__)
         if len(sources) != 1:
             raise HtmlConversionError
         source, _ = sources[0]
         return [convert_html(source, output_dir)], "application/pdf"
     if operation == "html.to_image":
+        load_feature_symbols({"html"}, globals(), package=__package__)
         if len(sources) != 1:
             raise HtmlConversionError
         source, _ = sources[0]
@@ -1203,6 +1229,7 @@ def process_pdf(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     if operation == "pdf.sign_certificate":
+        load_feature_symbols({"signatures"}, globals(), package=__package__)
         if len(sources) != 2:
             raise PdfSignatureError("invalid_signature_inputs")
         try:
@@ -1221,6 +1248,7 @@ def process_pdf(
         )
         return [destination], "application/pdf"
     if operation == "pdf.verify_signature":
+        load_feature_symbols({"signatures"}, globals(), package=__package__)
         if len(sources) != 1:
             raise PdfSignatureError("invalid_signature_inputs")
         try:
@@ -1236,6 +1264,7 @@ def process_pdf(
         source = sources[0][0]
         ocr_source = None
         if options.get("ocr"):
+            load_feature_symbols({"ocr"}, globals(), package=__package__)
             ocr_source = output_dir / "ocr-input.pdf"
             make_searchable_pdf(source, ocr_source, options["language"])
             source = ocr_source
@@ -1247,11 +1276,13 @@ def process_pdf(
                 ocr_source.unlink(missing_ok=True)
         return [destination], "text/plain; charset=utf-8"
     if operation == "pdf.translate":
+        load_feature_symbols({"translation"}, globals(), package=__package__)
         if len(sources) != 1:
             raise InvalidPdfError
         source = sources[0][0]
         ocr_source = None
         if options.get("ocr"):
+            load_feature_symbols({"ocr"}, globals(), package=__package__)
             ocr_source = output_dir / "ocr-input.pdf"
             make_searchable_pdf(source, ocr_source, options["language"])
             source = ocr_source
@@ -1267,6 +1298,7 @@ def process_pdf(
                 ocr_source.unlink(missing_ok=True)
         return [destination], "application/pdf"
     if operation == "pdf.pdfa":
+        load_feature_symbols({"archive"}, globals(), package=__package__)
         if len(sources) != 1:
             raise InvalidPdfError
         destination = output_dir / "archival.pdf"
@@ -1331,6 +1363,7 @@ def process_pdf(
             document.close()
         return [destination], "application/pdf"
     if operation == "pdf.edit_text":
+        load_feature_symbols({"text_edit"}, globals(), package=__package__)
         if len(sources) != 1:
             raise PdfTextEditError("invalid_options")
         source, _ = sources[0]
@@ -1722,6 +1755,7 @@ def process_pdf(
             return [destination, *assets], "text/markdown"
 
         if operation == "pdf.ocr":
+            load_feature_symbols({"ocr"}, globals(), package=__package__)
             destination = output_dir / "searchable.pdf"
             make_searchable_pdf(source, destination, options["language"])
             return [destination], "application/pdf"
@@ -1884,3 +1918,7 @@ def process_pdf(
         if ocr_source is not None:
             ocr_source.unlink(missing_ok=True)
     raise InvalidPdfError
+
+
+def __getattr__(name: str) -> object:
+    return lazy_feature_attribute(name, package=__package__)
