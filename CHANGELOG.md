@@ -2,6 +2,12 @@
 
 This changelog records user-facing changes included in each release.
 
+## [Unreleased]
+
+### Changed
+
+- Document the current capability-to-dependency map and modular image-profile direction, and report full-image OCI size and build duration in CI.
+
 ## [1.6.2] - 2026-12-21
 
 ### Security

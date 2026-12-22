@@ -52,8 +52,10 @@ jobs:
         include:
           - runner: ubuntu-latest
             platform: linux/amd64
+            architecture: amd64
           - runner: ubuntu-24.04-arm
             platform: linux/arm64
+            architecture: arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -74,9 +76,38 @@ jobs:
           fi
       - uses: docker/setup-buildx-action@v4
         if: steps.changes.outputs.build == 'true'
+      - name: Start full image build timer
+        id: build-start
+        if: steps.changes.outputs.build == 'true'
+        shell: bash
+        run: echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         if: steps.changes.outputs.build == 'true'
         with:
           context: .
           platforms: ${{ matrix.platform }}
           push: false
+          outputs: type=oci,dest=${{ runner.temp }}/i-love-open-converter-${{ matrix.architecture }}.oci.tar
+      - name: Report full image OCI size
+        if: steps.changes.outputs.build == 'true'
+        shell: bash
+        env:
+          BUILD_START_EPOCH: ${{ steps.build-start.outputs.epoch }}
+          IMAGE_PLATFORM: ${{ matrix.platform }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          duration_seconds=$(($(date +%s) - BUILD_START_EPOCH))
+          python3 scripts/report_oci_image_size.py \
+            "$RUNNER_TEMP/i-love-open-converter-${ARCHITECTURE}.oci.tar" \
+            --platform "$IMAGE_PLATFORM" \
+            --build-export-seconds "$duration_seconds" \
+            --json-output "$RUNNER_TEMP/image-size-${ARCHITECTURE}.json" \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+      - name: Upload full image OCI size report
+        if: steps.changes.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-size-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/image-size-${{ matrix.architecture }}.json
+          if-no-files-found: error
+          retention-days: 30
