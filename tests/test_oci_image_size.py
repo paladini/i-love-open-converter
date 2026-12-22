@@ -195,8 +195,8 @@ def test_measure_oci_image_rejects_invalid_archive(tmp_path):
 def test_feature_matrix_lists_every_supported_operation():
     matrix = ROOT / "docs/architecture/feature-profile-matrix.md"
     content = matrix.read_text(encoding="utf-8")
-    section = content.split("## Candidate capability packs", maxsplit=1)[1].split(
-        "\nThe common application", maxsplit=1
+    section = content.split("## Operation IDs by pack", maxsplit=1)[1].split(
+        "\n## Manifest, dependencies", maxsplit=1
     )[0]
     documented_operations = set(re.findall(r"`((?:image|pdf|html|office)\.[a-z0-9_]+)`", section))
 

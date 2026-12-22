@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "profile": "full",
   "packs": [
     {
@@ -16,15 +16,16 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "image-privacy",
       "product": "images",
       "python_packages": [
-        "Pillow",
-        "opencv-python-headless",
-        "NumPy"
+        "opencv-python-headless"
       ],
       "system_packages": [],
       "executables": [],
@@ -34,7 +35,12 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "image-background",
@@ -53,7 +59,12 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "image-raster"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "image-heif",
@@ -74,7 +85,15 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "image-raster"
+      ],
+      "apt_packages": [
+        "libde265-0",
+        "libjpeg62-turbo"
+      ],
+      "included": true
     },
     {
       "id": "image-raw",
@@ -94,15 +113,21 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "image-raster"
+      ],
+      "apt_packages": [
+        "libjpeg62-turbo"
+      ],
+      "included": true
     },
     {
       "id": "image-psd",
       "product": "images",
       "python_packages": [
         "psd-tools[composite]",
-        "olefile",
-        "Pillow"
+        "olefile"
       ],
       "system_packages": [],
       "executables": [],
@@ -112,14 +137,17 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "image-raster"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "image-svg",
       "product": "images",
-      "python_packages": [
-        "WeasyPrint"
-      ],
+      "python_packages": [],
       "system_packages": [
         "Pango",
         "HarfBuzz",
@@ -132,16 +160,25 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime",
+        "html-render"
+      ],
+      "apt_packages": [
+        "libpango-1.0-0",
+        "libpangoft2-1.0-0",
+        "libharfbuzz-subset0",
+        "fonts-urw-base35",
+        "fonts-dejavu-core"
+      ],
+      "included": true
     },
     {
       "id": "pdf-core",
       "product": "pdf",
       "python_packages": [
-        "PyMuPDF",
-        "pypdf",
-        "Pillow",
-        "NumPy"
+        "pypdf"
       ],
       "system_packages": [],
       "executables": [],
@@ -151,7 +188,36 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime",
+        "pdf-ocr"
+      ],
+      "apt_packages": [],
+      "included": true
+    },
+    {
+      "id": "pdf-markdown",
+      "product": "pdf",
+      "python_packages": [
+        "pypdf",
+        "pymupdf4llm"
+      ],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none",
+      "requires": [
+        "document-runtime",
+        "pdf-ocr"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "pdf-office-export",
@@ -169,7 +235,14 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime",
+        "pdf-core",
+        "pdf-ocr"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "office-import",
@@ -190,13 +263,24 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [
+        "default-jre-headless",
+        "libreoffice-writer",
+        "libreoffice-calc",
+        "libreoffice-impress"
+      ],
+      "included": true
     },
     {
       "id": "html-render",
       "product": "pdf",
       "python_packages": [
-        "WeasyPrint"
+        "weasyprint",
+        "lxml"
       ],
       "system_packages": [
         "Pango",
@@ -210,7 +294,18 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [
+        "libpango-1.0-0",
+        "libpangoft2-1.0-0",
+        "libharfbuzz-subset0",
+        "fonts-urw-base35",
+        "fonts-dejavu-core"
+      ],
+      "included": true
     },
     {
       "id": "pdf-ocr",
@@ -234,7 +329,17 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [
+        "ghostscript",
+        "tesseract-ocr",
+        "tesseract-ocr-eng",
+        "tesseract-ocr-por"
+      ],
+      "included": true
     },
     {
       "id": "pdf-pdfa",
@@ -257,7 +362,15 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [
+        "ghostscript",
+        "default-jre-headless"
+      ],
+      "included": true
     },
     {
       "id": "pdf-summary",
@@ -276,7 +389,13 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime",
+        "pdf-ocr"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "pdf-translation",
@@ -296,13 +415,19 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime",
+        "pdf-ocr"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "pdf-signatures",
       "product": "pdf",
       "python_packages": [
-        "pyHanko",
+        "pyhanko",
         "cryptography"
       ],
       "system_packages": [
@@ -315,14 +440,17 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [],
+      "included": true
     },
     {
       "id": "pdf-text-edit",
       "product": "pdf",
-      "python_packages": [
-        "PyMuPDF"
-      ],
+      "python_packages": [],
       "system_packages": [],
       "executables": [],
       "models": [],
@@ -331,20 +459,67 @@
         "linux/amd64",
         "linux/arm64"
       ],
-      "worker_network": "none"
+      "worker_network": "none",
+      "requires": [
+        "document-runtime"
+      ],
+      "apt_packages": [],
+      "included": true
+    },
+    {
+      "id": "document-runtime",
+      "product": "shared",
+      "python_packages": [
+        "PyMuPDF",
+        "Pillow",
+        "numpy"
+      ],
+      "system_packages": [],
+      "apt_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "requires": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none",
+      "included": true
+    },
+    {
+      "id": "image-to-pdf",
+      "product": "images",
+      "python_packages": [],
+      "system_packages": [],
+      "apt_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "requires": [
+        "document-runtime"
+      ],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none",
+      "included": true
     }
   ],
   "shared_assets": [
     "css/app.css",
+    "brand/favicon.svg",
+    "brand/exports/favicon-32.png",
+    "brand/favicon.ico",
+    "brand/apple-touch-icon.png",
+    "brand/site.webmanifest",
+    "brand/android-chrome-192.png",
+    "brand/android-chrome-512.png",
     "brand/mark.png",
     "js/app.js",
-    "js/pdf-thumbnails.js",
-    "js/watermark-preview.js",
-    "js/region-editor.js",
     "js/tool-chaining.js",
-    "js/worker-status.js",
-    "vendor/cropper.min.css",
-    "vendor/cropper.min.js"
+    "js/worker-status.js"
   ],
   "catalog_placeholders": [
     {
@@ -648,7 +823,9 @@
         "image"
       ],
       "template": "index.html",
-      "assets": [],
+      "assets": [
+        "js/region-editor.js"
+      ],
       "name": {
         "pt-BR": "Desfocar regiões",
         "en": "Blur regions"
@@ -680,7 +857,10 @@
         "image"
       ],
       "template": "index.html",
-      "assets": [],
+      "assets": [
+        "vendor/cropper.min.css",
+        "vendor/cropper.min.js"
+      ],
       "name": {
         "pt-BR": "Recortar imagem",
         "en": "Crop image"
@@ -696,7 +876,9 @@
         "image"
       ],
       "template": "index.html",
-      "assets": [],
+      "assets": [
+        "js/watermark-preview.js"
+      ],
       "name": {
         "pt-BR": "Adicionar marca dágua",
         "en": "Add image watermark"
@@ -705,7 +887,7 @@
     {
       "id": "image.to_pdf",
       "product": "images",
-      "pack": "image-raster",
+      "pack": "image-to-pdf",
       "status": "implemented",
       "handler": "pdf",
       "modules": [
@@ -749,7 +931,9 @@
         "pymupdf"
       ],
       "template": "pdf-tool.html",
-      "assets": [],
+      "assets": [
+        "js/pdf-thumbnails.js"
+      ],
       "name": {
         "pt-BR": "Dividir PDF",
         "en": "Split PDF"
@@ -766,7 +950,9 @@
         "pymupdf"
       ],
       "template": "pdf-tool.html",
-      "assets": [],
+      "assets": [
+        "js/pdf-thumbnails.js"
+      ],
       "name": {
         "pt-BR": "Girar PDF",
         "en": "Rotate PDF"
@@ -828,7 +1014,7 @@
     {
       "id": "pdf.to_markdown",
       "product": "pdf",
-      "pack": "pdf-core",
+      "pack": "pdf-markdown",
       "status": "implemented",
       "handler": "pdf",
       "modules": [
@@ -1573,20 +1759,48 @@
     "models": [],
     "assets": [
       "css/app.css",
+      "brand/favicon.svg",
+      "brand/exports/favicon-32.png",
+      "brand/favicon.ico",
+      "brand/apple-touch-icon.png",
+      "brand/site.webmanifest",
+      "brand/android-chrome-192.png",
+      "brand/android-chrome-512.png",
       "brand/mark.png",
       "js/app.js",
-      "js/pdf-thumbnails.js",
-      "js/watermark-preview.js",
-      "js/region-editor.js",
       "js/tool-chaining.js",
-      "js/worker-status.js",
-      "vendor/cropper.min.css",
-      "vendor/cropper.min.js"
+      "js/worker-status.js"
     ],
     "architectures": [
       "linux/amd64",
       "linux/arm64"
     ],
-    "worker_network": "none"
-  }
+    "worker_network": "none",
+    "apt_packages": [
+      "ca-certificates",
+      "libc6"
+    ]
+  },
+  "selected_packs": [
+    "document-runtime",
+    "html-render",
+    "image-background",
+    "image-heif",
+    "image-privacy",
+    "image-psd",
+    "image-raster",
+    "image-raw",
+    "image-svg",
+    "image-to-pdf",
+    "office-import",
+    "pdf-core",
+    "pdf-markdown",
+    "pdf-ocr",
+    "pdf-office-export",
+    "pdf-pdfa",
+    "pdf-signatures",
+    "pdf-summary",
+    "pdf-text-edit",
+    "pdf-translation"
+  ]
 }

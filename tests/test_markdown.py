@@ -128,3 +128,27 @@ def test_pdf_to_markdown_preserves_detectable_heading(settings):
             assert any(
                 line.startswith("#") and "A Large Heading" in line for line in markdown.splitlines()
             )
+
+
+def test_pdf_to_markdown_preserves_reading_order_across_columns(settings):
+    document = pymupdf.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "Two column report", fontsize=24)
+    page.insert_text((72, 130), "Left column begins here.", fontsize=11)
+    page.insert_text((330, 130), "Right column continues the report.", fontsize=11)
+    page.insert_text((72, 180), "The page ends with a summary.", fontsize=11)
+    source = document.tobytes()
+    document.close()
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs", data={"operation": "pdf.to_markdown"},
+            files={"files": ("columns.pdf", source, "application/pdf")},
+        )
+        assert response.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(response.json()["status_url"] + "/download")
+        with ZipFile(BytesIO(result.content)) as archive:
+            markdown = archive.read("document.md").decode("utf-8")
+            assert markdown.index("Left column begins here.") < markdown.index(
+                "Right column continues the report."
+            ) < markdown.index("The page ends with a summary.")

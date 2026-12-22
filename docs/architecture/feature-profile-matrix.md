@@ -1,151 +1,179 @@
-# Feature profile inventory and image baseline
+# Feature packs, profile resolution, and image baseline
 
-This inventory describes the full compatibility image at v1.6.2 (`main`,
-`e07948c0c329d10619bce82772e25c93108010a7`). It is the evidence baseline for
-[issue #34](https://github.com/paladini/i-love-open-converter/issues/34) and
-the profile initiative in
-[issue #33](https://github.com/paladini/i-love-open-converter/issues/33).
-Candidate packs remain analysis labels for image contents; the application
-still builds and publishes the full compatibility image. A versioned capability
-manifest now describes the operations and their runtime requirements and is
-shared by the web app and worker. Profile-specific package and asset selection
-is the follow-up in #36.
+The capability manifest at
+[`src/i_love_open_converter/capabilities.json`](../../src/i_love_open_converter/capabilities.json)
+is the source of truth for operation-to-pack assignment, pack dependencies,
+Python groups, native packages, models, assets, and declared architectures.
+`scripts/feature_profiles.py` resolves canonical and custom selections from
+that manifest. The manifest is packaged into each image and is read by the web
+application and worker.
 
-The operation list comes from `SUPPORTED_OPERATIONS` in `main.py` plus
-`FAMILIES` in `office_ops.py`. The checked-in `OPERATION_CASES` map in
-`tests/test_conversion_coverage.py` supplies the success witness for each of
-the 53 accepted operations. `PDF_TOOL_ROUTES`, the catalog in `templates/`,
-and the bilingual README format tables cross-check the UI and documented
-surfaces.
+The measured image baseline below belongs to the published full compatibility
+image at v1.6.2 (`main`, `e07948c0c329d10619bce82772e25c93108010a7`). It is
+evidence for [issue #34](https://github.com/paladini/i-love-open-converter/issues/34)
+and the profile initiative in
+[#33](https://github.com/paladini/i-love-open-converter/issues/33); it is not a
+measurement of the `images`, `pdf`, or `custom` profiles.
 
-## Candidate capability packs
+## Profile selection and dependency closure
 
-| Candidate pack | Current operation IDs | Current dependency and asset evidence |
+Canonical profiles select operation packs by manifest `product`, with the
+shared image-to-PDF workflow included in both product profiles. The resolver
+then adds the transitive closure of every selected pack's `requires` entries.
+The core web, API, queue, and worker runtime is common to all profiles.
+
+| Profile | Packs selected directly | Packs added by dependency closure |
 | --- | --- | --- |
-| `image-raster` | `image.convert`, `image.from_jpg`, `image.resize`, `image.compress`, `image.rotate`, `image.meme`, `image.upscale`, `image.crop`, `image.watermark`, `image.editor` | Pillow. Image editor and tool controls also need the related template and JavaScript/CSS assets. |
-| `image-privacy` | `image.blur_faces`, `image.blur_plates`, `image.blur_regions` | Pillow for image edits; OpenCV headless and its bundled Haar cascades for automated face and plate detection. Manual region selection does not require OpenCV. See `image_ops.py` and `THIRD_PARTY_NOTICES.md` (OpenCV package license: Apache-2.0). |
-| `image-background` | `image.remove_background` | `rembg[cpu]`, ONNX Runtime, and the bundled `u2netp.onnx` weights. The model is downloaded and SHA-256 checked during image build; the U-2-Net notice is Apache-2.0. |
-| `image-heif` | `image.from_heic` | Custom libheif 1.23.7 build, libde265, libjpeg-turbo, and `heif-info` / `heif-dec`. The current build disables unrelated libheif codecs. Notices record LGPL/MIT obligations and source URLs. |
-| `image-raw` | `image.from_raw` | rawpy 0.28.0 custom wheel and LibRaw 0.22.3 shared library. OpenMP, LittleCMS, and GPL demosaic packs are disabled; MIT and dual LGPL-2.1/CDDL notices are bundled. |
-| `image-psd` | `image.from_psd` | `psd-tools[composite]` and `olefile`, plus Pillow for raster output. The psd-tools notice is MIT. |
-| `image-svg` | `image.from_svg` | Static SVG validation uses the Python standard library. Rasterization reuses the isolated `html_worker` and therefore also needs the HTML renderer and its native libraries. |
-| `pdf-core` | `image.to_pdf`, `pdf.merge`, `pdf.split`, `pdf.rotate`, `pdf.compress`, `pdf.to_image`, `pdf.extract_images`, `pdf.to_markdown`, `pdf.watermark`, `pdf.page_numbers`, `pdf.organize`, `pdf.crop`, `pdf.edit`, `pdf.edit_text`, `pdf.sign`, `pdf.protect`, `pdf.unlock`, `pdf.redact`, `pdf.forms`, `pdf.repair`, `pdf.compare` | PyMuPDF, pypdf, Pillow, common file/queue runtime, and route-specific templates/assets. `image.to_pdf` also contains scan-page behavior that imports NumPy. NumPy is currently transitive in the lock, despite direct use in `scan_ops.py` and image privacy code. `pdf.sign` is a visual signature. |
-| `pdf-office-export` | `pdf.to_word`, `pdf.to_powerpoint`, `pdf.to_excel` | PyMuPDF plus `pdf2docx`, `python-pptx`, and `xlsxwriter`; format-specific worker modules and output templates/assets. Some shared transitive dependencies must be tested before a pack boundary is fixed. |
-| `office-import` | `office.word_to_pdf`, `office.powerpoint_to_pdf`, `office.excel_to_pdf` | LibreOffice Writer, Calc, and Impress executables. Conversion runs in a bounded, isolated subprocess. The image currently installs `default-jre-headless` as well. |
-| `html-render` | `html.to_pdf`, `html.to_image` | WeasyPrint, Pango, HarfBuzz subset library, and fonts. HTML and SVG rendering use an isolated subprocess. Only the web process fetches bounded public URLs; the worker has no network. |
-| `pdf-ocr` | `pdf.ocr`; optional OCR paths for `pdf.to_word`, `pdf.to_excel`, `pdf.to_markdown`, `pdf.summary`, and `pdf.translate` | OCRmyPDF, Ghostscript, Tesseract, and English/Portuguese trained data. Notices identify OCRmyPDF as MPL-2.0 and Tesseract/trained data as Apache-2.0. |
-| `pdf-pdfa` | `pdf.pdfa` | Ghostscript, its sRGB ICC profile, veraPDF 1.30.4, and Java. The verifier is installed in a build stage and copied into the final image. |
-| `pdf-summary` | `pdf.summary` | PyMuPDF extractive fallback plus optional CTranslate2, SentencePiece, and the pinned FLAN-T5-small INT8 model for abstractive output. The bundled model is Apache-2.0. |
-| `pdf-translation` | `pdf.translate` | CTranslate2, SentencePiece, and two pinned Argos/OPUS English↔Brazilian Portuguese model packages. Model archives are hash-verified at build time; notices record CC BY 4.0 model attribution. |
-| `pdf-signatures` | `pdf.sign_certificate`, `pdf.verify_signature` | pyHanko, cryptography, and the certificate validation dependency set. Certificate-chain trust, revocation, and trusted time are explicitly outside the product's verification claim. |
+| `full` | All packs in the manifest, including the shared `document-runtime` pack. | None; all dependencies are already selected. |
+| `images` | All packs with `product: images`, including `image-to-pdf`. | `document-runtime` and `html-render`; SVG needs the HTML rendering runtime, but the HTML operations are not enabled by that dependency alone. |
+| `pdf` | All packs with `product: pdf`, plus `image-to-pdf` for the cross-product scan workflow. | `document-runtime`. Other required PDF packs, including `pdf-core` and `pdf-ocr`, are selected as PDF product packs. |
+| `custom` | The explicitly named operation packs. | The transitive dependency closure from `requires`; dependency packs do not expose their own operations unless explicitly selected. |
 
-The common application and job-queue layer is shared by every candidate
-profile: FastAPI, Uvicorn, Jinja2, multipart parsing, SQLite-backed job state,
-shared input/output storage, and the worker. The manifest and lazy import
-boundary are implemented in #35, so catalog visibility, route registration,
-API validation, and worker dispatch use the same operation contract. #36 will
-select the matching Python packages, native tools, model files, and static
-assets when each image is built.
+`document-runtime` is a shared, dependency-only pack. The custom resolver
+rejects it as a direct selection, but includes it whenever a selected operation
+pack requires it. A custom image's enabled operation set comes only from the
+explicitly selected packs. For example, selecting `pdf-office-export` closes
+over `document-runtime`, `pdf-core`, and `pdf-ocr`, while enabling only
+`pdf.to_word`, `pdf.to_powerpoint`, and `pdf.to_excel`.
 
-All 53 current operation IDs are listed above. A dependency can belong to more
-than one pack: Pillow and PyMuPDF are used across tools; `html-render` is also
-needed by `image-svg`; and OCR is an optional path inside several PDF
-operations. Pack boundaries must follow those overlaps rather than the UI's
-product labels alone.
+The following direct selections and dependencies reflect manifest schema v2.
+The full operation IDs remain in the manifest so docs and tests do not maintain
+a second capability contract.
 
-## Installed dependency and artifact inventory
+| Pack ID | Product | Operation boundary | Manifest dependencies | Main runtime contents |
+| --- | --- | --- | --- | --- |
+| `image-raster` | images | Raster convert, JPG convert, resize, compress, rotate, meme, upscale, crop, watermark, and editor. | — | Pillow; operation templates and assets resolved from the manifest. |
+| `image-privacy` | images | Face, plate, and manually selected region blur. | `document-runtime` | OpenCV headless and its detection data; manual region editing also uses shared browser assets. |
+| `image-background` | images | Background removal. | `image-raster` | `rembg[cpu]`, ONNX Runtime, and `u2netp.onnx`. |
+| `image-heif` | images | HEIC/HEIF/HIF conversion. | `image-raster` | Custom libheif build, libde265, libjpeg-turbo, `heif-info`, and `heif-dec`. |
+| `image-raw` | images | Camera RAW conversion. | `image-raster` | rawpy and LibRaw; OpenMP, LittleCMS, and GPL demosaic packs are disabled. |
+| `image-psd` | images | PSD conversion. | `image-raster` | `psd-tools[composite]` and `olefile`. |
+| `image-svg` | images | Static SVG conversion. | `document-runtime`, `html-render` | SVG validation and the shared isolated HTML renderer with its native libraries and fonts. This dependency does not enable HTML-to-PDF or HTML-to-image operations in `images`. |
+| `image-to-pdf` | images | Image scan, crop, and page-layout workflows that produce PDF. | `document-runtime` | Shared document runtime and operation-specific browser assets. Selected by both canonical product profiles. |
+| `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, forms, repair, and compare. | `document-runtime`, `pdf-ocr` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
+| `pdf-markdown` | pdf | Export PDF text, tables, headings, and embedded images to Markdown. | `document-runtime`, `pdf-ocr` | pymupdf4llm and pypdf plus shared PyMuPDF, Pillow, and NumPy. The optional OCR setting uses the `pdf-ocr` dependency. |
+| `pdf-office-export` | pdf | PDF to Word, PowerPoint, and Excel. | `document-runtime`, `pdf-core`, `pdf-ocr` | pdf2docx, python-pptx, and xlsxwriter. OCR remains an optional path for supported scanned inputs. |
+| `office-import` | pdf | Word, PowerPoint, and Excel to PDF. | `document-runtime` | LibreOffice Writer, Calc, and Impress plus headless Java. |
+| `html-render` | pdf | HTML file or bounded public URL to PDF or images. | `document-runtime` | WeasyPrint, lxml, Pango, HarfBuzz subset support, and fonts. The web process handles bounded URL fetches; the worker has no network. |
+| `pdf-ocr` | pdf | Searchable PDF OCR and optional OCR paths in PDF export, Markdown, summary, and translation workflows. | `document-runtime` | OCRmyPDF, Ghostscript, Tesseract, and English/Portuguese trained data. |
+| `pdf-pdfa` | pdf | PDF to PDF/A conversion with output validation. | `document-runtime` | Ghostscript, sRGB ICC profile, Java, and veraPDF. |
+| `pdf-summary` | pdf | Local PDF summaries. | `document-runtime`, `pdf-ocr` | PyMuPDF extractive fallback plus optional CTranslate2, SentencePiece, and FLAN-T5-small INT8 model. |
+| `pdf-translation` | pdf | Local English↔Brazilian Portuguese translation. | `document-runtime`, `pdf-ocr` | CTranslate2, SentencePiece, and the two pinned Argos/OPUS models. Model archives are hash-verified at build time. |
+| `pdf-signatures` | pdf | Certificate-backed signing and signature verification. | `document-runtime` | pyHanko, cryptography, and certificate validation dependencies. Trust, revocation, and trusted time are outside the verification claim. |
+| `pdf-text-edit` | pdf | Edit selectable PDF text. | `document-runtime` | Shared document runtime; no separate third-party package group. |
+| `document-runtime` | shared | Dependency-only; no operations are assigned directly to this pack. | — | PyMuPDF, Pillow, and NumPy. Included as a dependency where required. |
 
-The current direct runtime package list is in `pyproject.toml` and its exact
-resolution in `uv.lock`. It includes FastAPI, Jinja2, Pillow, python-multipart,
-Uvicorn, pypdf, olefile, PyMuPDF, pdf2docx, python-pptx, xlsxwriter,
-rembg/ONNX Runtime, OpenCV, OCRmyPDF, WeasyPrint, lxml, CTranslate2,
-SentencePiece, psd-tools, rawpy, pyHanko, and cryptography. Transitive wheels
-remain part of the image until a lockfile and import test establish a safe
-feature boundary. In particular, NumPy is imported by source code but is not a
-direct project dependency today.
+## Operation IDs by pack
 
-The final Debian image installs Ghostscript, URW/DejaVu fonts, libde265,
-libjpeg-turbo, Pango, HarfBuzz, Java, three LibreOffice components, Tesseract,
-and English/Portuguese Tesseract data. Multi-stage builders also produce
-libheif/LibRaw artifacts, veraPDF, U2NetP weights, an INT8 summary model, and
-offline translation data. Build-only compilers and model conversion toolchains
-are not copied as final runtime packages, although their outputs are.
+The operation identifiers are listed here so changes to the product catalog can
+be checked against pack ownership. `document-runtime` is dependency-only and
+does not directly enable operations.
+
+| Pack | Operation IDs |
+| --- | --- |
+| `image-raster` | `image.convert`, `image.from_jpg`, `image.resize`, `image.compress`, `image.rotate`, `image.meme`, `image.upscale`, `image.editor`, `image.crop`, `image.watermark` |
+| `image-privacy` | `image.blur_faces`, `image.blur_plates`, `image.blur_regions` |
+| `image-background` | `image.remove_background` |
+| `image-heif` | `image.from_heic` |
+| `image-raw` | `image.from_raw` |
+| `image-psd` | `image.from_psd` |
+| `image-svg` | `image.from_svg` |
+| `pdf-core` | `pdf.merge`, `pdf.split`, `pdf.rotate`, `pdf.compress`, `pdf.to_image`, `pdf.extract_images`, `pdf.watermark`, `pdf.page_numbers`, `pdf.organize`, `pdf.crop`, `pdf.edit`, `pdf.sign`, `pdf.protect`, `pdf.unlock`, `pdf.redact`, `pdf.forms`, `pdf.repair`, `pdf.compare` |
+| `pdf-markdown` | `pdf.to_markdown` |
+| `pdf-office-export` | `pdf.to_word`, `pdf.to_powerpoint`, `pdf.to_excel` |
+| `office-import` | `office.word_to_pdf`, `office.powerpoint_to_pdf`, `office.excel_to_pdf` |
+| `html-render` | `html.to_pdf`, `html.to_image` |
+| `pdf-ocr` | `pdf.ocr` |
+| `pdf-pdfa` | `pdf.pdfa` |
+| `pdf-summary` | `pdf.summary` |
+| `pdf-translation` | `pdf.translate` |
+| `pdf-signatures` | `pdf.sign_certificate`, `pdf.verify_signature` |
+| `pdf-text-edit` | `pdf.edit_text` |
+| `document-runtime` | — |
+| `image-to-pdf` | `image.to_pdf` |
+
+`image-raster`, OpenCV, rendering, and PDF dependencies overlap. Do not infer
+that installing a dependency pack enables its product operations. In
+particular, `html-render` is a direct PDF product pack and a dependency of
+`image-svg`; `image-to-pdf` is selected in both `images` and `pdf`; and OCR is
+an optional workflow inside several PDF operation packs.
+
+## Manifest, dependencies, models, and assets
+
+Core project dependencies are declared in `pyproject.toml`; optional Python
+groups correspond to capability packs and resolve through `uv.lock`. Image
+builds select only the groups in the resolved profile and install them from the
+frozen lockfile. The profile selection also filters apt packages, native
+artifacts, models, templates, and static assets. Templates and static files
+referenced by active operations are retained with the shared shell assets; the
+others are removed from the prepared build context.
+
+Model and native artifacts are included only when required by a selected pack
+or its dependency closure. Background removal uses the U-2-NetP model; PDF
+summary and translation use their pinned local models; OCR uses its English and
+Portuguese trained data. These resources are installed at image build time.
+The worker remains network-isolated and does not download packages or models
+at service startup.
+
+The common application runtime includes FastAPI, Uvicorn, Jinja2, multipart
+handling, SQLite-backed job state, shared input/output storage, and the worker.
+`capabilities.py` validates the packaged manifest. The web catalog, route
+availability, and API acceptance derive from implemented operations in that
+manifest; worker dispatch uses the same operation contract. Operations omitted
+from a profile have no active template or operation-specific assets and are
+rejected by the API as unsupported.
 
 Third-party source and bundled notices for models, OpenCV cascades, HEIF,
-LibRaw/rawpy, OCR data, translation models, FLAN-T5, and Cropper.js are
-documented in `THIRD_PARTY_NOTICES.md` and `licenses/`. Other Python and Debian
-package notices remain with their resolved packages. This table is a
-dependency map, not a claim that every transitive package can already be
-removed independently.
-
-The application templates and static assets are copied together today. The
-operation-specific route/template/JavaScript relationship is visible in
-`PDF_TOOL_ROUTES`, `templates/`, and `static/js/`; shared shell files such as
-`app.js`, `tool-shell.js`, CSS, fonts, and brand assets may remain common even
-when a profile omits a product. Cropper.js is vendored locally and licensed
-MIT.
+LibRaw/rawpy, OCR data, translation models, FLAN-T5, and Cropper.js are recorded
+in `THIRD_PARTY_NOTICES.md` and `licenses/`. Profile builds must retain notices
+for the included dependencies and data. This inventory does not imply that a
+transitive package can be removed independently of its tested pack boundary.
 
 ## Runtime and architecture constraints
 
-- The full image is built on native `linux/amd64` and `linux/arm64` CI runners;
-  these are the currently verified container architectures. This does not
-  independently certify each proposed pack before its own build and smoke
-  checks exist.
-- Compose uses one exact image tag for the web service and worker. Both mount
-  the same data directory and SQLite queue. The worker has `network_mode: none`
-  and bounded memory/PIDs/tmp storage; the web service handles the explicitly
-  supported public-URL fetch path.
-- Offline translation/OCR/model data is installed during image build. No
-  profile may download packages or models at service startup.
-- File processing and results remain local to the operator's configured data
-  volume. The profile proposal must preserve this behavior and the current
-  worker isolation contract.
+- The full compatibility image is verified on native `linux/amd64` and
+  `linux/arm64` CI runners. The manifest declares both architectures for the
+  current packs; that declaration alone does not prove a profile image builds
+  or runs on both. Profile-specific native build and smoke evidence belongs to
+  #37.
+- Compose supplies the same image tag to `web` and `worker`; both mount the
+  same data directory and SQLite queue. The worker uses `network_mode: none`
+  and bounded memory, PID, and temporary storage. Only the web process handles
+  the supported public-URL fetch path.
+- The packaged manifest filters catalog/API operations and worker dispatch as
+  one contract. A profile image must pass startup and included-operation smoke
+  checks before publication.
+- File processing and results remain on the operator's configured data volume.
+  Profile switching does not alter the bind-mount definition, but operators
+  should check pending jobs against the target profile's included operations
+  and back up their data before an application-version upgrade.
 
-## CI size baseline
+## Measured full-image CI baseline
 
-The CI `container` job builds the current full image natively for each
+The CI container job builds the v1.6.2 full image natively for each
 architecture and exports a temporary OCI layout without pushing to a registry.
-`scripts/report_oci_image_size.py` records the selected platform's compressed
-layer, config, and manifest descriptor bytes, plus the wall time for the build
-and OCI export. Its compressed payload total is the layer, config, and
-single-platform image manifest bytes; it excludes the OCI `index.json` and
-outer tar framing. It also excludes separate provenance attestation manifests,
-which are attached to the image index and are not part of the selected
-platform's runnable layer payload. For gzip or uncompressed layers, the
-reporter streams layer content to count uncompressed tar bytes without
-extracting files. It marks unpacked size unavailable when a layer format
-cannot be decoded by the standard library.
+`scripts/report_oci_image_size.py` records compressed layer, config, and
+single-platform manifest descriptor bytes, plus wall time for build and export.
+The compressed OCI payload total excludes `index.json`, outer tar framing, and
+separate provenance attestation manifests. For gzip or uncompressed layers,
+the reporter streams layer content to count uncompressed tar bytes without
+extracting files; it marks unpacked size unavailable for formats that the
+standard library cannot decode.
 
 | Platform | Compressed OCI payload | Compressed layer blobs | Uncompressed layer tar bytes | Build and export time | Evidence |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `linux/amd64` | 0.974 GB (973,634,978 bytes) | 0.974 GB (973,614,933 bytes) | 2.285 GB (2,285,261,312 bytes) | 320 seconds | [CI run 51064422238, attempt 2](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
-| `linux/arm64` | 0.908 GB (908,273,414 bytes) | 0.908 GB (908,253,375 bytes) | 2.143 GB (2,143,170,560 bytes) | 179 seconds | [CI run 51064422238, attempt 1](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
+| `linux/amd64` | 973,634,978 bytes | 973,614,933 bytes | 2,285,261,312 bytes | 320 seconds | [CI run 51064422238, attempt 2](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
+| `linux/arm64` | 908,273,414 bytes | 908,253,375 bytes | 2,143,170,560 bytes | 179 seconds | [CI run 51064422238, attempt 1](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
 
-The JSON reports are retained as separate 30-day workflow artifacts and the
-same measurements appear in each job summary. The table records the successful
-native builds from the linked run; the AMD64 job passed on its second attempt
+The successful native reports are retained as 30-day workflow artifacts and
+appear in the CI job summaries. The AMD64 build passed on its second attempt
 after a transient upstream HTTP 429. Do not use the outer OCI tar file size as
 the registry image size.
 
-Only the full image exists at this stage. Shared-versus-profile-unique layer
-bytes cannot be measured until profile images are built. Startup and memory
-figures are also unavailable: this CI build has no stable deployment benchmark
-or representative workload. These values are intentionally not estimated.
-
-### Proposed budget for maintainer review
-
-Propose a full-profile ceiling of **110% of the measured
-architecture-specific baseline** (a 10% maintenance allowance), rounded up to
-the next byte:
-
-| Platform | Proposed full-profile ceiling |
-| --- | ---: |
-| `linux/amd64` | 1.071 GB (1,070,998,476 bytes) |
-| `linux/arm64` | 0.999 GB (999,100,756 bytes) |
-
-This is a proposal for maintainer review, not an enforced CI threshold. Do not
-set an `images`, `pdf`, or `custom` numeric budget until those images exist and
-have their own measured baselines under #36.
+This table measures only the full v1.6.2 image. It does not establish profile
+size, image transfer savings, startup time, or memory use. Add per-profile,
+per-architecture measurements after the profile CI in #37 completes; until
+then, do not set profile size budgets or state size/performance improvements.
 
 ## Related architecture decision
 

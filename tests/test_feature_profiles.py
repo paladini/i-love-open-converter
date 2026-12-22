@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import json
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from i_love_open_converter.capabilities import load_capability_manifest
+
+ROOT = Path(__file__).parents[1]
+PROFILE_TOOLS = runpy.run_path(str(ROOT / "scripts/feature_profiles.py"))
+PROFILE_ERROR = PROFILE_TOOLS["ProfileError"]
+resolve_profile = PROFILE_TOOLS["resolve_profile"]
+profile_manifest = PROFILE_TOOLS["profile_manifest"]
+load_inputs = PROFILE_TOOLS["load_inputs"]
+
+
+@pytest.fixture
+def source_manifest():
+    manifest, _ = load_inputs()
+    return manifest
+
+
+def test_canonical_profiles_keep_cross_product_dependencies_without_enabling_them(
+    source_manifest,
+):
+    image_selection = resolve_profile(source_manifest, "images")
+    assert "image.to_pdf" in image_selection["operations"]
+    assert "html-render" in image_selection["included_packs"]
+    assert "html.to_pdf" not in image_selection["operations"]
+    assert "pdf-ocr" not in image_selection["included_packs"]
+    assert "u2netp.onnx" in image_selection["models"]
+    assert "FLAN-T5-small INT8" not in image_selection["models"]
+
+    pdf_selection = resolve_profile(source_manifest, "pdf")
+    assert "image.to_pdf" in pdf_selection["operations"]
+    assert "pdf.ocr" in pdf_selection["operations"]
+    assert "pdf-ocr" in pdf_selection["included_packs"]
+    assert "u2netp.onnx" not in pdf_selection["models"]
+    assert "FLAN-T5-small INT8" in pdf_selection["models"]
+
+
+def test_custom_profile_closes_pack_dependencies_and_keeps_other_operations_omitted(
+    source_manifest, tmp_path
+):
+    selection = resolve_profile(
+        source_manifest,
+        "custom",
+        ("pdf-office-export",),
+        architecture="linux/arm64",
+    )
+    assert set(selection["included_packs"]) == {
+        "document-runtime",
+        "pdf-core",
+        "pdf-office-export",
+        "pdf-ocr",
+    }
+    assert set(selection["operations"]) == {
+        "pdf.to_word",
+        "pdf.to_powerpoint",
+        "pdf.to_excel",
+    }
+    assert {"document-runtime", "pdf-office-export", "pdf-ocr"} <= set(selection["python_groups"])
+    assert "pdf-core" in selection["python_groups"]
+
+    selected_manifest = profile_manifest(source_manifest, selection)
+    manifest_path = tmp_path / "capabilities.json"
+    manifest_path.write_text(json.dumps(selected_manifest), encoding="utf-8")
+    built = load_capability_manifest(manifest_path, asset_root=ROOT / "src/i_love_open_converter")
+    assert built.profile == "custom"
+    assert built.included_pack_ids == frozenset(selection["included_packs"])
+    assert built.implemented_operation_ids == frozenset(selection["operations"])
+
+
+def test_markdown_profile_keeps_ocr_optional_without_enabling_other_pdf_operations(
+    source_manifest,
+):
+    selection = resolve_profile(source_manifest, "custom", ("pdf-markdown",))
+
+    assert set(selection["included_packs"]) == {
+        "document-runtime",
+        "pdf-markdown",
+        "pdf-ocr",
+    }
+    assert selection["operations"] == ["pdf.to_markdown"]
+    assert "pdf.ocr" not in selection["operations"]
+    assert {"document-runtime", "pdf-markdown", "pdf-ocr"} <= set(selection["python_groups"])
+
+
+@pytest.mark.parametrize(
+    ("profile", "packs", "message"),
+    [
+        ("custom", (), "at least one"),
+        ("custom", ("not-a-pack",), "Unknown capability packs"),
+        ("custom", ("image-raster", "image-raster"), "cannot be repeated"),
+        ("custom", ("document-runtime",), "installed automatically"),
+        ("images", ("image-raster",), "only valid with the custom profile"),
+    ],
+)
+def test_invalid_profile_selection_fails_with_actionable_error(
+    source_manifest, profile, packs, message
+):
+    with pytest.raises(PROFILE_ERROR, match=message):
+        resolve_profile(source_manifest, profile, packs)
+
+
+def test_dependency_cycles_and_architecture_gaps_fail_before_build(source_manifest):
+    image_raster = next(pack for pack in source_manifest["packs"] if pack["id"] == "image-raster")
+    document_runtime = next(
+        pack for pack in source_manifest["packs"] if pack["id"] == "document-runtime"
+    )
+    image_raster["requires"] = ["document-runtime"]
+    document_runtime["requires"] = ["image-raster"]
+    with pytest.raises(PROFILE_ERROR, match="dependency cycle"):
+        resolve_profile(source_manifest, "custom", ("image-raster",))
+
+    document_runtime["requires"] = []
+    image_raster["architectures"] = ["linux/amd64"]
+    with pytest.raises(PROFILE_ERROR, match="does not support linux/arm64"):
+        resolve_profile(source_manifest, "custom", ("image-raster",), architecture="linux/arm64")
+
+
+def test_prepare_writes_filtered_manifest_and_only_selected_templates(tmp_path):
+    output_package = tmp_path / "image-package"
+    selection_path = tmp_path / "selection.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/feature_profiles.py"),
+            "prepare",
+            "--profile",
+            "images",
+            "--source-root",
+            str(ROOT / "src/i_love_open_converter"),
+            "--output-root",
+            str(output_package),
+            "--selection-output",
+            str(selection_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    profile = load_capability_manifest(
+        output_package / "capabilities.json", asset_root=output_package
+    )
+    assert profile.profile == "images"
+    assert "image.to_pdf" in profile.implemented_operation_ids
+    assert "pdf.merge" not in profile.implemented_operation_ids
+    assert "pdf-to-word.html" not in {path.name for path in output_package.glob("templates/*")}
+    assert "scan-to-pdf.html" in {path.name for path in output_package.glob("templates/*")}
+    selection = json.loads(selection_path.read_text(encoding="utf-8"))
+    assert selection["profile"] == "images"
+
+
+def test_prepare_prunes_optional_assets_for_a_small_custom_profile(tmp_path):
+    output_package = tmp_path / "background-removal-package"
+    selection_path = tmp_path / "selection.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/feature_profiles.py"),
+            "prepare",
+            "--profile",
+            "custom",
+            "--packs",
+            "image-background",
+            "--source-root",
+            str(ROOT / "src/i_love_open_converter"),
+            "--output-root",
+            str(output_package),
+            "--selection-output",
+            str(selection_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    static = output_package / "static"
+    for asset in (
+        "js/pdf-thumbnails.js",
+        "vendor/cropper.min.css",
+        "vendor/cropper.min.js",
+        "js/region-editor.js",
+        "js/watermark-preview.js",
+    ):
+        assert not (static / asset).exists()

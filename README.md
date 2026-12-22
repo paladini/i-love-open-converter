@@ -33,6 +33,12 @@ I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image 
 
 ## Features
 
+The feature list below describes the `full` profile. Choose `images` for the
+complete image tool set, `pdf` for PDF and document workflows, or build
+`custom` from selected capability packs. The
+[deployment profile guide](docs/deployment-profiles.md) explains what each
+profile includes and how to use it with Compose.
+
 - **PDF:** compress and rotate batches, visually select, reorder, and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), add content, edit selectable text, sign with a PKCS#12 certificate, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
 - **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. Image-sized pages have a 3 pt minimum dimension for Acrobat compatibility; the full image fits without cropping or changing its aspect ratio. A forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
 - **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
@@ -112,6 +118,10 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 | `PGID` | `1000` |
 
 Copy [`.env.example`](.env.example) to `.env` before changing settings.
+`IMAGE_TAG` selects the same image for the web service and worker; the other
+settings configure runtime limits and behavior. See the
+[deployment profile guide](docs/deployment-profiles.md) to select or build a
+different profile.
 </details>
 
 ## Development
