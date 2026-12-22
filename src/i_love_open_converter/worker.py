@@ -5,8 +5,10 @@ import os
 import shutil
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from .capabilities import CapabilityManifest, load_capability_manifest
 from .config import Settings, get_settings
 from .database import (
     WORKER_HEARTBEAT_INTERVAL_SECONDS,
@@ -20,79 +22,89 @@ from .database import (
     record_worker_heartbeat,
     requeue_interrupted_jobs,
 )
+from .feature_runtime import (
+    install_feature_exception_fallbacks,
+    lazy_feature_attribute,
+    load_feature_symbols,
+)
 from .files import safe_filename, safe_stem
-from .heic_ops import (
-    HeicConversionError,
-    HeicImageTooLargeError,
-    HeicUnavailableError,
-    InvalidHeicError,
-    convert_heic_to_image,
-)
-from .html_ops import HtmlConversionError, HtmlExternalResourceError, HtmlUnavailableError
-from .image_ops import (
-    InvalidImageError,
-    InvalidImageOptionsError,
-    NoFacesDetectedError,
-    NoPlatesDetectedError,
-    UnsupportedImageError,
-    create_animated_gif,
-    inspect_image,
-    process_image,
-)
-from .ocr_ops import NoOcrTextError, OcrProcessingError
-from .office_ops import FAMILIES, OfficeConversionError, OfficeUnavailableError, convert_office
-from .pdf_ops import (
-    ExcelConversionError,
-    ExcelUnavailableError,
-    InvalidPdfError,
-    MarkdownConversionError,
-    NoEmbeddedImagesError,
-    NoSpreadsheetDataError,
-    NoSummaryTextError,
-    PdfPasswordError,
-    PdfSignatureError,
-    PowerPointConversionError,
-    PowerPointUnavailableError,
-    SummaryLimitError,
-    WordConversionError,
-    WordUnavailableError,
-    process_pdf,
-)
-from .pdf_text_edit import PdfTextEditError
-from .pdf_translation import (
-    NoTranslationTextError,
-    TranslationLimitError,
-    TranslationPageOverflowError,
-    TranslationUnavailableError,
-)
-from .psd_ops import (
-    InvalidPsdError,
-    PsdConversionError,
-    PsdUnavailableError,
-    convert_psd_to_image,
-)
-from .raw_ops import (
-    InvalidRawError,
-    RawConversionError,
-    RawImageTooLargeError,
-    RawUnavailableError,
-    convert_raw_to_jpeg,
-)
 from .secret_broker import (
     CredentialBrokerError,
     credential_socket_path,
     remove_legacy_password_sidecars,
     request_credentials,
 )
-from .svg_ops import (
-    InvalidSvgError,
-    SvgConversionError,
-    SvgUnavailableError,
-    convert_svg_to_image,
-)
+
+if TYPE_CHECKING:
+    from .heic_ops import (
+        HeicConversionError,
+        HeicImageTooLargeError,
+        HeicUnavailableError,
+        InvalidHeicError,
+        convert_heic_to_image,
+    )
+    from .html_ops import HtmlConversionError, HtmlExternalResourceError, HtmlUnavailableError
+    from .image_ops import (
+        InvalidImageError,
+        InvalidImageOptionsError,
+        NoFacesDetectedError,
+        NoPlatesDetectedError,
+        UnsupportedImageError,
+        create_animated_gif,
+        inspect_image,
+        process_image,
+    )
+    from .ocr_ops import NoOcrTextError, OcrProcessingError
+    from .office_ops import OfficeConversionError, OfficeUnavailableError, convert_office
+    from .pdf_ops import (
+        ExcelConversionError,
+        ExcelUnavailableError,
+        InvalidPdfError,
+        MarkdownConversionError,
+        NoEmbeddedImagesError,
+        NoSpreadsheetDataError,
+        NoSummaryTextError,
+        PdfPasswordError,
+        PdfSignatureError,
+        PowerPointConversionError,
+        PowerPointUnavailableError,
+        SummaryLimitError,
+        WordConversionError,
+        WordUnavailableError,
+        process_pdf,
+    )
+    from .pdf_text_edit import PdfTextEditError
+    from .pdf_translation import (
+        NoTranslationTextError,
+        TranslationLimitError,
+        TranslationPageOverflowError,
+        TranslationUnavailableError,
+    )
+    from .psd_ops import (
+        InvalidPsdError,
+        PsdConversionError,
+        PsdUnavailableError,
+        convert_psd_to_image,
+    )
+    from .raw_ops import (
+        InvalidRawError,
+        RawConversionError,
+        RawImageTooLargeError,
+        RawUnavailableError,
+        convert_raw_to_jpeg,
+    )
+    from .svg_ops import (
+        InvalidSvgError,
+        SvgConversionError,
+        SvgUnavailableError,
+        convert_svg_to_image,
+    )
 
 logger = logging.getLogger(__name__)
 PDF_INPUT_PASSWORD_OPERATIONS = frozenset({"pdf.merge", "pdf.split", "pdf.organize"})
+DEFAULT_CAPABILITY_MANIFEST = load_capability_manifest()
+FAMILIES = DEFAULT_CAPABILITY_MANIFEST.office_families
+install_feature_exception_fallbacks(globals())
 
 
 class CredentialHandoffExpired(Exception):
@@ -302,16 +314,43 @@ def _pdf_text_edit_error_message(code: str, language: str) -> str:
     )
 
 
-def process_one_job(settings: Settings) -> bool:
+def process_one_job(
+    settings: Settings, capability_manifest: CapabilityManifest | None = None
+) -> bool:
+    manifest = capability_manifest or DEFAULT_CAPABILITY_MANIFEST
     job = claim_next_job(settings.database_path)
     if job is None:
         return False
 
     job_id = job["id"]
     job_dir = settings.jobs_dir / job_id
+    operation = job["operation"]
+    operation_capability = manifest.operation(operation)
+    handler = manifest.worker_handler(operation)
+    if operation_capability is None or handler is None:
+        options = job.get("options")
+        language = options.get("language", "pt-BR") if isinstance(options, dict) else "pt-BR"
+        message = (
+            "Esta operação não está incluída na imagem configurada."
+            if language == "pt-BR"
+            else "This operation is not included in the configured image."
+        )
+        mark_failed(
+            settings.database_path,
+            job_id,
+            "operation_unavailable",
+            message,
+            settings.job_retention_hours,
+        )
+        return True
+
+    load_feature_symbols(operation_capability.modules, globals(), package=__package__)
+    office_families = manifest.office_families
     pdf_input_passwords_submitted = bool(job["options"].get("_pdf_input_passwords_submitted"))
     try:
-        if job["operation"] in FAMILIES:
+        if handler == "office":
+            if operation not in office_families:
+                raise OfficeConversionError
             inputs = [item for item in job["artifacts"] if item["role"] == "input"]
             if len(inputs) != 1:
                 raise OfficeConversionError
@@ -322,26 +361,7 @@ def process_one_job(settings: Settings) -> bool:
             output_name = destination.name
             content_type = "application/pdf"
             size_bytes = destination.stat().st_size
-        elif job["operation"] in {
-            "image.convert",
-            "image.from_jpg",
-            "image.from_heic",
-            "image.from_raw",
-            "image.from_psd",
-            "image.from_svg",
-            "image.resize",
-            "image.compress",
-            "image.rotate",
-            "image.meme",
-            "image.upscale",
-            "image.remove_background",
-            "image.blur_faces",
-            "image.blur_plates",
-            "image.blur_regions",
-            "image.editor",
-            "image.crop",
-            "image.watermark",
-        }:
+        elif handler == "image":
             input_artifacts = [item for item in job["artifacts"] if item["role"] == "input"]
             if not input_artifacts:
                 raise InvalidImageError
@@ -434,40 +454,7 @@ def process_one_job(settings: Settings) -> bool:
                         (output_dir / name).unlink()
                 content_type = "application/zip"
                 size_bytes = destination.stat().st_size
-        elif job["operation"] in {
-            "pdf.merge",
-            "pdf.split",
-            "pdf.rotate",
-            "pdf.compress",
-            "pdf.to_image",
-            "pdf.extract_images",
-            "pdf.to_markdown",
-            "pdf.to_word",
-            "pdf.to_powerpoint",
-            "pdf.to_excel",
-            "pdf.summary",
-            "pdf.translate",
-            "html.to_pdf",
-            "html.to_image",
-            "pdf.watermark",
-            "pdf.page_numbers",
-            "pdf.organize",
-            "pdf.crop",
-            "pdf.edit",
-            "pdf.edit_text",
-            "pdf.sign",
-            "pdf.sign_certificate",
-            "pdf.verify_signature",
-            "pdf.protect",
-            "pdf.unlock",
-            "pdf.redact",
-            "pdf.forms",
-            "pdf.repair",
-            "pdf.compare",
-            "pdf.pdfa",
-            "pdf.ocr",
-            "image.to_pdf",
-        }:
+        elif handler == "pdf":
             input_artifacts = [item for item in job["artifacts"] if item["role"] == "input"]
             sources = []
             for artifact in input_artifacts:
@@ -542,7 +529,7 @@ def process_one_job(settings: Settings) -> bool:
             ):
                 raise PdfSignatureError("certificate_cleanup_failed")
         else:
-            raise UnsupportedImageError
+            raise RuntimeError(f"Unsupported capability handler {handler!r} for {operation!r}.")
         mark_succeeded(
             settings.database_path,
             job_id,
@@ -1122,3 +1109,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def __getattr__(name: str) -> object:
+    return lazy_feature_attribute(name, package=__package__)
