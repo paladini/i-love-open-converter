@@ -105,20 +105,23 @@ architecture and exports a temporary OCI layout without pushing to a registry.
 layer, config, and manifest descriptor bytes, plus the wall time for the build
 and OCI export. Its compressed payload total is the layer, config, and
 single-platform image manifest bytes; it excludes the OCI `index.json` and
-outer tar framing, which registries do not store as an image layer. For gzip
-or uncompressed layers, the reporter streams layer content to count
-uncompressed tar bytes without extracting files. It marks unpacked size
-unavailable when a layer format cannot be decoded by the standard library.
+outer tar framing. It also excludes separate provenance attestation manifests,
+which are attached to the image index and are not part of the selected
+platform's runnable layer payload. For gzip or uncompressed layers, the
+reporter streams layer content to count uncompressed tar bytes without
+extracting files. It marks unpacked size unavailable when a layer format
+cannot be decoded by the standard library.
 
 | Platform | Compressed OCI payload | Compressed layer blobs | Uncompressed layer tar bytes | Build and export time | Evidence |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `linux/amd64` | Pending first CI run for this change | Pending | Pending | Pending | CI artifact `image-size-amd64` |
-| `linux/arm64` | Pending first CI run for this change | Pending | Pending | Pending | CI artifact `image-size-arm64` |
+| `linux/amd64` | 0.974 GB (973,634,978 bytes) | 0.974 GB (973,614,933 bytes) | 2.285 GB (2,285,261,312 bytes) | 320 seconds | [CI run 51064422238, attempt 2](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
+| `linux/arm64` | 0.908 GB (908,273,414 bytes) | 0.908 GB (908,253,375 bytes) | 2.143 GB (2,143,170,560 bytes) | 179 seconds | [CI run 51064422238, attempt 1](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
 
 The JSON reports are retained as separate 30-day workflow artifacts and the
-same measurements appear in each job summary. They should be copied into this
-table with the workflow run URL after the first successful PR CI run. Do not
-use the outer OCI tar file size as the registry image size.
+same measurements appear in each job summary. The table records the successful
+native builds from the linked run; the AMD64 job passed on its second attempt
+after a transient upstream HTTP 429. Do not use the outer OCI tar file size as
+the registry image size.
 
 Only the full image exists at this stage. Shared-versus-profile-unique layer
 bytes cannot be measured until profile images are built. Startup and memory
@@ -127,13 +130,18 @@ or representative workload. These values are intentionally not estimated.
 
 ### Proposed budget for maintainer review
 
-After recording each architecture's actual full-image baseline above, propose
-a full-profile ceiling of **110% of that measured architecture-specific
-baseline** (a 10% maintenance allowance). The resulting numeric byte ceilings
-must be entered here from the report before accepting the budget. This is a
-proposal for maintainer review, not an enforced CI threshold. Do not set an
-`images`, `pdf`, or `custom` numeric budget until those images exist and have
-their own measured baselines under #36.
+Propose a full-profile ceiling of **110% of the measured
+architecture-specific baseline** (a 10% maintenance allowance), rounded up to
+the next byte:
+
+| Platform | Proposed full-profile ceiling |
+| --- | ---: |
+| `linux/amd64` | 1.071 GB (1,070,998,476 bytes) |
+| `linux/arm64` | 0.999 GB (999,100,756 bytes) |
+
+This is a proposal for maintainer review, not an enforced CI threshold. Do not
+set an `images`, `pdf`, or `custom` numeric budget until those images exist and
+have their own measured baselines under #36.
 
 ## Related architecture decision
 
