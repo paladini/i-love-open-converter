@@ -7,7 +7,6 @@ This changelog records user-facing changes included in each release.
 ### Changed
 
 - Document the current capability-to-dependency map and modular image-profile direction, and report full-image OCI size and build duration in CI.
-- Thanks to @paladini for this maintenance contribution.
 
 ## [1.6.2] - 2026-12-21
 
