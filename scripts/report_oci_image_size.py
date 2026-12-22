@@ -26,6 +26,10 @@ IMAGE_MANIFEST_MEDIA_TYPES = {
     "application/vnd.docker.distribution.manifest.v2+json",
     "application/vnd.oci.image.manifest.v1+json",
 }
+IMAGE_INDEX_MEDIA_TYPES = {
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.index.v1+json",
+}
 ATTESTATION_REFERENCE_TYPE = "vnd.docker.reference.type"
 ATTESTATION_MANIFEST = "attestation-manifest"
 
@@ -118,6 +122,73 @@ def _unpacked_layer_size(
     return total, None
 
 
+def _find_image_manifest(
+    archive: tarfile.TarFile, index: dict[str, Any], architecture: str
+) -> dict[str, Any]:
+    exact_matches: list[dict[str, Any]] = []
+    platformless_matches: list[dict[str, Any]] = []
+    visited_indexes: set[str] = set()
+
+    def visit(descriptors: list[Any]) -> None:
+        for descriptor in descriptors:
+            if not isinstance(descriptor, dict):
+                raise OCIReportError("OCI index contains a non-descriptor entry")
+            annotations = descriptor.get("annotations")
+            if (
+                isinstance(annotations, dict)
+                and annotations.get(ATTESTATION_REFERENCE_TYPE) == ATTESTATION_MANIFEST
+            ):
+                continue
+
+            media_type = descriptor.get("mediaType")
+            if media_type in IMAGE_INDEX_MEDIA_TYPES:
+                name, index_bytes = _descriptor_blob(archive, descriptor, "nested index")
+                if name in visited_indexes:
+                    raise OCIReportError("OCI index contains a nested-index cycle")
+                visited_indexes.add(name)
+                try:
+                    nested_index = json.loads(index_bytes)
+                except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                    raise OCIReportError("OCI export contains invalid nested index JSON") from exc
+                if not isinstance(nested_index, dict) or not isinstance(
+                    nested_index.get("manifests"), list
+                ):
+                    raise OCIReportError("OCI nested index has no manifest list")
+                visit(nested_index["manifests"])
+                continue
+
+            if media_type not in IMAGE_MANIFEST_MEDIA_TYPES:
+                continue
+            platform = descriptor.get("platform")
+            if not isinstance(platform, dict):
+                platformless_matches.append(descriptor)
+            elif platform.get("os") == "linux" and platform.get("architecture") == architecture:
+                exact_matches.append(descriptor)
+            elif platform.get("os") in (None, "unknown") and platform.get("architecture") in (
+                None,
+                "unknown",
+            ):
+                platformless_matches.append(descriptor)
+
+    manifests = index.get("manifests")
+    if not isinstance(manifests, list):
+        raise OCIReportError("OCI index has no manifest list")
+    visit(manifests)
+
+    if exact_matches:
+        matches = exact_matches
+    else:
+        # OCI exporters may omit platform metadata from image descriptors inside
+        # nested indexes. The selected image config is checked immediately after
+        # this function to confirm its OS and architecture.
+        matches = platformless_matches
+    if len(matches) != 1:
+        raise OCIReportError(
+            f"expected one linux/{architecture} image manifest, found {len(matches)}"
+        )
+    return matches[0]
+
+
 def measure_oci_image(
     oci_tar: Path, platform: str, build_export_seconds: int | None = None
 ) -> dict[str, Any]:
@@ -133,37 +204,7 @@ def measure_oci_image(
 
     with archive:
         index = _json_member(archive, "index.json")
-        manifests = index.get("manifests")
-        if not isinstance(manifests, list):
-            raise OCIReportError("OCI index has no manifest list")
-        matches = [
-            item
-            for item in manifests
-            if isinstance(item, dict)
-            and isinstance(item.get("platform"), dict)
-            and item["platform"].get("os") == "linux"
-            and item["platform"].get("architecture") == architecture
-        ]
-        if not matches:
-            # Some OCI exporters omit platform metadata from the image descriptor
-            # when provenance attestations add an index. The image config below
-            # still provides an authoritative OS/architecture check.
-            matches = [
-                item
-                for item in manifests
-                if isinstance(item, dict)
-                and item.get("mediaType") in IMAGE_MANIFEST_MEDIA_TYPES
-                and not (
-                    isinstance(item.get("annotations"), dict)
-                    and item["annotations"].get(ATTESTATION_REFERENCE_TYPE) == ATTESTATION_MANIFEST
-                )
-            ]
-        if len(matches) != 1:
-            raise OCIReportError(
-                f"expected one linux/{architecture} image manifest, found {len(matches)}"
-            )
-
-        manifest_descriptor = matches[0]
+        manifest_descriptor = _find_image_manifest(archive, index, architecture)
         _, manifest_bytes = _descriptor_blob(archive, manifest_descriptor, "manifest")
         try:
             manifest = json.loads(manifest_bytes)

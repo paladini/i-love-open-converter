@@ -39,6 +39,7 @@ def _write_oci_export(
     omit_layer_blob: bool = False,
     include_platform: bool = True,
     include_attestation: bool = False,
+    nested_index: bool = False,
 ) -> tuple[int, int, int]:
     layer_blob = (
         gzip.compress(layer_content, mtime=0)
@@ -77,11 +78,18 @@ def _write_oci_export(
                 "platform": {"os": "unknown", "architecture": "unknown"},
             }
         )
-    index = {"schemaVersion": 2, "manifests": index_manifests}
     blobs = {
         f"blobs/sha256/{hashlib.sha256(config_bytes).hexdigest()}": config_bytes,
         f"blobs/sha256/{hashlib.sha256(manifest_bytes).hexdigest()}": manifest_bytes,
     }
+    if nested_index:
+        nested_index_bytes = json.dumps({"schemaVersion": 2, "manifests": index_manifests}).encode()
+        nested_index_descriptor = _descriptor(
+            nested_index_bytes, "application/vnd.oci.image.index.v1+json"
+        )
+        blobs[f"blobs/sha256/{hashlib.sha256(nested_index_bytes).hexdigest()}"] = nested_index_bytes
+        index_manifests = [nested_index_descriptor]
+    index = {"schemaVersion": 2, "manifests": index_manifests}
     if not omit_layer_blob:
         blobs[f"blobs/sha256/{hashlib.sha256(layer_blob).hexdigest()}"] = layer_blob
 
@@ -116,7 +124,12 @@ def test_measure_oci_image_reports_compressed_and_unpacked_bytes(tmp_path):
 
 def test_measure_oci_image_uses_config_platform_when_index_has_attestation(tmp_path):
     oci_tar = tmp_path / "image.oci.tar"
-    _write_oci_export(oci_tar, include_platform=False, include_attestation=True)
+    _write_oci_export(
+        oci_tar,
+        include_platform=False,
+        include_attestation=True,
+        nested_index=True,
+    )
 
     report = measure_oci_image(oci_tar, "linux/amd64")
 
@@ -159,7 +172,7 @@ def test_measure_oci_image_requires_requested_architecture(tmp_path):
     oci_tar = tmp_path / "image.oci.tar"
     _write_oci_export(oci_tar, architecture="arm64")
 
-    with pytest.raises(OCIReportError, match="config platform does not match"):
+    with pytest.raises(OCIReportError, match="found 0"):
         measure_oci_image(oci_tar, "linux/amd64")
 
 
