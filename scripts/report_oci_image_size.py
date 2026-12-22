@@ -1,0 +1,282 @@
+"""Report reproducible per-platform sizes from a Buildx OCI image export."""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import sys
+import tarfile
+from pathlib import Path
+from typing import Any
+
+PLATFORMS = {
+    "linux/amd64": "amd64",
+    "linux/arm64": "arm64",
+}
+GZIP_MEDIA_TYPES = {
+    "application/vnd.docker.image.rootfs.diff.tar.gzip",
+    "application/vnd.oci.image.layer.v1.tar+gzip",
+}
+PLAIN_TAR_MEDIA_TYPES = {
+    "application/vnd.docker.image.rootfs.diff.tar",
+    "application/vnd.oci.image.layer.v1.tar",
+}
+
+
+class OCIReportError(ValueError):
+    """The OCI export is invalid or cannot support the requested measurement."""
+
+
+def _archive_member(archive: tarfile.TarFile, name: str, label: str) -> tarfile.TarInfo:
+    try:
+        member = archive.getmember(name)
+    except KeyError as exc:
+        raise OCIReportError(f"OCI export is missing the {label} blob") from exc
+    if not member.isfile():
+        raise OCIReportError(f"OCI {label} is not a regular file")
+    return member
+
+
+def _json_member(archive: tarfile.TarFile, name: str) -> dict[str, Any]:
+    info = _archive_member(archive, name, name)
+    member = archive.extractfile(info)
+    if member is None:
+        raise OCIReportError(f"OCI export is missing {name}")
+    try:
+        value = json.load(member)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise OCIReportError(f"OCI export contains invalid JSON in {name}") from exc
+    if not isinstance(value, dict):
+        raise OCIReportError(f"OCI export contains a non-object {name}")
+    return value
+
+
+def _descriptor_size(descriptor: dict[str, Any], label: str) -> int:
+    size = descriptor.get("size")
+    if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+        raise OCIReportError(f"OCI {label} has an invalid size")
+    return size
+
+
+def _blob_member_name(descriptor: dict[str, Any], label: str) -> str:
+    digest = descriptor.get("digest")
+    if not isinstance(digest, str) or not digest.startswith("sha256:"):
+        raise OCIReportError(f"OCI {label} has an unsupported digest")
+    value = digest.removeprefix("sha256:")
+    if len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
+        raise OCIReportError(f"OCI {label} has an invalid sha256 digest")
+    return f"blobs/sha256/{value}"
+
+
+def _descriptor_blob(
+    archive: tarfile.TarFile, descriptor: dict[str, Any], label: str
+) -> tuple[str, bytes]:
+    name = _blob_member_name(descriptor, label)
+    expected_size = _descriptor_size(descriptor, label)
+    info = _archive_member(archive, name, label)
+    member = archive.extractfile(info)
+    if member is None:
+        raise OCIReportError(f"OCI export is missing the {label} blob")
+    content = member.read()
+    if len(content) != expected_size:
+        raise OCIReportError(f"OCI {label} blob size does not match its descriptor")
+    return name, content
+
+
+def _unpacked_layer_size(
+    archive: tarfile.TarFile, descriptor: dict[str, Any], label: str
+) -> tuple[int | None, str | None]:
+    name = _blob_member_name(descriptor, label)
+    expected_size = _descriptor_size(descriptor, label)
+    info = _archive_member(archive, name, label)
+    member = archive.extractfile(info)
+    if member is None:
+        raise OCIReportError(f"OCI export is missing the {label} blob")
+    if info.size != expected_size:
+        raise OCIReportError(f"OCI {label} blob size does not match its descriptor")
+
+    media_type = descriptor.get("mediaType")
+    if media_type in PLAIN_TAR_MEDIA_TYPES:
+        return expected_size, None
+    if media_type not in GZIP_MEDIA_TYPES:
+        return None, f"unsupported layer media type: {media_type or 'missing'}"
+
+    total = 0
+    try:
+        with gzip.GzipFile(fileobj=member) as decompressed:
+            while chunk := decompressed.read(1024 * 1024):
+                total += len(chunk)
+    except (EOFError, OSError) as exc:
+        raise OCIReportError(f"OCI {label} is not a valid gzip layer") from exc
+    return total, None
+
+
+def measure_oci_image(
+    oci_tar: Path, platform: str, build_export_seconds: int | None = None
+) -> dict[str, Any]:
+    """Measure an OCI image manifest and layer blobs without extracting files."""
+    if platform not in PLATFORMS:
+        raise OCIReportError(f"unsupported platform: {platform}")
+    architecture = PLATFORMS[platform]
+
+    try:
+        archive = tarfile.open(oci_tar, mode="r:*")
+    except (OSError, tarfile.TarError) as exc:
+        raise OCIReportError(f"cannot open OCI export: {oci_tar}") from exc
+
+    with archive:
+        index = _json_member(archive, "index.json")
+        manifests = index.get("manifests")
+        if not isinstance(manifests, list):
+            raise OCIReportError("OCI index has no manifest list")
+        matches = [
+            item
+            for item in manifests
+            if isinstance(item, dict)
+            and isinstance(item.get("platform"), dict)
+            and item["platform"].get("os") == "linux"
+            and item["platform"].get("architecture") == architecture
+        ]
+        if len(matches) != 1:
+            raise OCIReportError(
+                f"expected one linux/{architecture} manifest, found {len(matches)}"
+            )
+
+        manifest_descriptor = matches[0]
+        _, manifest_bytes = _descriptor_blob(archive, manifest_descriptor, "manifest")
+        try:
+            manifest = json.loads(manifest_bytes)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise OCIReportError("OCI export contains invalid image manifest JSON") from exc
+        if not isinstance(manifest, dict):
+            raise OCIReportError("OCI export contains a non-object image manifest")
+
+        config_descriptor = manifest.get("config")
+        layers = manifest.get("layers")
+        if not isinstance(config_descriptor, dict) or not isinstance(layers, list):
+            raise OCIReportError("OCI image manifest is missing config or layers")
+        _, config_bytes = _descriptor_blob(archive, config_descriptor, "config")
+        try:
+            config = json.loads(config_bytes)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise OCIReportError("OCI export contains invalid image config JSON") from exc
+        if (
+            not isinstance(config, dict)
+            or config.get("os") != "linux"
+            or config.get("architecture") != architecture
+        ):
+            raise OCIReportError("OCI image config platform does not match the request")
+
+        compressed_layer_bytes = 0
+        unpacked_layer_bytes = 0
+        unavailable_reasons: list[str] = []
+        for index_number, layer in enumerate(layers):
+            if not isinstance(layer, dict):
+                raise OCIReportError(f"OCI layer {index_number} is not a descriptor")
+            compressed_layer_bytes += _descriptor_size(layer, f"layer {index_number}")
+            unpacked_size, unavailable_reason = _unpacked_layer_size(
+                archive, layer, f"layer {index_number}"
+            )
+            if unpacked_size is None:
+                if unavailable_reason and unavailable_reason not in unavailable_reasons:
+                    unavailable_reasons.append(unavailable_reason)
+            else:
+                unpacked_layer_bytes += unpacked_size
+
+        config_bytes_count = _descriptor_size(config_descriptor, "config")
+        manifest_bytes_count = _descriptor_size(manifest_descriptor, "manifest")
+
+    return {
+        "schema_version": 1,
+        "platform": platform,
+        "architecture": architecture,
+        "compressed_layer_bytes": compressed_layer_bytes,
+        "config_bytes": config_bytes_count,
+        "manifest_bytes": manifest_bytes_count,
+        "compressed_oci_payload_bytes": (
+            compressed_layer_bytes + config_bytes_count + manifest_bytes_count
+        ),
+        "unpacked_layer_bytes": None if unavailable_reasons else unpacked_layer_bytes,
+        "unpacked_unavailable_reasons": unavailable_reasons,
+        "build_and_export_seconds": build_export_seconds,
+        "method": (
+            "sum the selected OCI manifest, config, and layer descriptor sizes; "
+            "exclude index.json and outer tar framing; decode gzip layers in a stream "
+            "to measure unpacked layer bytes"
+        ),
+    }
+
+
+def _format_decimal_gb(byte_count: int) -> str:
+    return f"{byte_count / 1_000_000_000:.3f} GB"
+
+
+def render_markdown(report: dict[str, Any]) -> str:
+    unpacked = report["unpacked_layer_bytes"]
+    if unpacked is None:
+        unavailable = "; ".join(report["unpacked_unavailable_reasons"])
+        unpacked_text = f"Unavailable ({unavailable})"
+    else:
+        unpacked_text = f"{_format_decimal_gb(unpacked)} ({unpacked:,} bytes)"
+
+    duration = report["build_and_export_seconds"]
+    duration_text = "Unavailable" if duration is None else f"{duration} seconds"
+    return "\n".join(
+        [
+            f"## Full image OCI baseline — `{report['platform']}`",
+            "",
+            "| Measurement | Result |",
+            "| --- | --- |",
+            (
+                "| Compressed OCI payload | "
+                f"{_format_decimal_gb(report['compressed_oci_payload_bytes'])} "
+                f"({report['compressed_oci_payload_bytes']:,} bytes) |"
+            ),
+            (
+                "| Compressed layer blobs | "
+                f"{_format_decimal_gb(report['compressed_layer_bytes'])} "
+                f"({report['compressed_layer_bytes']:,} bytes) |"
+            ),
+            f"| Unpacked layer bytes | {unpacked_text} |",
+            f"| Build and OCI export duration | {duration_text} |",
+            "",
+            f"Method: {report['method']}.",
+            "",
+        ]
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("oci_tar", type=Path)
+    parser.add_argument("--platform", required=True, choices=sorted(PLATFORMS))
+    parser.add_argument("--build-export-seconds", type=int)
+    parser.add_argument("--json-output", type=Path, required=True)
+    parser.add_argument("--summary-file", type=Path)
+    args = parser.parse_args()
+
+    if args.build_export_seconds is not None and args.build_export_seconds < 0:
+        parser.error("--build-export-seconds must be non-negative")
+    try:
+        report = measure_oci_image(
+            args.oci_tar,
+            args.platform,
+            build_export_seconds=args.build_export_seconds,
+        )
+        args.json_output.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        markdown = render_markdown(report)
+        if args.summary_file:
+            with args.summary_file.open("a", encoding="utf-8") as summary:
+                summary.write(markdown)
+        print(markdown, end="")
+    except (OSError, OCIReportError) as exc:
+        print(f"OCI image-size report failed: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
