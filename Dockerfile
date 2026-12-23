@@ -254,13 +254,13 @@ RUN --mount=type=bind,from=smoke-fixtures,source=/smoke-fixtures,target=/app/smo
         && OFFICE_NETWORK_ISOLATED=1 /app/.venv/bin/python /tmp/runtime-smoke.py \
         && OFFICE_NETWORK_ISOLATED=1 /app/.venv/bin/python /tmp/html-to-pdf-smoke.py; \
     elif [ "$PROFILE" = "images" ]; then \
-        /app/.venv/bin/python /tmp/image-profile-smoke.py; \
+        OFFICE_NETWORK_ISOLATED=1 /app/.venv/bin/python /tmp/image-profile-smoke.py; \
     elif [ "$PROFILE" = "pdf" ]; then \
         /app/.venv/bin/python /tmp/pdf-profile-smoke.py; \
     fi; \
     rm -f /tmp/ocr-smoke.py /tmp/translation-smoke.py /tmp/summary-smoke.py \
         /tmp/image-profile-smoke.py /tmp/pdf-profile-smoke.py \
-        /tmp/runtime-smoke.py /tmp/html-to-pdf-smoke.py /tmp/profile-smoke.py \
+        /tmp/runtime-smoke.py /tmp/html-to-pdf-smoke.py /tmp/profile-smoke.py; \
     rmdir /app/smoke-fixtures 2>/dev/null || true
 
 EXPOSE 8080
