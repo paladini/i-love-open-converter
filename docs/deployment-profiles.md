@@ -33,6 +33,24 @@ accepted by its API. A runtime environment variable cannot add a missing
 operation or remove packages from an image. Choose a different image profile
 when the set of installed capabilities needs to change.
 
+## Measured image sizes
+
+CI builds and smoke-tests each canonical profile for `linux/amd64` and
+`linux/arm64`. The table shows compressed OCI payload size in decimal
+megabytes:
+
+| Profile | `linux/amd64` | `linux/arm64` |
+| --- | ---: | ---: |
+| `full` | 1,062 MB | 996 MB |
+| `images` | 407 MB | 375 MB |
+| `pdf` | 866 MB | 808 MB |
+
+For these builds, the `images` profile is about 62% smaller than `full`, and
+`pdf` is about 18–19% smaller. These figures describe the compressed image
+payload, not startup time, runtime memory, or actual disk use. See the
+[feature profile matrix](architecture/feature-profile-matrix.md) for exact
+byte counts and measurement details.
+
 ## Use a published image
 
 Use the exact profile tag listed by the project release or container registry.

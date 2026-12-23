@@ -39,6 +39,21 @@ documentos ou compile `custom` com pacotes de capacidades selecionados. O
 [guia de perfis de implantação](docs/deployment-profiles.pt-BR.md) explica o
 que cada perfil inclui e como usá-lo com o Compose.
 
+Os três perfis canônicos são compilados e testados em `linux/amd64` e
+`linux/arm64`. A tabela mostra o tamanho do payload OCI comprimido, medido
+pelo CI em megabytes decimais:
+
+| Perfil | `linux/amd64` | `linux/arm64` |
+| --- | ---: | ---: |
+| `full` | 1.062 MB | 996 MB |
+| `images` | 407 MB | 375 MB |
+| `pdf` | 866 MB | 808 MB |
+
+Nessas compilações, `images` é cerca de 62% menor que `full`; `pdf` é cerca
+de 18–19% menor. Consulte a
+[matriz de perfis](docs/architecture/feature-profile-matrix.md) para ver os
+bytes exatos e o método de medição.
+
 - **PDF:** comprimir e girar vários arquivos, selecionar, reordenar e organizar visualmente até 1.000 páginas, extrair as selecionadas em um PDF único ou em um ZIP com um arquivo por página (até 1.000 páginas), adicionar conteúdo, editar texto selecionável, assinar com certificado PKCS#12, mesclar, dividir por intervalos, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
 - **Imagem para PDF:** escolha A4, Carta (Letter) ou as dimensões da imagem, a orientação e as margens padrão ou sem margens. Páginas com dimensões da imagem têm tamanho mínimo de 3 pt para compatibilidade com o Acrobat; a imagem inteira é ajustada sem cortes e sem alterar sua proporção. Uma orientação forçada pode deixar espaço em branco. A4, orientação automática e margens padrão continuam como valores iniciais.
 - **Imagens:** converter, comprimir, redimensionar, recortar, digitalizar páginas em PDF com recorte automático ou manual e ajustes de cor, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.

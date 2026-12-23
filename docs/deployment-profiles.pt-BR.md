@@ -33,6 +33,24 @@ pela API. Uma variável de ambiente em tempo de execução não adiciona uma
 operação ausente nem remove pacotes da imagem. Escolha outra imagem de perfil
 quando precisar alterar o conjunto de capacidades instaladas.
 
+## Tamanhos medidos das imagens
+
+O CI compila e testa cada perfil canônico em `linux/amd64` e `linux/arm64`.
+A tabela mostra o tamanho do payload OCI comprimido em megabytes decimais:
+
+| Perfil | `linux/amd64` | `linux/arm64` |
+| --- | ---: | ---: |
+| `full` | 1.062 MB | 996 MB |
+| `images` | 407 MB | 375 MB |
+| `pdf` | 866 MB | 808 MB |
+
+Nessas compilações, o perfil `images` é cerca de 62% menor que `full`, e
+`pdf` é cerca de 18–19% menor. Esses valores descrevem o payload comprimido
+da imagem; não indicam tempo de inicialização, memória em execução ou uso
+real de disco. Consulte a
+[matriz de perfis](architecture/feature-profile-matrix.md) para ver os bytes
+exatos e os detalhes da medição.
+
 ## Use uma imagem publicada
 
 Use a tag exata do perfil informada na versão do projeto ou no registro de

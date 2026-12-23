@@ -215,12 +215,12 @@ baseline. Its historical native CI measurements are:
 | `linux/amd64` | 973,634,978 bytes | 973,614,933 bytes | 2,285,261,312 bytes | 320 seconds | [CI run 51064422238, attempt 2](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
 | `linux/arm64` | 908,273,414 bytes | 908,253,375 bytes | 2,143,170,560 bytes | 179 seconds | [CI run 51064422238, attempt 1](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
 
-Issue #37 adds a native CI build and report for every canonical
-profile/architecture pair. Each report is retained as a profile-and-platform
-named workflow artifact and appears in its job summary. Replace the pending
-cells below with the JSON report values and link each row to its successful CI
-run when the six profile builds pass; never substitute the outer OCI tar file
-size or estimate values from build logs.
+CI builds and smoke-tests every canonical profile on native runners for each
+supported architecture. Each JSON report is retained as a profile-and-platform
+named workflow artifact and appears in its job summary. The six rows below
+record the successful builds from [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641).
+The report values exclude the outer OCI tar file; they are not estimated from
+build logs.
 
 BuildKit cache is stored in a separate scope for each profile and architecture,
 so a warm `images/amd64` build cannot overwrite the `pdf/arm64` cache. Docker's
@@ -230,12 +230,12 @@ compared across repeat runs with the same profile, architecture, and runner.
 
 | Profile | Platform | Compressed OCI payload | Compressed layer blobs | Unpacked layer bytes | Delta from v1.6.2 full | Build and export time | Evidence |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `full` | `linux/amd64` | Pending CI | Pending CI | Pending CI | Pending CI | Pending CI | Pending profile CI run |
-| `full` | `linux/arm64` | Pending CI | Pending CI | Pending CI | Pending CI | Pending CI | Pending profile CI run |
-| `images` | `linux/amd64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
-| `images` | `linux/arm64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
-| `pdf` | `linux/amd64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
-| `pdf` | `linux/arm64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
+| `full` | `linux/amd64` | 1,061,571,341 bytes | 1,061,552,065 bytes | 2,466,629,632 bytes | +87,936,363 bytes (+9.03%) | 51 seconds | [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641) |
+| `full` | `linux/arm64` | 996,001,223 bytes | 995,981,943 bytes | 2,323,899,904 bytes | +87,727,809 bytes (+9.66%) | 34 seconds | [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641) |
+| `images` | `linux/amd64` | 406,969,361 bytes | 406,950,097 bytes | 1,141,231,616 bytes | Not applicable | 398 seconds | [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641) |
+| `images` | `linux/arm64` | 374,952,946 bytes | 374,933,686 bytes | 1,078,895,104 bytes | Not applicable | 368 seconds | [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641) |
+| `pdf` | `linux/amd64` | 866,111,680 bytes | 866,092,419 bytes | 1,902,799,872 bytes | Not applicable | 415 seconds | [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641) |
+| `pdf` | `linux/arm64` | 807,858,136 bytes | 807,838,880 bytes | 1,775,553,024 bytes | Not applicable | 319 seconds | [CI run 51218866641](https://github.com/paladini/i-love-open-converter/actions/runs/51218866641) |
 
 The CI JSON records `profile`, `platform`, `architecture`, compressed layer,
 config, manifest and compressed OCI payload bytes, the v1.6.2 baseline and
@@ -249,11 +249,14 @@ root filesystem size, deduplicated storage, or on-disk usage. The duration
 covers the native image build and OCI export and can vary with runner and
 network conditions.
 
-These measurements describe image artifacts only. They do not establish
-startup speed, memory use, runtime performance, or an end-user transfer time.
-Do not state size savings or set size budgets until the successful six-row
-report is recorded and compared on matching architectures and measurement
-definitions.
+The `images` payload is about 62% smaller than `full` on both architectures;
+the `pdf` payload is about 18–19% smaller. The `full` profile is 9.03% larger
+than the v1.6.2 baseline on `linux/amd64` and 9.66% larger on `linux/arm64`;
+profile selection reduces the contents operators need to pull when they do
+not need every product family. These measurements describe image artifacts
+only. They do not establish startup speed, memory use, runtime performance,
+or end-user transfer time. Build durations vary with cache, runner, and
+network conditions and are not performance guarantees.
 
 ## Related architecture decision
 

@@ -6,7 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Changed
 
-- Document the current capability-to-dependency map and modular image-profile direction, and report full-image OCI size and build duration in CI.
+- Document the capability-to-dependency map and measure each canonical profile's OCI size and build duration in CI.
 - Use one versioned capability contract across the catalog, API, and worker so each image profile offers only operations it can run.
 - Add build-time `full`, `images`, `pdf`, and custom container profiles so administrators can include only the conversion capabilities they need, with guides in English and Brazilian Portuguese. Implementation: @paladini.
 - Build and verify the `full`, `images`, and `pdf` profiles on native AMD64 and ARM64 runners, and publish versioned and moving multi-architecture profile tags while keeping unqualified tags on `full`.
