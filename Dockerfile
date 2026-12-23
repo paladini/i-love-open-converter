@@ -129,7 +129,7 @@ RUN set -eu; \
 FROM --platform=$BUILDPLATFORM python:3.13-slim AS summary-model-builder
 COPY --from=profile-definition /app /app
 RUN set -eu; \
-    mkdir -p /profile-assets/summary; \
+    mkdir -p /profile-assets; \
     if [ -f /app/profile-selection/pdf-summary ]; then \
         apt-get update; \
         apt-get install -y --no-install-recommends ca-certificates curl; \
@@ -141,11 +141,13 @@ RUN set -eu; \
             --model google/flan-t5-small \
             --revision 0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab \
             --quantization int8 \
-            --output_dir /profile-assets/summary; \
+            --output_dir /tmp/summary-model; \
+        mkdir -p /profile-assets/summary; \
+        cp -a /tmp/summary-model/. /profile-assets/summary/; \
         curl -fsSL --retry 3 \
             -o /profile-assets/summary/spiece.model \
             https://huggingface.co/google/flan-t5-small/resolve/0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab/spiece.model; \
-        rm -rf /var/lib/apt/lists/*; \
+        rm -rf /tmp/summary-model /var/lib/apt/lists/*; \
     fi
 
 FROM python:3.14-slim AS app-builder
