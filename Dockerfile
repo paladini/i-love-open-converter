@@ -80,7 +80,7 @@ RUN set -eu; \
             -DWITH_GDK_PIXBUF=OFF \
             -DBUILD_TESTING=OFF \
             -DBUILD_DOCUMENTATION=OFF; \
-        cmake --build build --parallel 4 --target heif-info heif-dec; \
+        cmake --build build --parallel 4 --target heif-info heif-dec heif-enc; \
         cmake --install build; \
         cp /usr/local/bin/heif-info /usr/local/bin/heif-dec /profile-assets/heif/bin/; \
         cp -a /usr/local/lib/libheif.so* /profile-assets/heif/lib/; \
