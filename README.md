@@ -39,6 +39,21 @@ complete image tool set, `pdf` for PDF and document workflows, or build
 [deployment profile guide](docs/deployment-profiles.md) explains what each
 profile includes and how to use it with Compose.
 
+All three canonical profiles are built and smoke-tested for `linux/amd64` and
+`linux/arm64`. The table shows their CI-measured compressed OCI payload in
+decimal megabytes:
+
+| Profile | `linux/amd64` | `linux/arm64` |
+| --- | ---: | ---: |
+| **full** | 1,062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
+
+On these builds, `images` is about 62% smaller than `full`; `pdf` is about
+18–19% smaller. See the
+[profile matrix](docs/architecture/feature-profile-matrix.md) for exact byte
+counts and the measurement method.
+
 - **PDF:** compress and rotate batches, visually select, reorder, and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), add content, edit selectable text, sign with a PKCS#12 certificate, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
 - **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. Image-sized pages have a 3 pt minimum dimension for Acrobat compatibility; the full image fits without cropping or changing its aspect ratio. A forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
 - **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.

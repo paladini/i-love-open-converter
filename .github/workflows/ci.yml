@@ -50,10 +50,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-latest
+          - profile: full
+            runner: ubuntu-latest
             platform: linux/amd64
             architecture: amd64
-          - runner: ubuntu-24.04-arm
+          - profile: full
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            architecture: arm64
+          - profile: images
+            runner: ubuntu-latest
+            platform: linux/amd64
+            architecture: amd64
+          - profile: images
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            architecture: arm64
+          - profile: pdf
+            runner: ubuntu-latest
+            platform: linux/amd64
+            architecture: amd64
+          - profile: pdf
+            runner: ubuntu-24.04-arm
             platform: linux/arm64
             architecture: arm64
     runs-on: ${{ matrix.runner }}
@@ -69,45 +87,51 @@ jobs:
           else
             base="$(git rev-parse HEAD~1)"
           fi
-          if git diff --name-only "$base...HEAD" -- src tests Dockerfile compose.yaml pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
+          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile compose.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: docker/setup-buildx-action@v4
         if: steps.changes.outputs.build == 'true'
-      - name: Start full image build timer
+      - name: Start profile image build timer
         id: build-start
         if: steps.changes.outputs.build == 'true'
         shell: bash
         run: echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         if: steps.changes.outputs.build == 'true'
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: |
+            PROFILE=${{ matrix.profile }}
           push: false
-          outputs: type=oci,dest=${{ runner.temp }}/i-love-open-converter-${{ matrix.architecture }}.oci.tar
-      - name: Report full image OCI size
+          outputs: type=oci,dest=${{ runner.temp }}/i-love-open-converter-${{ matrix.profile }}-${{ matrix.architecture }}.oci.tar
+          cache-from: type=gha,scope=i-love-open-converter-${{ matrix.profile }}-${{ matrix.architecture }}
+          cache-to: type=gha,mode=max,scope=i-love-open-converter-${{ matrix.profile }}-${{ matrix.architecture }}
+      - name: Report profile OCI size
         if: steps.changes.outputs.build == 'true'
         shell: bash
         env:
           BUILD_START_EPOCH: ${{ steps.build-start.outputs.epoch }}
           IMAGE_PLATFORM: ${{ matrix.platform }}
           ARCHITECTURE: ${{ matrix.architecture }}
+          PROFILE: ${{ matrix.profile }}
         run: |
           duration_seconds=$(($(date +%s) - BUILD_START_EPOCH))
           python3 scripts/report_oci_image_size.py \
-            "$RUNNER_TEMP/i-love-open-converter-${ARCHITECTURE}.oci.tar" \
+            "$RUNNER_TEMP/i-love-open-converter-${PROFILE}-${ARCHITECTURE}.oci.tar" \
+            --profile "$PROFILE" \
             --platform "$IMAGE_PLATFORM" \
             --build-export-seconds "$duration_seconds" \
-            --json-output "$RUNNER_TEMP/image-size-${ARCHITECTURE}.json" \
+            --json-output "$RUNNER_TEMP/image-size-${PROFILE}-${ARCHITECTURE}.json" \
             --summary-file "$GITHUB_STEP_SUMMARY"
-      - name: Upload full image OCI size report
+      - name: Upload profile OCI size report
         if: steps.changes.outputs.build == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: image-size-${{ matrix.architecture }}
-          path: ${{ runner.temp }}/image-size-${{ matrix.architecture }}.json
+          name: image-size-${{ matrix.profile }}-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/image-size-${{ matrix.profile }}-${{ matrix.architecture }}.json
           if-no-files-found: error
           retention-days: 30

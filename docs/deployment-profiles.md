@@ -33,6 +33,24 @@ accepted by its API. A runtime environment variable cannot add a missing
 operation or remove packages from an image. Choose a different image profile
 when the set of installed capabilities needs to change.
 
+## Measured image sizes
+
+CI builds and smoke-tests each canonical profile for `linux/amd64` and
+`linux/arm64`. The table shows compressed OCI payload size in decimal
+megabytes:
+
+| Profile | `linux/amd64` | `linux/arm64` |
+| --- | ---: | ---: |
+| **full** | 1,062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
+
+For these builds, the `images` profile is about 62% smaller than `full`, and
+`pdf` is about 18–19% smaller. These figures describe the compressed image
+payload, not startup time, runtime memory, or actual disk use. See the
+[feature profile matrix](architecture/feature-profile-matrix.md) for exact
+byte counts and measurement details.
+
 ## Use a published image
 
 Use the exact profile tag listed by the project release or container registry.
@@ -55,6 +73,17 @@ The existing version tag remains the `full` compatibility image, and `latest`
 continues to identify `full`. Do not infer a profile tag from a version number;
 use the exact tags listed for the release. Keep `web` and `worker` on the same
 profile tag.
+
+Use an explicit versioned profile tag for repeatable deployments. For example,
+if the release is `1.7.0`, set `IMAGE_TAG=1.7.0-images` or
+`IMAGE_TAG=1.7.0-pdf`; the unsuffixed `1.7.0` tag selects `full`. The same
+profile tags are provided by GHCR and Docker Hub after the release has been
+verified in both registries.
+
+A release is complete only after both registries have the verified profile
+tags. If the workflow summary says Docker Hub promotion is pending, use a tag
+that is already verified in the registry you chose and wait for the remaining
+promotion before treating the release as available in both places.
 
 ## Change profiles with existing data
 

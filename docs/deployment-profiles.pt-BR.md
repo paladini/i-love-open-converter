@@ -33,6 +33,24 @@ pela API. Uma variável de ambiente em tempo de execução não adiciona uma
 operação ausente nem remove pacotes da imagem. Escolha outra imagem de perfil
 quando precisar alterar o conjunto de capacidades instaladas.
 
+## Tamanhos medidos das imagens
+
+O CI compila e testa cada perfil canônico em `linux/amd64` e `linux/arm64`.
+A tabela mostra o tamanho do payload OCI comprimido em megabytes decimais:
+
+| Perfil | `linux/amd64` | `linux/arm64` |
+| --- | ---: | ---: |
+| **full** | 1.062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
+
+Nessas compilações, o perfil `images` é cerca de 62% menor que `full`, e
+`pdf` é cerca de 18–19% menor. Esses valores descrevem o payload comprimido
+da imagem; não indicam tempo de inicialização, memória em execução ou uso
+real de disco. Consulte a
+[matriz de perfis](architecture/feature-profile-matrix.md) para ver os bytes
+exatos e os detalhes da medição.
+
 ## Use uma imagem publicada
 
 Use a tag exata do perfil informada na versão do projeto ou no registro de
@@ -55,6 +73,17 @@ A tag de versão existente continua sendo a imagem de compatibilidade `full`, e
 `latest` continua apontando para `full`. Não deduza a tag de um perfil pelo
 número da versão; use as tags exatas listadas para aquela versão. Mantenha
 `web` e `worker` na mesma tag de perfil.
+
+Use uma tag de perfil com versão para implantações reproduzíveis. Por exemplo,
+se a versão for `1.7.0`, defina `IMAGE_TAG=1.7.0-images` ou
+`IMAGE_TAG=1.7.0-pdf`; a tag `1.7.0` sem sufixo seleciona `full`. As mesmas
+tags de perfil ficam disponíveis no GHCR e no Docker Hub depois que a versão
+for verificada nos dois registros.
+
+Uma versão só está completa depois da publicação nos dois registros. Se o
+workflow informar que a publicação no Docker Hub está pendente, use uma tag
+já verificada no registro escolhido e aguarde a promoção restante antes de
+considerar a versão disponível nos dois registros.
 
 ## Troque de perfil mantendo os dados
 

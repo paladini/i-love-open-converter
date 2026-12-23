@@ -14,6 +14,14 @@ PLATFORMS = {
     "linux/amd64": "amd64",
     "linux/arm64": "arm64",
 }
+PROFILES = ("full", "images", "pdf")
+BASELINE_VERSION = "1.6.2"
+# Published full-image compressed OCI payload from v1.6.2. The baseline is
+# architecture-specific and intentionally does not imply a profile baseline.
+FULL_BASELINE_BYTES = {
+    "linux/amd64": 973_634_978,
+    "linux/arm64": 908_273_414,
+}
 GZIP_MEDIA_TYPES = {
     "application/vnd.docker.image.rootfs.diff.tar.gzip",
     "application/vnd.oci.image.layer.v1.tar+gzip",
@@ -190,11 +198,16 @@ def _find_image_manifest(
 
 
 def measure_oci_image(
-    oci_tar: Path, platform: str, build_export_seconds: int | None = None
+    oci_tar: Path,
+    platform: str,
+    profile: str,
+    build_export_seconds: int | None = None,
 ) -> dict[str, Any]:
-    """Measure an OCI image manifest and layer blobs without extracting files."""
+    """Measure one canonical profile's OCI manifest and layer blobs."""
     if platform not in PLATFORMS:
         raise OCIReportError(f"unsupported platform: {platform}")
+    if profile not in PROFILES:
+        raise OCIReportError(f"unsupported canonical profile: {profile}")
     architecture = PLATFORMS[platform]
 
     try:
@@ -248,23 +261,45 @@ def measure_oci_image(
         config_bytes_count = _descriptor_size(config_descriptor, "config")
         manifest_bytes_count = _descriptor_size(manifest_descriptor, "manifest")
 
+    compressed_oci_payload_bytes = (
+        compressed_layer_bytes + config_bytes_count + manifest_bytes_count
+    )
+    baseline_bytes = FULL_BASELINE_BYTES.get(platform) if profile == "full" else None
+    baseline = (
+        {
+            "version": BASELINE_VERSION,
+            "compressed_oci_payload_bytes": baseline_bytes,
+        }
+        if baseline_bytes is not None
+        else None
+    )
+    delta_bytes = (
+        compressed_oci_payload_bytes - baseline_bytes if baseline_bytes is not None else None
+    )
+    delta_percent = (
+        (delta_bytes / baseline_bytes) * 100 if delta_bytes is not None and baseline_bytes else None
+    )
+
     return {
-        "schema_version": 1,
+        "schema_version": 2,
+        "profile": profile,
         "platform": platform,
         "architecture": architecture,
         "compressed_layer_bytes": compressed_layer_bytes,
         "config_bytes": config_bytes_count,
         "manifest_bytes": manifest_bytes_count,
-        "compressed_oci_payload_bytes": (
-            compressed_layer_bytes + config_bytes_count + manifest_bytes_count
-        ),
+        "compressed_oci_payload_bytes": compressed_oci_payload_bytes,
+        "baseline": baseline,
+        "compressed_oci_payload_delta_bytes": delta_bytes,
+        "compressed_oci_payload_delta_percent": delta_percent,
         "unpacked_layer_bytes": None if unavailable_reasons else unpacked_layer_bytes,
         "unpacked_unavailable_reasons": unavailable_reasons,
         "build_and_export_seconds": build_export_seconds,
         "method": (
-            "sum the selected OCI manifest, config, and layer descriptor sizes; "
+            "sum the selected OCI manifest, config, and compressed layer descriptor sizes; "
             "exclude index.json and outer tar framing; decode gzip layers in a stream "
-            "to measure unpacked layer bytes"
+            "to measure uncompressed layer tar bytes. This is not an extracted rootfs "
+            "size and does not deduplicate files or apply whiteouts"
         ),
     }
 
@@ -283,9 +318,23 @@ def render_markdown(report: dict[str, Any]) -> str:
 
     duration = report["build_and_export_seconds"]
     duration_text = "Unavailable" if duration is None else f"{duration} seconds"
+    profile = report["profile"]
+    baseline = report["baseline"]
+    if baseline is None:
+        baseline_text = f"No versioned baseline for the `{profile}` profile"
+    else:
+        baseline_value = baseline["compressed_oci_payload_bytes"]
+        delta = report["compressed_oci_payload_delta_bytes"]
+        delta_percent = report["compressed_oci_payload_delta_percent"]
+        direction = "increase" if delta > 0 else "decrease" if delta < 0 else "no change"
+        baseline_text = (
+            f"v{baseline['version']} full image: {_format_decimal_gb(baseline_value)} "
+            f"({baseline_value:,} bytes); {direction} of {abs(delta):,} bytes "
+            f"({abs(delta_percent):.2f}%)"
+        )
     return "\n".join(
         [
-            f"## Full image OCI baseline — `{report['platform']}`",
+            f"## `{profile}` profile OCI image — `{report['platform']}`",
             "",
             "| Measurement | Result |",
             "| --- | --- |",
@@ -301,6 +350,7 @@ def render_markdown(report: dict[str, Any]) -> str:
             ),
             f"| Unpacked layer bytes | {unpacked_text} |",
             f"| Build and OCI export duration | {duration_text} |",
+            f"| Compressed payload baseline | {baseline_text} |",
             "",
             f"Method: {report['method']}.",
             "",
@@ -312,6 +362,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("oci_tar", type=Path)
     parser.add_argument("--platform", required=True, choices=sorted(PLATFORMS))
+    parser.add_argument("--profile", required=True, choices=PROFILES)
     parser.add_argument("--build-export-seconds", type=int)
     parser.add_argument("--json-output", type=Path, required=True)
     parser.add_argument("--summary-file", type=Path)
@@ -323,6 +374,7 @@ def main() -> int:
         report = measure_oci_image(
             args.oci_tar,
             args.platform,
+            args.profile,
             build_export_seconds=args.build_export_seconds,
         )
         args.json_output.write_text(
