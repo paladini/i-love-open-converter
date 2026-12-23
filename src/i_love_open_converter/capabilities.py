@@ -12,7 +12,7 @@ from typing import Any
 
 from .feature_runtime import registered_module_ids
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 OPERATION_ID = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
 HANDLER_IDS = frozenset({"image", "office", "pdf"})
 MODULE_IDS = registered_module_ids()
@@ -45,11 +45,14 @@ class CapabilityPack:
     product: str
     python_packages: tuple[str, ...]
     system_packages: tuple[str, ...]
+    apt_packages: tuple[str, ...]
     executables: tuple[str, ...]
     models: tuple[str, ...]
     assets: tuple[str, ...]
+    requires: tuple[str, ...]
     architectures: tuple[str, ...]
     worker_network: str
+    included: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,7 @@ class CapabilityRoute:
 class CapabilityManifest:
     profile: str
     schema_version: int
+    selected_packs: tuple[str, ...]
     core_runtime: CapabilityPack
     packs: Mapping[str, CapabilityPack]
     operations: Mapping[str, OperationCapability]
@@ -70,11 +74,17 @@ class CapabilityManifest:
     shared_assets: tuple[str, ...]
 
     @property
+    def included_pack_ids(self) -> frozenset[str]:
+        return frozenset(pack_id for pack_id, pack in self.packs.items() if pack.included)
+
+    @property
     def implemented_operation_ids(self) -> frozenset[str]:
         return frozenset(
             operation_id
             for operation_id, operation in self.operations.items()
             if operation.status == "implemented"
+            and operation.pack in self.selected_packs
+            and self.packs[operation.pack].included
         )
 
     @property
@@ -155,6 +165,30 @@ def _freeze(value: Any) -> Any:
     return value
 
 
+def _validate_pack_dependency_graph(packs: Mapping[str, CapabilityPack]) -> None:
+    visiting: list[str] = []
+    visited: set[str] = set()
+
+    def visit(pack_id: str) -> None:
+        if pack_id in visiting:
+            cycle = " -> ".join((*visiting, pack_id))
+            raise CapabilityManifestError(f"Capability pack dependency cycle: {cycle}.")
+        if pack_id in visited:
+            return
+        visiting.append(pack_id)
+        for dependency in packs[pack_id].requires:
+            if dependency not in packs:
+                raise CapabilityManifestError(
+                    f"Capability pack {pack_id!r} references unknown required pack {dependency!r}."
+                )
+            visit(dependency)
+        visiting.pop()
+        visited.add(pack_id)
+
+    for pack_id in packs:
+        visit(pack_id)
+
+
 def load_capability_manifest(
     path: Path | None = None, *, asset_root: Path | None = None
 ) -> CapabilityManifest:
@@ -181,6 +215,11 @@ def load_capability_manifest(
         )
     profile = _string(root.get("profile"), "profile")
 
+    raw_selected_packs = root.get("selected_packs")
+    selected_packs = _string_list(raw_selected_packs, "selected_packs")
+    if len(selected_packs) != len(set(selected_packs)):
+        raise CapabilityManifestError("selected_packs cannot contain duplicate pack IDs.")
+
     raw_packs = root.get("packs")
     if not isinstance(raw_packs, list):
         raise CapabilityManifestError("capability manifest packs must be a list")
@@ -201,6 +240,11 @@ def load_capability_manifest(
             raise CapabilityManifestError(
                 f"Capability pack {pack_id!r} has unsupported worker network policy."
             )
+        included = pack.get("included")
+        if type(included) is not bool:
+            raise CapabilityManifestError(
+                f"Capability pack {pack_id!r} needs a boolean included flag."
+            )
         packs[pack_id] = CapabilityPack(
             id=pack_id,
             product=product,
@@ -210,15 +254,32 @@ def load_capability_manifest(
             system_packages=_string_list(
                 pack.get("system_packages"), f"pack {pack_id} system_packages"
             ),
+            apt_packages=_string_list(pack.get("apt_packages"), f"pack {pack_id} apt_packages"),
             executables=_string_list(pack.get("executables"), f"pack {pack_id} executables"),
             models=_string_list(pack.get("models"), f"pack {pack_id} models"),
             assets=tuple(
                 _safe_asset(value, f"pack {pack_id} asset")
                 for value in _string_list(pack.get("assets"), f"pack {pack_id} assets")
             ),
+            requires=_string_list(pack.get("requires"), f"pack {pack_id} requires"),
             architectures=architectures,
             worker_network=worker_network,
+            included=included,
         )
+
+    if set(selected_packs) - packs.keys():
+        unknown = sorted(set(selected_packs) - packs.keys())
+        raise CapabilityManifestError(
+            f"selected_packs references unknown pack IDs: {', '.join(unknown)}."
+        )
+    if any(not packs[pack_id].included for pack_id in selected_packs):
+        raise CapabilityManifestError("Every selected pack must be included in the image.")
+    _validate_pack_dependency_graph(packs)
+    for pack in packs.values():
+        if pack.included and not all(packs[required].included for required in pack.requires):
+            raise CapabilityManifestError(
+                f"Capability pack {pack.id!r} is included without all required packs."
+            )
 
     raw_core_runtime = _mapping(root.get("core_runtime"), "core_runtime")
     core_architectures = _string_list(
@@ -238,14 +299,19 @@ def load_capability_manifest(
         system_packages=_string_list(
             raw_core_runtime.get("system_packages"), "core_runtime system_packages"
         ),
+        apt_packages=_string_list(
+            raw_core_runtime.get("apt_packages", []), "core_runtime apt_packages"
+        ),
         executables=_string_list(raw_core_runtime.get("executables"), "core_runtime executables"),
         models=_string_list(raw_core_runtime.get("models"), "core_runtime models"),
         assets=tuple(
             _safe_asset(value, "core_runtime asset")
             for value in _string_list(raw_core_runtime.get("assets"), "core_runtime assets")
         ),
+        requires=(),
         architectures=core_architectures,
         worker_network=core_worker_network,
+        included=True,
     )
 
     raw_operations = root.get("operations")
@@ -288,6 +354,14 @@ def load_capability_manifest(
             }
         )
         if status == "implemented":
+            if pack not in selected_packs or not packs[pack].included:
+                raise CapabilityManifestError(
+                    f"Implemented operation {operation_id!r} belongs to an unselected pack."
+                )
+            if not all(packs[required].included for required in packs[pack].requires):
+                raise CapabilityManifestError(
+                    f"Implemented operation {operation_id!r} is missing a required pack."
+                )
             if handler not in HANDLER_IDS:
                 raise CapabilityManifestError(
                     f"Implemented operation {operation_id!r} has unknown handler {handler!r}."
@@ -411,7 +485,7 @@ def load_capability_manifest(
                 f"Core runtime references missing static asset {asset!r}."
             )
     for pack in packs.values():
-        for asset in pack.assets:
+        for asset in pack.assets if pack.included else ():
             if not (package_root / "static" / asset).is_file():
                 raise CapabilityManifestError(
                     f"Capability pack {pack.id!r} references missing static asset {asset!r}."
@@ -433,6 +507,7 @@ def load_capability_manifest(
     return CapabilityManifest(
         profile=profile,
         schema_version=version,
+        selected_packs=selected_packs,
         core_runtime=core_runtime,
         packs=MappingProxyType(packs),
         operations=MappingProxyType(operations),

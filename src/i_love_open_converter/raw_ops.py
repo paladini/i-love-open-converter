@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_RAW_PIXELS = 40_000_000
 MAX_RAW_DIMENSION = 32_768
@@ -147,7 +147,7 @@ def convert_raw_to_jpeg(source: Path, destination: Path, image_format: str) -> t
     except (OSError, shutil.Error) as exc:
         destination.unlink(missing_ok=True)
         raise RawConversionError from exc
-    except (InvalidRawError, RawImageTooLargeError, RawConversionError):
+    except InvalidRawError, RawImageTooLargeError, RawConversionError:
         destination.unlink(missing_ok=True)
         raise
 

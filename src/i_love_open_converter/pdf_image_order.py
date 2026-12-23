@@ -3,15 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pypdf import PdfReader
-from pypdf.generic import ContentStream, IndirectObject
-
 
 class ImageOrderError(Exception):
     """The drawing sequence cannot be established safely."""
 
 
 def image_order(source: Path) -> list[list[int]]:
+    from pypdf import PdfReader
+    from pypdf.generic import ContentStream, IndirectObject
+
     reader = PdfReader(source)
 
     def walk(content: Any, resources: Any, stack: frozenset[int], depth: int) -> list[int]:

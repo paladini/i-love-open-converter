@@ -1,0 +1,171 @@
+# Compile e implante perfis de imagem
+
+Os perfis de imagem permitem que o administrador escolha quais recursos do
+produto e dependências serão instalados em uma imagem. O manifesto de
+capacidades define as operações, grupos Python, pacotes nativos, modelos e
+arquivos de cada pacote. O resolvedor calcula as dependências a partir desse
+manifesto; ele não deduz o pacote pelo rótulo de uma ferramenta na interface.
+
+Os serviços web e worker de conversão devem usar o mesmo perfil e a mesma tag
+de imagem. O Compose lê um único valor de `IMAGE_TAG` para os dois serviços.
+Cada imagem inclui seu próprio manifesto de capacidades, e o catálogo e a API
+aceitam somente as operações incluídas nela.
+
+## Escolha um perfil
+
+| Perfil | O que inclui | Modelos e dados de idioma |
+| --- | --- | --- |
+| `full` | Todas as operações implementadas atualmente para imagens, PDF, Office e HTML. É o perfil de compatibilidade e continua sendo o destino da tag `latest`. | Remoção de fundo, resumos de PDF, tradução entre inglês e português brasileiro e os dados de idioma necessários para o OCR incluído. |
+| `images` | O conjunto completo de ferramentas de imagem, incluindo digitalização de imagens para PDF. A conversão de SVG inclui as dependências de renderização HTML; isso não habilita as operações separadas de HTML para PDF ou imagens. | O modelo U-2-Net usado na remoção de fundo. |
+| `pdf` | Fluxos de trabalho com PDF e documentos, incluindo digitalização de imagens para PDF, conversão de Office para PDF e renderização de HTML. Inclui as dependências para OCR, resumos, tradução, PDF/A e assinaturas com certificado. | Dados de OCR em inglês e português, o modelo FLAN-T5 para resumos e os dois modelos de tradução Argos. |
+| `custom` | Operações associadas aos pacotes de capacidades escolhidos explicitamente, além dos pacotes exigidos por suas dependências. | Somente os modelos e dados de idioma exigidos pelos pacotes selecionados e suas dependências. |
+
+`full`, `images` e `pdf` são perfis canônicos. O perfil `custom` é uma
+composição feita durante a compilação da imagem; ele não cria outro serviço ou
+fila. Um pacote de dependência é instalado quando necessário, mas isso não
+habilita automaticamente suas próprias operações. Por exemplo, selecionar
+`pdf-office-export` inclui `document-runtime`, `pdf-core` e `pdf-ocr` como
+dependências, mas habilita somente as operações de exportação de PDF para
+Word, PowerPoint e Excel.
+
+As operações omitidas de um perfil não aparecem no catálogo e não são aceitas
+pela API. Uma variável de ambiente em tempo de execução não adiciona uma
+operação ausente nem remove pacotes da imagem. Escolha outra imagem de perfil
+quando precisar alterar o conjunto de capacidades instaladas.
+
+## Use uma imagem publicada
+
+Use a tag exata do perfil informada na versão do projeto ou no registro de
+contêineres. Defina `IMAGE_TAG` em `.env`; o Compose fornece essa mesma tag aos
+serviços `web` e `worker`. Por exemplo, use a tag publicada para o perfil:
+
+```dotenv
+IMAGE_TAG=<tag-publicada-do-perfil>
+```
+
+Depois, baixe e inicie os serviços:
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+A tag de versão existente continua sendo a imagem de compatibilidade `full`, e
+`latest` continua apontando para `full`. Não deduza a tag de um perfil pelo
+número da versão; use as tags exatas listadas para aquela versão. Mantenha
+`web` e `worker` na mesma tag de perfil.
+
+## Troque de perfil mantendo os dados
+
+O arquivo Compose monta `./data` nos dois serviços. A mudança de perfil
+seleciona outra tag de imagem, mas não altera essa pasta no host. Antes de
+trocar:
+
+1. Aguarde a conclusão dos jobs na fila. O perfil de destino precisa incluir
+   todas as operações ainda enfileiradas; caso contrário, mantenha `full` ou
+   espere antes de trocar de perfil.
+2. Pare os serviços com `docker compose down` e faça uma cópia de segurança de
+   `./data`, que contém o estado SQLite dos jobs e os arquivos armazenados.
+3. Altere `IMAGE_TAG` em `.env`. Para uma imagem do registro, baixe a tag exata
+   com `docker compose pull`; para uma imagem customizada compilada localmente,
+   pule o download.
+4. Inicie os serviços e confira a saúde deles com `docker compose ps`. Envie
+   um job que use uma operação incluída no perfil escolhido.
+
+Mantenha a mesma pasta `./data` ao trocar de perfil. A mudança de versão do
+aplicativo é uma atualização separada: confira as notas da versão sobre o banco
+antes de reutilizar os dados entre versões.
+
+## Compile uma imagem customizada
+
+Comece pelos nomes de pacotes de capacidades em
+[`src/i_love_open_converter/capabilities.json`](../src/i_love_open_converter/capabilities.json).
+Estes pacotes podem ser selecionados diretamente:
+
+```text
+html-render
+image-background
+image-heif
+image-privacy
+image-psd
+image-raster
+image-raw
+image-svg
+image-to-pdf
+office-import
+pdf-core
+pdf-markdown
+pdf-ocr
+pdf-office-export
+pdf-pdfa
+pdf-signatures
+pdf-summary
+pdf-text-edit
+pdf-translation
+```
+
+O `document-runtime` é selecionado automaticamente quando um pacote escolhido
+precisa dele; esse pacote não pode ser selecionado diretamente. O resolvedor
+adiciona todas as dependências dos pacotes selecionados e valida a arquitetura
+alvo e os grupos de dependências Python em relação à configuração do projeto.
+Na compilação da imagem, os grupos escolhidos são instalados a partir do
+`uv.lock` congelado.
+
+Primeiro confira o plano e depois compile a mesma seleção. Este exemplo
+habilita a exportação de PDF para Word, PowerPoint e Excel. Os pacotes
+`pdf-core` e `pdf-ocr` são dependências, mas as demais operações deles não são
+habilitadas nesta imagem customizada.
+
+```sh
+uv run python scripts/feature_profiles.py plan \
+  --profile custom \
+  --packs pdf-office-export \
+  --architecture linux/amd64
+
+docker build --platform linux/amd64 \
+  --build-arg PROFILE=custom \
+  --build-arg FEATURE_PACKS=pdf-office-export \
+  -t ghcr.io/paladini/i-love-open-converter:local-pdf-export .
+```
+
+Para usar essa imagem compilada localmente com o arquivo Compose fornecido,
+defina `IMAGE_TAG=local-pdf-export` em `.env` e execute:
+
+```sh
+docker compose config
+docker compose up -d
+```
+
+Confira a configuração renderizada do Compose para verificar se os dois
+serviços usam `ghcr.io/paladini/i-love-open-converter:local-pdf-export`. Esses
+comandos não publicam a imagem local. Não execute `docker compose pull` para
+uma tag customizada local.
+
+Para um perfil canônico, use `--build-arg PROFILE=images` ou
+`--build-arg PROFILE=pdf` e omita `FEATURE_PACKS`. Para compilar para ARM64,
+altere `--architecture` e `--platform` para `linux/arm64`. Nomes de pacote
+desconhecidos, repetidos ou que só podem ser dependências são rejeitados antes
+da montagem da imagem.
+
+## Configure os serviços em execução
+
+Copie `.env.example` para `.env`. `IMAGE_TAG` escolhe a imagem; as demais
+opções listadas configuram o comportamento em tempo de execução:
+
+| Configuração | O que controla |
+| --- | --- |
+| `APP_BIND_ADDRESS`, `APP_PORT` | Endereço e porta do serviço web no host. O endereço padrão é loopback. |
+| `MAX_FILE_SIZE_MB`, `MAX_TOTAL_UPLOAD_MB`, `MAX_FILES_PER_JOB` | Limites de tamanho e quantidade de arquivos enviados. |
+| `JOB_RETENTION_HOURS` | Por quanto tempo os jobs concluídos e seus arquivos são mantidos. |
+| `WORKER_POLL_SECONDS` | Frequência com que o worker procura jobs na fila. |
+| `PUID`, `PGID` | IDs de usuário e grupo usados pelos contêineres nos arquivos do volume de dados. |
+
+Essas opções não alteram os pacotes, ferramentas nativas, modelos ou recursos
+de produto incluídos na imagem escolhida. Modelos e outros recursos do perfil
+são incluídos durante a compilação; em execução, o worker continua sem acesso à
+rede.
+
+Consulte o [README principal](../README.pt-BR.md) para ver a lista completa de
+ferramentas e formatos, o armazenamento, a privacidade e os comandos de
+solução de problemas.

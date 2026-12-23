@@ -1,9 +1,11 @@
 # Capability manifest
 
 `src/i_love_open_converter/capabilities.json` is the versioned, first-party
-contract for the operations included in an image. The full compatibility image
-is the default. Build profile selection will produce a profile-specific copy of
-this contract as part of #36.
+contract for the operations available in an image. The `full` compatibility
+image is the default. Build-time `full`, `images`, `pdf`, and `custom` profiles
+produce a profile-specific copy of this contract. Each copy records its profile,
+selected packs, and included dependency closure, so the web app and worker can
+load only the capabilities installed in that image.
 
 Each operation declares its stable ID, user-facing name in English and Brazilian
 Portuguese, product, capability pack, status, hard-coded worker handler,

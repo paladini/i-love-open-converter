@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_PSD_PIXELS = 40_000_000
 MAX_PSD_OUTPUT_BYTES = 256 * 1024 * 1024
@@ -102,8 +102,15 @@ def convert_psd_to_image(
             }
             try:
                 process = subprocess.Popen(
-                    [sys.executable, "-m", "i_love_open_converter.psd_worker", str(root),
-                     str(input_path), str(output_path), image_format],
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.psd_worker",
+                        str(root),
+                        str(input_path),
+                        str(output_path),
+                        image_format,
+                    ],
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,

@@ -40,9 +40,11 @@ def test_default_manifest_describes_all_operations_and_runtime_requirements():
 
     assert len(manifest.implemented_operation_ids) == 53
     assert set(manifest.operations) == manifest.implemented_operation_ids
-    assert set(manifest.packs) == {operation.pack for operation in manifest.operations.values()}
+    assert {operation.pack for operation in manifest.operations.values()} <= set(manifest.packs)
+    assert manifest.included_pack_ids == frozenset(manifest.packs)
     assert {"fastapi", "uvicorn", "jinja2"} <= set(manifest.core_runtime.python_packages)
     assert set(manifest.core_runtime.assets) == set(manifest.shared_assets)
+    assert set(manifest.core_runtime.apt_packages) == {"ca-certificates", "libc6"}
     assert all(
         operation.name["en"] and operation.name["pt-BR"]
         for operation in manifest.operations.values()
@@ -74,6 +76,15 @@ def test_invalid_manifest_schema_fails_with_actionable_error(tmp_path: Path):
         raise AssertionError("incompatible schema was accepted")
 
 
+def test_third_party_notices_route_serves_the_project_notice_file(settings):
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/third-party-notices")
+
+    assert response.status_code == 200
+    assert "PyMuPDF4LLM" in response.text
+    assert "AGPL-3.0" in response.text
+
+
 def test_placeholder_requires_bilingual_display_name(tmp_path: Path):
     source = Path(__file__).parents[1] / "src/i_love_open_converter/capabilities.json"
     payload = json.loads(source.read_text(encoding="utf-8"))
@@ -95,6 +106,8 @@ def test_reduced_profile_hides_routes_and_rejects_operations_without_creating_jo
         home = client.get("/")
         assert home.status_code == 200
         assert 'data-enabled-operations="image.convert"' in home.text
+        assert "pdf-thumbnails.js" not in home.text
+        assert "cropper.min.js" not in home.text
         assert client.get("/tools/pdf-pdfa").status_code == 404
 
         rejected = client.post(
@@ -107,6 +120,26 @@ def test_reduced_profile_hides_routes_and_rejects_operations_without_creating_jo
 
     with sqlite3.connect(settings.database_path) as connection:
         assert connection.execute("SELECT count(*) FROM conversion_jobs").fetchone()[0] == 0
+
+
+def test_home_loads_feature_assets_only_when_an_operation_needs_them(settings):
+    minimal_manifest = _manifest_for("image.convert")
+    with TestClient(create_app(settings, minimal_manifest)) as client:
+        home = client.get("/")
+        assert "pdf-thumbnails.js" not in home.text
+        assert "watermark-preview.js" not in home.text
+        assert "region-editor.js" not in home.text
+        assert "cropper.min.js" not in home.text
+
+    asset_manifest = _manifest_for(
+        "image.crop", "image.blur_regions", "image.watermark", "pdf.split"
+    )
+    with TestClient(create_app(settings, asset_manifest)) as client:
+        home = client.get("/")
+        assert "pdf-thumbnails.js" in home.text
+        assert "watermark-preview.js" in home.text
+        assert "region-editor.js" in home.text
+        assert "cropper.min.js" in home.text
 
 
 def test_worker_fails_unavailable_persisted_job_and_continues_to_next_job(settings):

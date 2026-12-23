@@ -33,6 +33,12 @@ O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas par
 
 ## Recursos
 
+A lista abaixo descreve o perfil `full`. Escolha `images` para usar o conjunto
+completo de ferramentas de imagem, `pdf` para fluxos de trabalho com PDF e
+documentos ou compile `custom` com pacotes de capacidades selecionados. O
+[guia de perfis de implantação](docs/deployment-profiles.pt-BR.md) explica o
+que cada perfil inclui e como usá-lo com o Compose.
+
 - **PDF:** comprimir e girar vários arquivos, selecionar, reordenar e organizar visualmente até 1.000 páginas, extrair as selecionadas em um PDF único ou em um ZIP com um arquivo por página (até 1.000 páginas), adicionar conteúdo, editar texto selecionável, assinar com certificado PKCS#12, mesclar, dividir por intervalos, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
 - **Imagem para PDF:** escolha A4, Carta (Letter) ou as dimensões da imagem, a orientação e as margens padrão ou sem margens. Páginas com dimensões da imagem têm tamanho mínimo de 3 pt para compatibilidade com o Acrobat; a imagem inteira é ajustada sem cortes e sem alterar sua proporção. Uma orientação forçada pode deixar espaço em branco. A4, orientação automática e margens padrão continuam como valores iniciais.
 - **Imagens:** converter, comprimir, redimensionar, recortar, digitalizar páginas em PDF com recorte automático ou manual e ajustes de cor, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
@@ -112,6 +118,10 @@ Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose d
 | `PGID` | `1000` |
 
 Copie [`.env.example`](.env.example) para `.env` antes de alterar as opções.
+`IMAGE_TAG` escolhe a mesma imagem para os serviços web e worker; as demais
+opções configuram limites e comportamento em tempo de execução. Consulte o
+[guia de perfis de implantação](docs/deployment-profiles.pt-BR.md) para
+escolher ou compilar outro perfil.
 </details>
 
 ## Desenvolvimento

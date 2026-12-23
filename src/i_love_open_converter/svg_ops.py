@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_SVG_BYTES = 10 * 1024 * 1024
 MAX_SVG_PIXELS = 40_000_000
@@ -126,8 +126,10 @@ def _validate_static_svg(content: bytes) -> tuple[bytes, int, int]:
             lowered = value.strip().lower()
             if attribute.startswith("on"):
                 raise InvalidSvgError
-            if attribute == "href" and lowered and not (
-                lowered.startswith("#") or lowered.startswith("data:")
+            if (
+                attribute == "href"
+                and lowered
+                and not (lowered.startswith("#") or lowered.startswith("data:"))
             ):
                 raise InvalidSvgError
             decoded = unquote(value).lower()
@@ -213,8 +215,15 @@ def convert_svg_to_image(
             }
             try:
                 result = subprocess.run(
-                    [sys.executable, "-m", "i_love_open_converter.html_worker", str(root),
-                     str(html_path), str(rendered_path), image_format.lower()],
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.html_worker",
+                        str(root),
+                        str(html_path),
+                        str(rendered_path),
+                        image_format.lower(),
+                    ],
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,

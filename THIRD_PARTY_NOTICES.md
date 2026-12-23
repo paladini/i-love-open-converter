@@ -26,6 +26,10 @@ RAW decoding uses [rawpy 0.28.0](https://github.com/letmaik/rawpy/tree/v0.28.0),
 
 OCR uses OCRmyPDF (MPL-2.0), Tesseract OCR (Apache-2.0), and the `eng` and `por` traineddata files (Apache-2.0). OCRmyPDF's Python dependencies and the Debian packages distribute their respective license texts with the installed packages.
 
+## PDF to Markdown
+
+PDF text, table, heading, and image extraction uses [PyMuPDF](https://github.com/pymupdf/PyMuPDF) and [PyMuPDF4LLM](https://github.com/pymupdf/PyMuPDF4LLM). Both are dual-licensed under AGPL-3.0 or a commercial license; the dependency license texts are distributed with the installed packages.
+
 ## Local PDF translation
 
 The `translate-pb_en-1_9` and `translate-en_pb-1_9` Argos model packages are derived from OPUS-MT (Jörg Tiedemann and Santhosh Thottingal, [2020 paper](https://aclanthology.org/2020.eamt-1.61/)) and are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). The model archives are downloaded from the [official Argos model directory](https://data.argosopentech.com/argospm/v1/) and SHA-256 verified during Docker build. CTranslate2 is MIT licensed; SentencePiece is Apache-2.0. The DejaVu Sans font is supplied by Debian's `fonts-dejavu-core` package under its included Bitstream Vera/DejaVu license.

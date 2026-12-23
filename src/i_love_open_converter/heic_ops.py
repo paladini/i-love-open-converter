@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_HEIC_PIXELS = 40_000_000
 MAX_HEIC_DIMENSION = 32_768

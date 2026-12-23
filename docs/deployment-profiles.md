@@ -1,0 +1,164 @@
+# Build and deploy image profiles
+
+Image profiles let an operator choose which product capabilities and their
+dependencies are installed in an application image. The capability manifest
+defines the operations, Python groups, native packages, models, and assets for
+each pack. The resolver closes dependencies from that manifest; it does not
+guess a pack from a tool's label in the interface.
+
+The web service and conversion worker must use the same image profile and tag.
+Compose reads one `IMAGE_TAG` value for both services. Each image is built with
+its own packaged capability manifest, so the catalog and API accept only the
+operations included in that image.
+
+## Choose a profile
+
+| Profile | What it includes | Models and language data |
+| --- | --- | --- |
+| `full` | Every currently implemented image, PDF, Office, and HTML operation. This is the compatibility profile and remains the target for `latest`. | Background removal, PDF summaries, English↔Brazilian Portuguese translation, and the OCR language data required by the included tools. |
+| `images` | The complete image tool set, including image-to-PDF scanning. SVG conversion includes its HTML-rendering dependencies; it does not add the separate HTML-to-PDF or HTML-to-image operations. | The U-2-Net model used by background removal. |
+| `pdf` | PDF and document workflows, including image-to-PDF scanning, Office-to-PDF, and HTML rendering. It includes the dependencies for OCR, summaries, translation, PDF/A, and certificate-backed signatures. | English and Portuguese OCR data, the FLAN-T5 summary model, and both Argos translation models. |
+| `custom` | Operations assigned to the explicitly selected capability packs, plus the packs required by their dependency closure. | Only model and language data required by the selected packs and their dependencies. |
+
+`full`, `images`, and `pdf` are canonical profiles. The `custom` profile is a
+build-time composition; it does not create a separate service or queue. A
+dependency pack is installed when required, but that dependency does not
+automatically expose its own operations. For example, selecting
+`pdf-office-export` includes `document-runtime`, `pdf-core`, and `pdf-ocr` as
+dependencies while enabling the PDF-to-Word, PDF-to-PowerPoint, and
+PDF-to-Excel operations only.
+
+Operations omitted from a profile are omitted from its catalog and are not
+accepted by its API. A runtime environment variable cannot add a missing
+operation or remove packages from an image. Choose a different image profile
+when the set of installed capabilities needs to change.
+
+## Use a published image
+
+Use the exact profile tag listed by the project release or container registry.
+Set `IMAGE_TAG` in `.env`; Compose passes that same tag to `web` and `worker`.
+For example, set the exact tag published for the profile:
+
+```dotenv
+IMAGE_TAG=<published-profile-tag>
+```
+
+Then pull and start the services:
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+The existing version tag remains the `full` compatibility image, and `latest`
+continues to identify `full`. Do not infer a profile tag from a version number;
+use the exact tags listed for the release. Keep `web` and `worker` on the same
+profile tag.
+
+## Change profiles with existing data
+
+The Compose file bind-mounts `./data` into both services. A profile change
+selects a different image tag; it does not change that host directory. Before
+switching:
+
+1. Let queued jobs finish. The target profile must include every operation
+   still in the queue; otherwise use `full` or wait before changing profiles.
+2. Stop the services with `docker compose down` and back up `./data`, which
+   contains the SQLite job state and stored files.
+3. Change `IMAGE_TAG` in `.env`. For a registry image, pull the exact tag with
+   `docker compose pull`; for a locally built custom image, skip the pull.
+4. Start the services and check their health with `docker compose ps`. Submit
+   one job that uses an operation included in the chosen profile.
+
+Keep the same `./data` directory when changing profiles. A change to the
+application version is a separate upgrade: check the release notes for any
+database requirements before reusing data across versions.
+
+## Build a custom image
+
+Start with the capability pack names in
+[`src/i_love_open_converter/capabilities.json`](../src/i_love_open_converter/capabilities.json).
+These packs can be selected directly:
+
+```text
+html-render
+image-background
+image-heif
+image-privacy
+image-psd
+image-raster
+image-raw
+image-svg
+image-to-pdf
+office-import
+pdf-core
+pdf-markdown
+pdf-ocr
+pdf-office-export
+pdf-pdfa
+pdf-signatures
+pdf-summary
+pdf-text-edit
+pdf-translation
+```
+
+`document-runtime` is selected automatically when a chosen pack requires it;
+it cannot be selected directly. The resolver adds each selected pack's complete
+dependency closure and validates the target architecture and Python dependency
+groups against the project configuration. The image build installs the chosen
+groups from the frozen `uv.lock`.
+
+First inspect the plan, then build the same selection. This example enables PDF
+export to Word, PowerPoint, and Excel; the `pdf-core` and `pdf-ocr` packs are
+dependencies, but their other operations are not enabled by this custom image.
+
+```sh
+uv run python scripts/feature_profiles.py plan \
+  --profile custom \
+  --packs pdf-office-export \
+  --architecture linux/amd64
+
+docker build --platform linux/amd64 \
+  --build-arg PROFILE=custom \
+  --build-arg FEATURE_PACKS=pdf-office-export \
+  -t ghcr.io/paladini/i-love-open-converter:local-pdf-export .
+```
+
+To use that locally built image with the supplied Compose file, set
+`IMAGE_TAG=local-pdf-export` in `.env`, then run:
+
+```sh
+docker compose config
+docker compose up -d
+```
+
+Check the rendered Compose configuration to confirm both services reference
+`ghcr.io/paladini/i-love-open-converter:local-pdf-export`. The local image is
+not published by these commands. Do not run `docker compose pull` for a local
+custom tag.
+
+For a canonical profile, use `--build-arg PROFILE=images` or
+`--build-arg PROFILE=pdf` and omit `FEATURE_PACKS`. To build for ARM64, change
+both `--architecture` and `--platform` to `linux/arm64`. Unknown, repeated, or
+dependency-only custom pack names are rejected before an image is assembled.
+
+## Configure the running services
+
+Copy `.env.example` to `.env`. `IMAGE_TAG` selects the image; the other listed
+settings configure runtime behavior:
+
+| Setting | What it controls |
+| --- | --- |
+| `APP_BIND_ADDRESS`, `APP_PORT` | Host address and port for the web service. The default bind address is loopback. |
+| `MAX_FILE_SIZE_MB`, `MAX_TOTAL_UPLOAD_MB`, `MAX_FILES_PER_JOB` | Upload size and file-count limits. |
+| `JOB_RETENTION_HOURS` | How long completed jobs and their files are retained. |
+| `WORKER_POLL_SECONDS` | How often the worker checks for queued jobs. |
+| `PUID`, `PGID` | User and group IDs used by the containers for files in the data volume. |
+
+These settings do not change the packages, native tools, models, or product
+assets included in the selected image. Models and other profile assets are
+included at image build time; the worker remains network-isolated at runtime.
+
+See the [main README](../README.md) for the complete tool and format list,
+storage behavior, privacy guidance, and troubleshooting commands.
