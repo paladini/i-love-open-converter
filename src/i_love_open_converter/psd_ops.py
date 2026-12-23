@@ -102,8 +102,15 @@ def convert_psd_to_image(
             }
             try:
                 process = subprocess.Popen(
-                    [sys.executable, "-m", "i_love_open_converter.psd_worker", str(root),
-                     str(input_path), str(output_path), image_format],
+                    [
+                        sys.executable,
+                        "-m",
+                        "i_love_open_converter.psd_worker",
+                        str(root),
+                        str(input_path),
+                        str(output_path),
+                        image_format,
+                    ],
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,

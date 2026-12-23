@@ -147,7 +147,7 @@ def convert_raw_to_jpeg(source: Path, destination: Path, image_format: str) -> t
     except (OSError, shutil.Error) as exc:
         destination.unlink(missing_ok=True)
         raise RawConversionError from exc
-    except (InvalidRawError, RawImageTooLargeError, RawConversionError):
+    except InvalidRawError, RawImageTooLargeError, RawConversionError:
         destination.unlink(missing_ok=True)
         raise
 
