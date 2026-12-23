@@ -1,21 +1,23 @@
-<h1 align="center">
+<h1 align="center">I Love Open Converter</h1>
+
+<p align="center">
   <img
     src="docs/brand/media/exports/cover-wide-en.png"
     alt="I Love Open Converter logo with the tagline: Your files. Your server."
     width="100%">
-</h1>
+</p>
 
 <p align="center">
-  <strong>A free, open-source version of the everyday PDF and image tools you
-  know from <a href="https://www.ilovepdf.com/">iLovePDF</a> and
-  <a href="https://www.iloveimg.com/">iLoveIMG</a>, running on your own
+  <strong>Looking for an iLovePDF alternative or an iLoveIMG alternative?
+  I Love Open Converter is a free, open-source web app you run on your own
   server.</strong><br>
-  Convert, compress, edit, and organize PDFs and images in one web app.
+  Convert, compress, edit, and organize PDFs and images with Docker.
 </p>
 
 <p align="center">
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
   <a href="#quick-start-with-docker">Quick start</a> ·
+  <a href="docs/alternative-to-ilovepdf-and-iloveimg.md">Alternative guide</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/releases">Releases</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter">Container image</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
@@ -34,6 +36,20 @@
   <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression result: a synthetic landscape converted to JPG and reduced by 86 percent" width="49%">
   <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering options and the completed numbered.pdf result" width="49%">
 </p>
+
+## A free, self-hosted alternative to iLovePDF and iLoveIMG
+
+If you want common PDF and image tools without relying on a shared online
+converter, this project gives you one web app to run with Docker on a server
+you control. Files are processed by that server. The software is free under
+AGPL-3.0, and the project has no subscription or per-file fee; you provide,
+secure, and maintain the server, so hosting may still have a cost.
+
+This is a self-hosted app, not a public converter service. It has no built-in
+accounts, so keep it on a trusted network or put it behind an authenticated
+proxy. See the [alternative guide](docs/alternative-to-ilovepdf-and-iloveimg.md)
+for supported workflows and the setup trade-offs. This independent project is
+not affiliated with iLovePDF or iLoveIMG.
 
 ## Features
 

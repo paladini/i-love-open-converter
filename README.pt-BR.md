@@ -1,22 +1,24 @@
-<h1 align="center">
-  <img
-    src="src/i_love_open_converter/static/brand/exports/logo-horizontal-light.png"
-    alt="Logo do I Love Open Converter"
-    width="320">
-</h1>
+<h1 align="center">I Love Open Converter</h1>
 
 <p align="center">
-  <strong>Uma versão gratuita e open-source das ferramentas de PDF e imagem
-  que você usa no <a href="https://www.ilovepdf.com/">iLovePDF</a> e no
-  <a href="https://www.iloveimg.com/">iLoveIMG</a>, hospedada no seu próprio
-  servidor.</strong><br>
+  <img
+    src="docs/brand/media/exports/cover-wide-en.png"
+    alt="Logo do I Love Open Converter com o lema: Seus arquivos. Seu servidor."
+    width="100%">
+</p>
+
+<p align="center">
+  <strong>Procurando uma alternativa ao iLovePDF ou ao iLoveIMG? O I Love Open
+  Converter é um app web gratuito e de código aberto que você executa no seu
+  próprio servidor.</strong><br>
   Converta, comprima, edite e organize PDFs e imagens em um único app web.
-  Instale com Docker e mantenha os arquivos e o processamento no seu servidor.
+  Instale com Docker e processe os arquivos no seu servidor.
 </p>
 
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="#início-rápido-com-docker">Início rápido</a> ·
+  <a href="docs/alternative-to-ilovepdf-and-iloveimg.pt-BR.md">Guia de alternativa</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/releases">Versões</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter">Imagem de contêiner</a> ·
   <a href="CONTRIBUTING.md">Como contribuir</a> ·
@@ -35,6 +37,22 @@
   <img src="docs/screenshots/image-compress-result.jpg" alt="Resultado da compressão de uma paisagem sintética: conversão para JPG e redução de 86 por cento" width="49%">
   <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="Opções de numeração de páginas de PDF e resultado com o arquivo numbered.pdf" width="49%">
 </p>
+
+## Alternativa gratuita ao iLovePDF e ao iLoveIMG, no seu servidor
+
+Para quem busca uma alternativa ao iLovePDF ou ao iLoveIMG, este projeto reúne
+ferramentas comuns de PDF e imagem em um app web executado com Docker em um
+servidor sob seu controle. Os arquivos são processados nesse servidor. O
+software é gratuito e licenciado sob AGPL-3.0; não há assinatura nem cobrança
+por arquivo, mas o servidor é fornecido, protegido e mantido por você e pode
+ter custos de hospedagem.
+
+Este projeto é um app auto-hospedado, não um conversor público hospedado por
+terceiros. Ele não tem contas integradas: mantenha o serviço em uma rede
+confiável ou use um proxy autenticado. O
+[guia da alternativa](docs/alternative-to-ilovepdf-and-iloveimg.pt-BR.md)
+detalha os fluxos disponíveis e os compromissos de implantação. Este projeto
+independente não tem afiliação com iLovePDF ou iLoveIMG.
 
 ## Recursos
 
