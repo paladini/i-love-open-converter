@@ -6,7 +6,16 @@
 </h1>
 
 <p align="center">
+  <strong>A free, open-source version of the everyday PDF and image tools you
+  know from <a href="https://www.ilovepdf.com/">iLovePDF</a> and
+  <a href="https://www.iloveimg.com/">iLoveIMG</a>, running on your own
+  server.</strong><br>
+  Convert, compress, edit, and organize PDFs and images in one web app.
+</p>
+
+<p align="center">
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="#quick-start-with-docker">Quick start</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/releases">Releases</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter">Container image</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
@@ -28,14 +37,30 @@
 
 ## Features
 
-The feature list below describes the `full` profile. Choose `images` for the
-complete image tool set, `pdf` for PDF and document workflows, or build
-`custom` from selected capability packs. The
-[deployment profile guide](docs/deployment-profiles.md) explains what each
-profile includes and how to use it with Compose.
+- **PDFs:** merge, split, compress, rotate, organize, edit, sign, OCR,
+  summarize, translate, compare, redact, and convert documents.
+- **Images:** convert, compress, resize, crop, edit, add watermarks, remove
+  backgrounds, blur faces or plates, and create PDFs from scanned pages.
+- **Documents and web pages:** convert Office files, turn HTML pages into PDFs
+  or images, and export PDFs to Markdown or spreadsheets.
+- **Guided workflows:** find tools with task shortcuts or search, then pass
+  supported results between tools in the same browser.
+- **Page numbers:** number all pages or a selected range, skip front matter,
+  and alternate placement for facing pages.
+
+Supported formats depend on the selected tool. Processing stays on your
+server; the bundled PDF summarizer runs locally.
+
+<details>
+<summary>Docker profiles and image sizes</summary>
+
+Choose `full` for every tool, `images` for the complete image tool set, `pdf`
+for PDF and document workflows, or build `custom` from selected capability
+packs. The [deployment profile guide](docs/deployment-profiles.md) explains
+what each profile includes and how to use it with Compose.
 
 All three canonical profiles are built and smoke-tested for `linux/amd64` and
-`linux/arm64`. The table shows their CI-measured compressed OCI payload in
+`linux/arm64`. These CI-measured image sizes are compressed OCI payloads in
 decimal megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
@@ -48,15 +73,7 @@ On these builds, `images` is about 62% smaller than `full`; `pdf` is about
 18–19% smaller. See the
 [profile matrix](docs/architecture/feature-profile-matrix.md) for exact byte
 counts and the measurement method.
-
-- **PDF:** compress and rotate batches, visually select, reorder, and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), add content, edit selectable text, sign with a PKCS#12 certificate, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
-- **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. Image-sized pages have a 3 pt minimum dimension for Acrobat compatibility; the full image fits without cropping or changing its aspect ratio. A forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
-- **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
-- **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
-- **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
-- **Page numbers:** number all pages or a selected range, skip front matter, and alternate placement for facing pages.
-
-Supported formats depend on the selected tool. Processing stays on your server; the bundled PDF summarizer runs locally.
+</details>
 
 <details>
 <summary>Supported formats and limits</summary>

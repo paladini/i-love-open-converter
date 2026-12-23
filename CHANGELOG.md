@@ -4,6 +4,13 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Documentation
+
+- Rework the English and Brazilian Portuguese READMEs to position the project
+  as a free, open-source, self-hosted version of familiar PDF and image
+  workflows, with a clearer feature overview and Docker quick start. Requested
+  and reviewed by @paladini.
+
 ## [1.7.0] - 2026-12-23
 
 ### Added
