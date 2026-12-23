@@ -41,9 +41,9 @@ megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| `full` | 1,062 MB | 996 MB |
-| `images` | 407 MB | 375 MB |
-| `pdf` | 866 MB | 808 MB |
+| **full** | 1,062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
 
 For these builds, the `images` profile is about 62% smaller than `full`, and
 `pdf` is about 18–19% smaller. These figures describe the compressed image

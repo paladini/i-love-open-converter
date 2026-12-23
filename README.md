@@ -45,9 +45,9 @@ decimal megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| `full` | 1,062 MB | 996 MB |
-| `images` | 407 MB | 375 MB |
-| `pdf` | 866 MB | 808 MB |
+| **full** | 1,062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
 
 On these builds, `images` is about 62% smaller than `full`; `pdf` is about
 18–19% smaller. See the

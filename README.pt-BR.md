@@ -45,9 +45,9 @@ pelo CI em megabytes decimais:
 
 | Perfil | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| `full` | 1.062 MB | 996 MB |
-| `images` | 407 MB | 375 MB |
-| `pdf` | 866 MB | 808 MB |
+| **full** | 1.062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
 
 Nessas compilações, `images` é cerca de 62% menor que `full`; `pdf` é cerca
 de 18–19% menor. Consulte a

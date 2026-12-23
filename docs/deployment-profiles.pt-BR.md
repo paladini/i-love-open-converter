@@ -40,9 +40,9 @@ A tabela mostra o tamanho do payload OCI comprimido em megabytes decimais:
 
 | Perfil | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| `full` | 1.062 MB | 996 MB |
-| `images` | 407 MB | 375 MB |
-| `pdf` | 866 MB | 808 MB |
+| **full** | 1.062 MB | 996 MB |
+| **images** | 407 MB | 375 MB |
+| **pdf** | 866 MB | 808 MB |
 
 Nessas compilações, o perfil `images` é cerca de 62% menor que `full`, e
 `pdf` é cerca de 18–19% menor. Esses valores descrevem o payload comprimido
