@@ -2,10 +2,12 @@
 
 ## Release & Container Publishing Policy
 
-Every new version release **must** be published to **both GitHub (GitHub Release + GHCR) and Docker Hub** (`docker.io/paladini/i-love-open-converter`), including multi-architecture (`linux/amd64` and `linux/arm64`) manifests for:
-- `<version>` (e.g. `1.2.0`)
-- `<major>.<minor>` (e.g. `1.2`)
-- `latest`
+Every new version release **must** be published to **both GitHub (GitHub Release + GHCR) and Docker Hub** (`docker.io/paladini/i-love-open-converter`) with multi-architecture (`linux/amd64` and `linux/arm64`) manifests for all canonical profiles:
+- `full`: `<version>`, `<major>.<minor>`, `latest`, `<version>-full`, `<major>.<minor>-full`, and `full`.
+- `images`: `<version>-images`, `<major>.<minor>-images`, and `images`.
+- `pdf`: `<version>-pdf`, `<major>.<minor>-pdf`, and `pdf`.
+
+Unqualified version and moving tags remain compatibility aliases for `full`.
 
 ### Required Release Checklist
 
@@ -17,11 +19,11 @@ Every new version release **must** be published to **both GitHub (GitHub Release
    - `uv sync --all-groups --locked`
    - `uv run ruff check .`
    - `uv run pytest -q -rs`
-3. **GitHub Release & Container Publishing (prefer local to save GitHub Actions quota):**
+3. **GitHub Release & Container Publishing:**
    - Commit and push to `main`.
    - Create and push tag `v<version>` (`git tag v<version> && git push origin v<version>`).
-   - Create the GitHub Release for `v<version>` (`gh release create v<version> ...`).
-   - Prefer building and publishing container images **locally** (e.g. `.\scripts\publish-container.ps1 -Version <version>` for Docker Hub, or `docker buildx` directly for GHCR + Docker Hub) to avoid unnecessary GitHub Actions minutes/limits.
+   - Wait for `.github/workflows/publish-image.yml` to build and validate all six profile/architecture pairs and publish versioned profile tags to GHCR. It also publishes to Docker Hub when the repository secrets are configured.
+   - Verify both registries before creating the GitHub Release for `v<version>` (`gh release create v<version> ...`).
 4. **Docker Hub (`paladini/i-love-open-converter`) & GHCR (`ghcr.io/paladini/i-love-open-converter`):**
-   - Verify that **both** `ghcr.io/paladini/i-love-open-converter` and `docker.io/paladini/i-love-open-converter` received `<version>`, `<minor>`, and `latest` multi-arch manifests.
-   - Note: `.github/workflows/publish-image.yml` skips Docker Hub if `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` repository secrets are not set, so always verify Docker Hub and run `.\scripts\publish-container.ps1 -Version <version>` locally (requires `docker login` and `docker buildx`).
+   - Verify that both registries received every profile tag listed above as a multi-architecture manifest, and that the unqualified version, minor, and `latest` aliases point to `full`.
+   - If the workflow reports Docker Hub promotion as pending because `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` are not configured, run `.\scripts\publish-container.ps1 -Version <version>` after `docker login`. The script copies already validated GHCR manifests and verifies each Docker Hub alias.

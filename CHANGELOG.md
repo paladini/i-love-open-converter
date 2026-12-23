@@ -4,12 +4,17 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-23
+
+### Added
+
+- Add build-time `full`, `images`, `pdf`, and custom container profiles so administrators can include only the conversion capabilities they need. Publish canonical profiles as multi-architecture images while keeping existing unqualified tags on `full`. Implementation: @paladini.
+- Measure compressed OCI payloads, layer sizes, and build times for each canonical profile on AMD64 and ARM64, and document the results in English and Brazilian Portuguese.
+
 ### Changed
 
-- Document the capability-to-dependency map and measure each canonical profile's OCI size and build duration in CI.
 - Use one versioned capability contract across the catalog, API, and worker so each image profile offers only operations it can run.
-- Add build-time `full`, `images`, `pdf`, and custom container profiles so administrators can include only the conversion capabilities they need, with guides in English and Brazilian Portuguese. Implementation: @paladini.
-- Build and verify the `full`, `images`, and `pdf` profiles on native AMD64 and ARM64 runners, and publish versioned and moving multi-architecture profile tags while keeping unqualified tags on `full`.
+- Build and verify all canonical profiles on native AMD64 and ARM64 runners, and publish versioned and moving profile tags.
 - Upgrade the container build and artifact upload actions to releases that use the current Node.js 24 runtime.
 
 ## [1.6.2] - 2026-12-21
