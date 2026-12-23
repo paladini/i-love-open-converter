@@ -16,6 +16,24 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') {
     throw "Version must use semantic versioning, for example 1.0.0."
 }
 
+$profiles = @("full", "images", "pdf")
+
+function Get-PlatformEntries {
+    param([Parameter(Mandatory)]$Manifest)
+
+    # Buildx can add OCI attestation descriptors to an index. They are not
+    # runnable image platforms and must not make the two-platform check fail.
+    return @($Manifest.manifests | Where-Object {
+        $platform = $_.platform
+        $referenceType = $null
+        if ($null -ne $_.annotations) {
+            $referenceType = $_.annotations.'vnd.docker.reference.type'
+        }
+        $isAttestation = $referenceType -eq "attestation-manifest"
+        -not $isAttestation
+    })
+}
+
 function Get-ImageManifest {
     param([Parameter(Mandatory)][string]$Image)
     $output = & docker buildx imagetools inspect $Image --format '{{json .Manifest}}'
@@ -26,11 +44,15 @@ function Get-ImageManifest {
     if (-not $manifest.digest -or -not $manifest.manifests) {
         throw "Expected a multi-platform image index: $Image"
     }
+    $entries = @(Get-PlatformEntries -Manifest $manifest)
+    if ($entries.Count -ne 2) {
+        throw "Expected exactly linux/amd64 and linux/arm64 in $Image; found $($entries.Count) runnable platform entries."
+    }
     foreach ($architecture in @("amd64", "arm64")) {
-        $entries = @($manifest.manifests | Where-Object {
+        $matches = @($entries | Where-Object {
             $_.platform.os -eq "linux" -and $_.platform.architecture -eq $architecture
         })
-        if ($entries.Count -ne 1 -or -not $entries[0].digest) {
+        if ($matches.Count -ne 1 -or -not $matches[0].digest) {
             throw "Expected exactly one linux/$architecture image in $Image"
         }
     }
@@ -40,43 +62,80 @@ function Get-ImageManifest {
 function Assert-SamePlatforms {
     param($Expected, $Actual, [string]$Image)
     foreach ($architecture in @("amd64", "arm64")) {
-        $expectedEntry = $Expected.manifests | Where-Object {
+        $expectedEntry = @(Get-PlatformEntries -Manifest $Expected | Where-Object {
             $_.platform.os -eq "linux" -and $_.platform.architecture -eq $architecture
-        }
-        $actualEntry = $Actual.manifests | Where-Object {
+        })
+        $actualEntry = @(Get-PlatformEntries -Manifest $Actual | Where-Object {
             $_.platform.os -eq "linux" -and $_.platform.architecture -eq $architecture
-        }
-        if ($expectedEntry.digest -ne $actualEntry.digest) {
+        })
+        if ($expectedEntry.Count -ne 1 -or $actualEntry.Count -ne 1 -or
+            $expectedEntry[0].digest -ne $actualEntry[0].digest) {
             throw "linux/$architecture digest does not match the GHCR image: $Image"
         }
     }
 }
 
 function Copy-Image {
-    param([string]$Source, [string]$Destination)
-    & docker buildx imagetools create --tag $Destination $Source
+    param(
+        [Parameter(Mandatory)][string]$Source,
+        [Parameter(Mandatory)][string[]]$Destinations
+    )
+    $dockerArgs = @("buildx", "imagetools", "create")
+    foreach ($destination in $Destinations) {
+        $dockerArgs += @("--tag", $destination)
+    }
+    $dockerArgs += $Source
+    & docker @dockerArgs
     if ($LASTEXITCODE -ne 0) {
-        throw "Could not copy $Source to $Destination"
+        throw "Could not copy $Source to $($Destinations -join ', ')"
     }
 }
 
-# The release workflow builds and smoke-tests both native architectures in GHCR.
-# Pin the source digest so a moving tag cannot change the image during copying.
-$source = Get-ImageManifest -Image "${GitHubImage}:${Version}"
-$sourceByDigest = "${GitHubImage}@$($source.digest)"
-$versionTag = "${DockerHubImage}:${Version}"
-Copy-Image -Source $sourceByDigest -Destination $versionTag
-$copied = Get-ImageManifest -Image $versionTag
-Assert-SamePlatforms -Expected $source -Actual $copied -Image $versionTag
-
-# Promote only the verified version image to the moving tags.
+# Preflight all source indexes before writing any tag to Docker Hub. The bare
+# version is also checked against the explicit full profile for compatibility.
 $minorVersion = ($Version.Split('.')[0..1] -join '.')
-$verifiedSource = "${DockerHubImage}@$($copied.digest)"
-foreach ($tag in @($minorVersion, "latest")) {
-    $destination = "${DockerHubImage}:${tag}"
-    Copy-Image -Source $verifiedSource -Destination $destination
-    $actual = Get-ImageManifest -Image $destination
-    Assert-SamePlatforms -Expected $source -Actual $actual -Image $destination
+$sourceManifests = @{}
+foreach ($profile in $profiles) {
+    $sourceManifests[$profile] = Get-ImageManifest -Image "${GitHubImage}:${Version}-${profile}"
+}
+$bareFullSource = Get-ImageManifest -Image "${GitHubImage}:${Version}"
+Assert-SamePlatforms -Expected $sourceManifests["full"] -Actual $bareFullSource -Image "${GitHubImage}:${Version}"
+
+# Copy every versioned profile before promoting any moving minor or floating
+# tag. Pin each copy to the already inspected GHCR index digest.
+$versionDestinations = @{
+    full = @("${DockerHubImage}:${Version}", "${DockerHubImage}:${Version}-full")
+    images = @("${DockerHubImage}:${Version}-images")
+    pdf = @("${DockerHubImage}:${Version}-pdf")
+}
+foreach ($profile in $profiles) {
+    $sourceByDigest = "${GitHubImage}@$($sourceManifests[$profile].digest)"
+    Copy-Image -Source $sourceByDigest -Destinations $versionDestinations[$profile]
 }
 
-Write-Host "Published and verified Docker Hub multi-platform tags for $DockerHubImage version $Version."
+# Validate all copied version tags before touching any moving aliases.
+foreach ($profile in $profiles) {
+    foreach ($destination in $versionDestinations[$profile]) {
+        $copied = Get-ImageManifest -Image $destination
+        Assert-SamePlatforms -Expected $sourceManifests[$profile] -Actual $copied -Image $destination
+    }
+}
+
+$aliasDestinations = @{
+    full = @("${DockerHubImage}:${minorVersion}", "${DockerHubImage}:${minorVersion}-full", "${DockerHubImage}:latest", "${DockerHubImage}:full")
+    images = @("${DockerHubImage}:${minorVersion}-images", "${DockerHubImage}:images")
+    pdf = @("${DockerHubImage}:${minorVersion}-pdf", "${DockerHubImage}:pdf")
+}
+foreach ($profile in $profiles) {
+    $verifiedVersionTag = $versionDestinations[$profile][0]
+    $verified = Get-ImageManifest -Image $verifiedVersionTag
+    $verifiedSource = "${DockerHubImage}@$($verified.digest)"
+    Copy-Image -Source $verifiedSource -Destinations $aliasDestinations[$profile]
+    # Validate this profile's aliases before promoting another profile.
+    foreach ($destination in $aliasDestinations[$profile]) {
+        $actual = Get-ImageManifest -Image $destination
+        Assert-SamePlatforms -Expected $sourceManifests[$profile] -Actual $actual -Image $destination
+    }
+}
+
+Write-Host "Published and verified Docker Hub multi-platform tags for $DockerHubImage version $Version (full, images, pdf)."

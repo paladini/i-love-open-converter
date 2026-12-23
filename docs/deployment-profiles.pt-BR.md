@@ -56,6 +56,16 @@ A tag de versão existente continua sendo a imagem de compatibilidade `full`, e
 número da versão; use as tags exatas listadas para aquela versão. Mantenha
 `web` e `worker` na mesma tag de perfil.
 
+Use uma tag de perfil com versão para implantações reproduzíveis. Por exemplo,
+se a versão for `1.7.0`, defina `IMAGE_TAG=1.7.0-images` ou
+`IMAGE_TAG=1.7.0-pdf`; a tag `1.7.0` sem sufixo seleciona `full`. As mesmas
+tags de perfil ficam disponíveis no GHCR e no Docker Hub depois que a versão
+for verificada nos dois registros.
+
+Uma versão só está completa depois da publicação nos dois registros. Se o
+workflow informar que a publicação no Docker Hub está pendente, use uma tag
+que já tenha sido verificada nos registros e aguarde a promoção restante.
+
 ## Troque de perfil mantendo os dados
 
 O arquivo Compose monta `./data` nos dois serviços. A mudança de perfil

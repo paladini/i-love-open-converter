@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to publish (for example, 1.0.0)
+        description: Version to publish (for example, 1.7.0 or v1.7.0)
         required: true
         type: string
 
@@ -21,10 +21,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-latest
+          - profile: full
+            runner: ubuntu-latest
             platform: linux/amd64
             architecture: amd64
-          - runner: ubuntu-24.04-arm
+          - profile: full
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            architecture: arm64
+          - profile: images
+            runner: ubuntu-latest
+            platform: linux/amd64
+            architecture: amd64
+          - profile: images
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            architecture: arm64
+          - profile: pdf
+            runner: ubuntu-latest
+            platform: linux/amd64
+            architecture: amd64
+          - profile: pdf
+            runner: ubuntu-24.04-arm
             platform: linux/arm64
             architecture: arm64
     runs-on: ${{ matrix.runner }}
@@ -35,24 +53,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Log in to Docker Hub
-        if: ${{ env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != '' }}
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && (startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version)) || github.ref }}
 
       - name: Normalize release version
         id: version
@@ -62,52 +63,11 @@ jobs:
         run: |
           version="${RELEASE_VERSION#v}"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Expected a semantic version such as 1.0.0"
+            echo "::error::Expected a semantic version such as 1.7.0"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
 
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=raw,value=${{ steps.version.outputs.version }}-${{ matrix.architecture }}
-            type=raw,value=${{ steps.version.outputs.minor }}-${{ matrix.architecture }}
-            type=raw,value=latest-${{ matrix.architecture }}
-
-      - name: Extract Docker Hub metadata
-        id: dockerhub-meta
-        if: ${{ env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != '' }}
-        uses: docker/metadata-action@v6
-        with:
-          images: docker.io/paladini/i-love-open-converter
-          tags: |
-            type=raw,value=${{ steps.version.outputs.version }}-${{ matrix.architecture }}
-            type=raw,value=${{ steps.version.outputs.minor }}-${{ matrix.architecture }}
-            type=raw,value=latest-${{ matrix.architecture }}
-
-      - name: Build and push image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: ${{ matrix.platform }}
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.tags }}
-            ${{ steps.dockerhub-meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-
-  manifest:
-    runs-on: ubuntu-latest
-    needs: build
-    env:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
-    steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -118,17 +78,88 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create GitHub Container Registry manifests
+      - name: Log in to Docker Hub
+        if: ${{ env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != '' }}
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Create staging tag
+        id: stage
         shell: bash
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
+          PROFILE: ${{ matrix.profile }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: echo "tag=stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${PROFILE}-${ARCHITECTURE}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up image tags
+        id: tags
+        shell: bash
+        env:
+          STAGING_TAG: ${{ steps.stage.outputs.tag }}
+        run: |
+          {
+            echo "tags<<EOF"
+            echo "ghcr.io/${GITHUB_REPOSITORY}:${STAGING_TAG}"
+            if [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
+              echo "docker.io/paladini/i-love-open-converter:${STAGING_TAG}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and stage profile image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            PROFILE=${{ matrix.profile }}
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          provenance: false
+          cache-from: type=gha,scope=i-love-open-converter-${{ matrix.profile }}-${{ matrix.architecture }}
+          cache-to: type=gha,mode=max,scope=i-love-open-converter-${{ matrix.profile }}-${{ matrix.architecture }}
+
+  manifest:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+      GHCR_IMAGE: ghcr.io/${{ github.repository }}
+      DOCKERHUB_IMAGE: docker.io/paladini/i-love-open-converter
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && (startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version)) || github.ref }}
+
+      - name: Normalize release version
+        id: version
+        shell: bash
         run: |
           version="${RELEASE_VERSION#v}"
-          minor="${version%.*}"
-          for tag in "$version" "$minor" latest; do
-            docker buildx imagetools create --tag "$IMAGE:$tag" \
-              "$IMAGE:$tag-amd64" "$IMAGE:$tag-arm64"
-          done
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a semantic version such as 1.7.0"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub
         if: ${{ env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != '' }}
@@ -137,15 +168,175 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Create Docker Hub manifests
-        if: ${{ env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != '' }}
+      - name: Preflight all staged architectures
         shell: bash
-        env:
-          IMAGE: docker.io/paladini/i-love-open-converter
         run: |
-          version="${RELEASE_VERSION#v}"
-          minor="${version%.*}"
-          for tag in "$version" "$minor" latest; do
-            docker buildx imagetools create --tag "$IMAGE:$tag" \
-              "$IMAGE:$tag-amd64" "$IMAGE:$tag-arm64"
+          for profile in full images pdf; do
+            for architecture in amd64 arm64; do
+              tag="stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${profile}-${architecture}"
+              docker buildx imagetools inspect "$GHCR_IMAGE:$tag" >/dev/null
+              if [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
+                docker buildx imagetools inspect "$DOCKERHUB_IMAGE:$tag" >/dev/null
+              fi
+            done
           done
+
+      - name: Publish and verify profile manifests
+        id: publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          minor="${{ steps.version.outputs.minor }}"
+          images=("$GHCR_IMAGE")
+          if [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
+            images+=("$DOCKERHUB_IMAGE")
+          fi
+
+          create_index() {
+            local image="$1" destination="$2" profile="$3"
+            local amd64="stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${profile}-amd64"
+            local arm64="stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${profile}-arm64"
+            docker buildx imagetools create --tag "$image:$destination" \
+              "$image:$amd64" "$image:$arm64"
+          }
+
+          verify_index() {
+            local reference="$1"
+            docker buildx imagetools inspect --raw "$reference" | python3 -c '
+          import json, sys
+          index = json.load(sys.stdin)
+          manifests = index.get("manifests")
+          if not isinstance(manifests, list):
+              raise SystemExit("published image is not a manifest index")
+          platforms = []
+          for entry in manifests:
+              annotations = entry.get("annotations", {})
+              if annotations.get("vnd.docker.reference.type") == "attestation-manifest":
+                  continue
+              platform = entry.get("platform")
+              if not isinstance(platform, dict):
+                  raise SystemExit("manifest entry has no platform metadata")
+              platforms.append((platform.get("os"), platform.get("architecture")))
+          expected = [("linux", "amd64"), ("linux", "arm64")]
+          if sorted(platforms) != expected:
+              raise SystemExit(f"expected exactly linux/amd64 and linux/arm64, got {platforms}")
+          '
+          }
+
+          verify_index_matches() {
+            local expected_reference="$1" actual_reference="$2"
+            local expected_index actual_index
+            expected_index="$(docker buildx imagetools inspect "$expected_reference" --format '{{json .Manifest}}')"
+            actual_index="$(docker buildx imagetools inspect "$actual_reference" --format '{{json .Manifest}}')"
+            python3 - "$expected_reference" "$actual_reference" "$expected_index" "$actual_index" <<'PY'
+          import json
+          import sys
+
+          def platform_digests(raw, reference):
+              index = json.loads(raw)
+              manifests = index.get("manifests")
+              if not isinstance(manifests, list):
+                  raise SystemExit(f"{reference} is not a manifest index")
+              result = {}
+              for entry in manifests:
+                  annotations = entry.get("annotations", {})
+                  if annotations.get("vnd.docker.reference.type") == "attestation-manifest":
+                      continue
+                  platform = entry.get("platform")
+                  if not isinstance(platform, dict):
+                      raise SystemExit(f"{reference} contains a manifest without a platform")
+                  key = (platform.get("os"), platform.get("architecture"))
+                  if key in result:
+                      raise SystemExit(f"{reference} contains duplicate {key}")
+                  result[key] = entry.get("digest")
+              return result
+
+          expected = platform_digests(sys.argv[3], sys.argv[1])
+          actual = platform_digests(sys.argv[4], sys.argv[2])
+          if expected != actual:
+              raise SystemExit(f"{sys.argv[2]} does not reference the same platform images as {sys.argv[1]}")
+          PY
+          }
+
+          # Publish immutable version tags only after all six staged builds passed.
+          for image in "${images[@]}"; do
+            for profile in full images pdf; do
+              create_index "$image" "${version}-${profile}" "$profile"
+            done
+            create_index "$image" "$version" full
+          done
+
+          # Check every immutable version tag before exposing any moving aliases.
+          for image in "${images[@]}"; do
+            for profile in full images pdf; do
+              verify_index "$image:${version}-${profile}"
+            done
+            verify_index "$image:$version"
+          done
+
+          # Profile aliases are explicit; bare compatibility aliases always use full.
+          for image in "${images[@]}"; do
+            for profile in full images pdf; do
+              create_index "$image" "${minor}-${profile}" "$profile"
+              create_index "$image" "$profile" "$profile"
+            done
+            create_index "$image" "$minor" full
+            create_index "$image" latest full
+          done
+
+          for image in "${images[@]}"; do
+            for profile in full images pdf; do
+              verify_index "$image:${minor}-${profile}"
+              verify_index "$image:$profile"
+              verify_index_matches "$image:${version}-${profile}" "$image:${minor}-${profile}"
+              verify_index_matches "$image:${version}-${profile}" "$image:$profile"
+            done
+            verify_index "$image:$minor"
+            verify_index "$image:latest"
+            verify_index_matches "$image:${version}-full" "$image:$version"
+            verify_index_matches "$image:${version}-full" "$image:$minor"
+            verify_index_matches "$image:${version}-full" "$image:latest"
+          done
+
+          {
+            echo "## Published profile tags"
+            echo
+            echo "All three profiles were built for linux/amd64 and linux/arm64. Every final manifest was checked for exactly those platforms, and each moving alias matches its versioned profile by architecture digest."
+            echo
+            echo "- Full: `$version-full`, `$minor-full`, `full`, plus compatibility aliases `$version`, `$minor`, and `latest`."
+            echo "- Images: `$version-images`, `$minor-images`, `images`."
+            echo "- PDF: `$version-pdf`, `$minor-pdf`, `pdf`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
+            {
+              echo
+              echo "Docker Hub promotion was skipped because its repository secrets are not configured. The release is not complete until this command succeeds and both architectures are verified: `./scripts/publish-container.ps1 -Version $version`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Generate registry profile and size manifest
+        shell: bash
+        run: |
+          report_args=(
+            --image "$GHCR_IMAGE"
+            --version "${{ steps.version.outputs.version }}"
+            --json-output "$RUNNER_TEMP/profile-manifest.json"
+            --markdown-output "$RUNNER_TEMP/profile-size-summary.md"
+          )
+          if [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
+            report_args+=(--dockerhub-image "$DOCKERHUB_IMAGE")
+          fi
+          python3 scripts/report_registry_image_size.py "${report_args[@]}"
+          cat "$RUNNER_TEMP/profile-size-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release profile manifest and size summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-manifest-${{ steps.version.outputs.version }}
+          path: |
+            ${{ runner.temp }}/profile-manifest.json
+            ${{ runner.temp }}/profile-size-summary.md
+          if-no-files-found: error
+          retention-days: 90

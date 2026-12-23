@@ -108,8 +108,10 @@ def test_measure_oci_image_reports_compressed_and_unpacked_bytes(tmp_path):
     oci_tar = tmp_path / "image.oci.tar"
     compressed_layer, config_size, manifest_size = _write_oci_export(oci_tar)
 
-    report = measure_oci_image(oci_tar, "linux/amd64", build_export_seconds=42)
+    report = measure_oci_image(oci_tar, "linux/amd64", "full", build_export_seconds=42)
 
+    assert report["schema_version"] == 2
+    assert report["profile"] == "full"
     assert report["compressed_layer_bytes"] == compressed_layer
     assert report["config_bytes"] == config_size
     assert report["manifest_bytes"] == manifest_size
@@ -118,8 +120,19 @@ def test_measure_oci_image_reports_compressed_and_unpacked_bytes(tmp_path):
     )
     assert report["unpacked_layer_bytes"] == len(b"rootfs bytes")
     assert report["build_and_export_seconds"] == 42
+    assert report["baseline"] == {
+        "version": "1.6.2",
+        "compressed_oci_payload_bytes": 973_634_978,
+    }
+    assert report["compressed_oci_payload_delta_bytes"] == (
+        report["compressed_oci_payload_bytes"] - 973_634_978
+    )
+    assert report["compressed_oci_payload_delta_percent"] < 0
     assert "outer tar framing" in report["method"]
-    assert "linux/amd64" in render_markdown(report)
+    assert "not an extracted rootfs" in report["method"]
+    markdown = render_markdown(report)
+    assert "`full` profile OCI image — `linux/amd64`" in markdown
+    assert "v1.6.2 full image" in markdown
 
 
 def test_measure_oci_image_uses_config_platform_when_index_has_attestation(tmp_path):
@@ -131,7 +144,7 @@ def test_measure_oci_image_uses_config_platform_when_index_has_attestation(tmp_p
         nested_index=True,
     )
 
-    report = measure_oci_image(oci_tar, "linux/amd64")
+    report = measure_oci_image(oci_tar, "linux/amd64", "full")
 
     assert report["architecture"] == "amd64"
     assert report["unpacked_layer_bytes"] == len(b"rootfs bytes")
@@ -145,7 +158,7 @@ def test_measure_oci_image_counts_uncompressed_layer_descriptor(tmp_path):
         layer_content=b"uncompressed layer",
     )
 
-    report = measure_oci_image(oci_tar, "linux/amd64")
+    report = measure_oci_image(oci_tar, "linux/amd64", "full")
 
     assert report["unpacked_layer_bytes"] == len(b"uncompressed layer")
     assert report["unpacked_unavailable_reasons"] == []
@@ -159,7 +172,7 @@ def test_measure_oci_image_marks_unknown_compression_unavailable(tmp_path):
         layer_content=b"zstd is not decoded by the standard library",
     )
 
-    report = measure_oci_image(oci_tar, "linux/amd64")
+    report = measure_oci_image(oci_tar, "linux/amd64", "full")
 
     assert report["unpacked_layer_bytes"] is None
     assert report["unpacked_unavailable_reasons"] == [
@@ -173,7 +186,7 @@ def test_measure_oci_image_requires_requested_architecture(tmp_path):
     _write_oci_export(oci_tar, architecture="arm64")
 
     with pytest.raises(OCIReportError, match="found 0"):
-        measure_oci_image(oci_tar, "linux/amd64")
+        measure_oci_image(oci_tar, "linux/amd64", "full")
 
 
 def test_measure_oci_image_rejects_missing_layer_blob(tmp_path):
@@ -181,7 +194,7 @@ def test_measure_oci_image_rejects_missing_layer_blob(tmp_path):
     _write_oci_export(oci_tar, omit_layer_blob=True)
 
     with pytest.raises(OCIReportError, match="missing the layer 0 blob"):
-        measure_oci_image(oci_tar, "linux/amd64")
+        measure_oci_image(oci_tar, "linux/amd64", "full")
 
 
 def test_measure_oci_image_rejects_invalid_archive(tmp_path):
@@ -189,7 +202,44 @@ def test_measure_oci_image_rejects_invalid_archive(tmp_path):
     oci_tar.write_bytes(b"not a tar archive")
 
     with pytest.raises(OCIReportError, match="cannot open OCI export"):
-        measure_oci_image(oci_tar, "linux/amd64")
+        measure_oci_image(oci_tar, "linux/amd64", "full")
+
+
+@pytest.mark.parametrize("profile", ["images", "pdf"])
+def test_non_full_profiles_have_no_v1_6_2_baseline(tmp_path, profile):
+    oci_tar = tmp_path / f"{profile}.oci.tar"
+    _write_oci_export(oci_tar)
+
+    report = measure_oci_image(oci_tar, "linux/amd64", profile)
+
+    assert report["profile"] == profile
+    assert report["baseline"] is None
+    assert report["compressed_oci_payload_delta_bytes"] is None
+    assert report["compressed_oci_payload_delta_percent"] is None
+    markdown = render_markdown(report)
+    assert f"`{profile}` profile OCI image" in markdown
+    assert f"No versioned baseline for the `{profile}` profile" in markdown
+
+
+def test_full_baseline_is_platform_specific(tmp_path):
+    oci_tar = tmp_path / "arm64.oci.tar"
+    _write_oci_export(oci_tar, architecture="arm64")
+
+    report = measure_oci_image(oci_tar, "linux/arm64", "full")
+
+    assert report["architecture"] == "arm64"
+    assert report["baseline"] == {
+        "version": "1.6.2",
+        "compressed_oci_payload_bytes": 908_273_414,
+    }
+
+
+def test_measure_oci_image_rejects_noncanonical_profile(tmp_path):
+    oci_tar = tmp_path / "image.oci.tar"
+    _write_oci_export(oci_tar)
+
+    with pytest.raises(OCIReportError, match="unsupported canonical profile"):
+        measure_oci_image(oci_tar, "linux/amd64", "custom")
 
 
 def test_feature_matrix_lists_every_supported_operation():

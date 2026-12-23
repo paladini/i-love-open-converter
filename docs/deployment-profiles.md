@@ -56,6 +56,17 @@ continues to identify `full`. Do not infer a profile tag from a version number;
 use the exact tags listed for the release. Keep `web` and `worker` on the same
 profile tag.
 
+Use an explicit versioned profile tag for repeatable deployments. For example,
+if the release is `1.7.0`, set `IMAGE_TAG=1.7.0-images` or
+`IMAGE_TAG=1.7.0-pdf`; the unsuffixed `1.7.0` tag selects `full`. The same
+profile tags are provided by GHCR and Docker Hub after the release has been
+verified in both registries.
+
+A release is complete only after both registries have the verified profile
+tags. If the workflow summary says Docker Hub promotion is pending, use a tag
+that is already verified in the registry you chose and wait for the remaining
+promotion before treating the release as available in both places.
+
 ## Change profiles with existing data
 
 The Compose file bind-mounts `./data` into both services. A profile change

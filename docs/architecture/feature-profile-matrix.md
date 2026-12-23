@@ -131,49 +131,129 @@ transitive package can be removed independently of its tested pack boundary.
 
 ## Runtime and architecture constraints
 
-- The full compatibility image is verified on native `linux/amd64` and
-  `linux/arm64` CI runners. The manifest declares both architectures for the
-  current packs; that declaration alone does not prove a profile image builds
-  or runs on both. Profile-specific native build and smoke evidence belongs to
-  #37.
+- `full`, `images`, and `pdf` are the canonical profiles. Their published
+  versioned profile tags are intended to resolve to multi-platform images for
+  `linux/amd64` and `linux/arm64`. CI must build and smoke each profile on a
+  native runner for each architecture before the registry tag is promoted.
+  The manifest's architecture declarations are inputs to resolution; they are
+  not build evidence by themselves.
+- `custom` is a build-time composition for operators who need another set of
+  operation packs. Its available architectures follow the selected packs'
+  manifest declarations and the actual build environment. It is not one of the
+  public canonical release profiles and does not have a shared public tag.
 - Compose supplies the same image tag to `web` and `worker`; both mount the
   same data directory and SQLite queue. The worker uses `network_mode: none`
   and bounded memory, PID, and temporary storage. Only the web process handles
   the supported public-URL fetch path.
 - The packaged manifest filters catalog/API operations and worker dispatch as
-  one contract. A profile image must pass startup and included-operation smoke
-  checks before publication.
+  one contract. An operation omitted from the chosen image is absent from the
+  catalog and rejected by the API. Selecting a dependency pack does not expose
+  that pack's own operations unless the operation pack was selected directly.
 - File processing and results remain on the operator's configured data volume.
   Profile switching does not alter the bind-mount definition, but operators
   should check pending jobs against the target profile's included operations
   and back up their data before an application-version upgrade.
 
-## Measured full-image CI baseline
+`PROFILE` and, for `custom`, `FEATURE_PACKS` are Docker build arguments. They
+determine Python dependency groups, native packages, models, templates, and
+assets included in the image. They do not change an already built image at
+runtime. In Compose, `IMAGE_TAG` selects one image for both services; `.env`
+settings such as upload limits, port, retention, and user IDs configure the
+running services but cannot add a missing operation or remove installed image
+contents. See the [English deployment guide](../deployment-profiles.md) and
+[Português (Brasil) deployment guide](../deployment-profiles.pt-BR.md) for
+operator commands, custom build examples, and profile migration steps.
 
-The CI container job builds the v1.6.2 full image natively for each
-architecture and exports a temporary OCI layout without pushing to a registry.
-`scripts/report_oci_image_size.py` records compressed layer, config, and
-single-platform manifest descriptor bytes, plus wall time for build and export.
-The compressed OCI payload total excludes `index.json`, outer tar framing, and
-separate provenance attestation manifests. For gzip or uncompressed layers,
-the reporter streams layer content to count uncompressed tar bytes without
-extracting files; it marks unpacked size unavailable for formats that the
-standard library cannot decode.
+## Registry tags and compatibility
 
-| Platform | Compressed OCI payload | Compressed layer blobs | Uncompressed layer tar bytes | Build and export time | Evidence |
+Container tags omit the Git tag's leading `v`. The version and moving tags
+without a profile suffix continue to mean the `full` compatibility image, so
+existing Compose installations keep the complete feature set. Profile tags
+identify the canonical profile explicitly:
+
+| Profile | Version tag | Minor tag | Moving profile tag | Compatibility behavior |
+| --- | --- | --- | --- | --- |
+| `full` | `<version>` and `<version>-full` | `<major>.<minor>` and `<major>.<minor>-full` | `latest` and `full` | Existing bare version/minor tags and `latest` remain `full`. |
+| `images` | `<version>-images` | `<major>.<minor>-images` | `images` | Contains the canonical image workflow operations and their dependencies. |
+| `pdf` | `<version>-pdf` | `<major>.<minor>-pdf` | `pdf` | Contains the canonical PDF/document workflow operations and their dependencies. |
+
+The tag set is complete only after publication to GHCR and Docker Hub.
+Release automation first builds every canonical profile on both architectures
+under temporary staging tags. It promotes stable tags only after all six builds
+succeed, then checks that every final tag has exactly one `linux/amd64` and one
+`linux/arm64` image manifest. Moving aliases must also match their versioned
+profile tag by architecture digest. The unsuffixed `<version>`,
+`<major>.<minor>`, and `latest` tags are assembled only from the `full` images;
+they must never point at `images` or `pdf`.
+
+The release workflow publishes to Docker Hub automatically when both
+`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets are configured.
+If they are absent, its summary explicitly leaves Docker Hub promotion pending;
+the release is complete only after an operator runs
+`./scripts/publish-container.ps1 -Version <version>` and verifies the matching
+profile tags in both registries. Operators should use an explicit, versioned
+profile tag in `.env` for repeatable deployments, for example
+`IMAGE_TAG=<version>-images`; use `images` or `pdf` only when intentionally
+following that profile's moving release.
+
+Keep `web` and `worker` on the same profile tag. To change profiles, finish or
+review queued jobs, stop the services, back up `./data`, change `IMAGE_TAG`,
+pull the exact tag, and start both services again. The Compose volume and job
+database stay in place, but pending jobs may name operations that the target
+profile does not contain. An application version upgrade is separate from a
+profile change; check its release notes for data migrations. The deployment
+guides provide the full procedure.
+
+## CI image-size measurements
+
+The previous published full image at v1.6.2 (`main`,
+`e07948c0c329d10619bce82772e25c93108010a7`) is the versioned comparison
+baseline. Its historical native CI measurements are:
+
+| Platform | Compressed OCI payload | Compressed layer blobs | Unpacked layer bytes | Build and export time | Evidence |
 | --- | ---: | ---: | ---: | ---: | --- |
 | `linux/amd64` | 973,634,978 bytes | 973,614,933 bytes | 2,285,261,312 bytes | 320 seconds | [CI run 51064422238, attempt 2](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
 | `linux/arm64` | 908,273,414 bytes | 908,253,375 bytes | 2,143,170,560 bytes | 179 seconds | [CI run 51064422238, attempt 1](https://github.com/paladini/i-love-open-converter/actions/runs/51064422238) |
 
-The successful native reports are retained as 30-day workflow artifacts and
-appear in the CI job summaries. The AMD64 build passed on its second attempt
-after a transient upstream HTTP 429. Do not use the outer OCI tar file size as
-the registry image size.
+Issue #37 adds a native CI build and report for every canonical
+profile/architecture pair. Each report is retained as a profile-and-platform
+named workflow artifact and appears in its job summary. Replace the pending
+cells below with the JSON report values and link each row to its successful CI
+run when the six profile builds pass; never substitute the outer OCI tar file
+size or estimate values from build logs.
 
-This table measures only the full v1.6.2 image. It does not establish profile
-size, image transfer savings, startup time, or memory use. Add per-profile,
-per-architecture measurements after the profile CI in #37 completes; until
-then, do not set profile size budgets or state size/performance improvements.
+BuildKit cache is stored in a separate scope for each profile and architecture,
+so a warm `images/amd64` build cannot overwrite the `pdf/arm64` cache. Docker's
+build summary and downloadable build record show cache utilization for each
+job; the reported duration is the observed build and OCI export time and can be
+compared across repeat runs with the same profile, architecture, and runner.
+
+| Profile | Platform | Compressed OCI payload | Compressed layer blobs | Unpacked layer bytes | Delta from v1.6.2 full | Build and export time | Evidence |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `full` | `linux/amd64` | Pending CI | Pending CI | Pending CI | Pending CI | Pending CI | Pending profile CI run |
+| `full` | `linux/arm64` | Pending CI | Pending CI | Pending CI | Pending CI | Pending CI | Pending profile CI run |
+| `images` | `linux/amd64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
+| `images` | `linux/arm64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
+| `pdf` | `linux/amd64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
+| `pdf` | `linux/arm64` | Pending CI | Pending CI | Pending CI | Not applicable | Pending CI | Pending profile CI run |
+
+The CI JSON records `profile`, `platform`, `architecture`, compressed layer,
+config, manifest and compressed OCI payload bytes, the v1.6.2 baseline and
+delta where applicable, unpacked layer bytes, and build/export duration. The
+reporter's compressed OCI payload is the sum of the selected platform's layer,
+config, and manifest descriptor sizes. It excludes the multi-platform index,
+`index.json`, outer tar framing, and separate provenance attestation
+manifests. Unpacked layer bytes are the sum of uncompressed layer tar stream
+bytes after decoding supported gzip layers; they do not represent extracted
+root filesystem size, deduplicated storage, or on-disk usage. The duration
+covers the native image build and OCI export and can vary with runner and
+network conditions.
+
+These measurements describe image artifacts only. They do not establish
+startup speed, memory use, runtime performance, or an end-user transfer time.
+Do not state size savings or set size budgets until the successful six-row
+report is recorded and compared on matching architectures and measurement
+definitions.
 
 ## Related architecture decision
 
