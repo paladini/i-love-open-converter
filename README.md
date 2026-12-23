@@ -1,17 +1,9 @@
-# I Love Open Converter
-
-**A private, self-hosted toolkit for everyday PDF and image tasks.**
-
-Upload a file, choose a tool, and download the result from a simple web
-interface. Processing and file storage stay on your own server.
-
-<p align="center">
-  <img src="docs/screenshots/home.jpg" alt="I Love Open Converter home page with the heart mark and PDF and image tool catalog" width="100%">
-</p>
-<p align="center">
-  <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression result: a synthetic landscape converted to JPG and reduced by 86 percent" width="49%">
-  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering options and the completed numbered.pdf result" width="49%">
-</p>
+<h1 align="center">
+  <img
+    src="docs/brand/media/exports/cover-wide-en.png"
+    alt="I Love Open Converter logo with the tagline: Your files. Your server."
+    width="100%">
+</h1>
 
 <p align="center">
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
@@ -29,7 +21,10 @@ interface. Processing and file storage stay on your own server.
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter"><img alt="Container image on GHCR" src="https://img.shields.io/badge/container-GHCR-2496ED?logo=github"></a>
 </p>
 
-I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image workflows. Choose a tool, upload a file, and download the result from your own server.
+<p align="center">
+  <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression result: a synthetic landscape converted to JPG and reduced by 86 percent" width="49%">
+  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering options and the completed numbered.pdf result" width="49%">
+</p>
 
 ## Features
 
