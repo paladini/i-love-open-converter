@@ -53,7 +53,7 @@ a second capability contract.
 | `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, forms, repair, and compare. | `document-runtime`, `pdf-ocr` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
 | `pdf-markdown` | pdf | Export PDF text, tables, headings, and embedded images to Markdown. | `document-runtime`, `pdf-ocr` | pymupdf4llm and pypdf plus shared PyMuPDF, Pillow, and NumPy. The optional OCR setting uses the `pdf-ocr` dependency. |
 | `pdf-office-export` | pdf | PDF to Word, PowerPoint, and Excel. | `document-runtime`, `pdf-core`, `pdf-ocr` | pdf2docx, python-pptx, and xlsxwriter. OCR remains an optional path for supported scanned inputs. |
-| `office-import` | pdf | Word, PowerPoint, and Excel to PDF. | `document-runtime` | LibreOffice Writer, Calc, and Impress plus headless Java. |
+| `office-import` | pdf | Word, PowerPoint, and Excel to PDF. | `document-runtime` | `olefile` validates legacy `.doc`, `.ppt`, and `.xls` inputs; LibreOffice Writer, Calc, and Impress plus headless Java perform conversion. |
 | `html-render` | pdf | HTML file or bounded public URL to PDF or images. | `document-runtime` | WeasyPrint, lxml, Pango, HarfBuzz subset support, and fonts. The web process handles bounded URL fetches; the worker has no network. |
 | `pdf-ocr` | pdf | Searchable PDF OCR and optional OCR paths in PDF export, Markdown, summary, and translation workflows. | `document-runtime` | OCRmyPDF, Ghostscript, Tesseract, and English/Portuguese trained data. |
 | `pdf-pdfa` | pdf | PDF to PDF/A conversion with output validation. | `document-runtime` | Ghostscript, sRGB ICC profile, Java, and veraPDF. |
