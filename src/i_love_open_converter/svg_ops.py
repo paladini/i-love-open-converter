@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_SVG_BYTES = 10 * 1024 * 1024
 MAX_SVG_PIXELS = 40_000_000

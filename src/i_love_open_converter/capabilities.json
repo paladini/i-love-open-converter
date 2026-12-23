@@ -247,7 +247,9 @@
     {
       "id": "office-import",
       "product": "pdf",
-      "python_packages": [],
+      "python_packages": [
+        "olefile"
+      ],
       "system_packages": [
         "LibreOffice Writer",
         "LibreOffice Calc",

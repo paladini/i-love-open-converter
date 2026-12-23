@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipFile
 import pymupdf
 from PIL import Image
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_HTML_BYTES = 10 * 1024 * 1024
 MAX_HTML_OUTPUT_BYTES = 256 * 1024 * 1024

@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-import ctypes
 import os
-import platform
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
@@ -14,6 +11,8 @@ from zipfile import BadZipFile, ZipFile
 
 import olefile
 import pymupdf
+
+from .network_isolation import office_isolated
 
 
 class OfficeConversionError(Exception):
@@ -70,20 +69,6 @@ def validate_office(source: Path) -> None:
             raise OfficeConversionError
     except (OSError, ValueError, BadZipFile) as exc:
         raise OfficeConversionError from exc
-
-
-def office_isolated() -> bool:
-    """Require Linux and a network namespace without external interfaces."""
-    if (sys.platform != "linux" or platform.machine().lower() not in {"x86_64", "aarch64"}
-            or os.environ.get("OFFICE_NETWORK_ISOLATED") != "1"):
-        return False
-    try:
-        if {name for _, name in socket.if_nameindex()} != {"lo"}:
-            return False
-        libc = ctypes.CDLL(None, use_errno=True)
-        return libc.syscall(444, 0, 0, 1) >= 1
-    except OSError:
-        return False
 
 
 def convert_office(source: Path, output_dir: Path) -> Path:

@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .office_ops import office_isolated
+from .network_isolation import office_isolated
 
 MAX_PSD_PIXELS = 40_000_000
 MAX_PSD_OUTPUT_BYTES = 256 * 1024 * 1024

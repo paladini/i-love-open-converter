@@ -670,6 +670,9 @@ image-raster = [
 image-raw = [
     { name = "rawpy" },
 ]
+office-import = [
+    { name = "olefile" },
+]
 pdf-core = [
     { name = "pypdf" },
 ]
@@ -733,6 +736,7 @@ image-psd = [
 ]
 image-raster = [{ name = "pillow", specifier = "==13.0.0" }]
 image-raw = [{ name = "rawpy", specifier = "==0.28.0" }]
+office-import = [{ name = "olefile", specifier = "==0.47" }]
 pdf-core = [{ name = "pypdf", specifier = "==7.3.1" }]
 pdf-markdown = [
     { name = "pymupdf4llm", specifier = "==0.0.27" },
