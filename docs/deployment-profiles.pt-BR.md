@@ -64,7 +64,8 @@ for verificada nos dois registros.
 
 Uma versão só está completa depois da publicação nos dois registros. Se o
 workflow informar que a publicação no Docker Hub está pendente, use uma tag
-que já tenha sido verificada nos registros e aguarde a promoção restante.
+já verificada no registro escolhido e aguarde a promoção restante antes de
+considerar a versão disponível nos dois registros.
 
 ## Troque de perfil mantendo os dados
 

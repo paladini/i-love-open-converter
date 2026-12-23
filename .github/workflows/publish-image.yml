@@ -109,7 +109,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Build and stage profile image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ matrix.platform }}
@@ -332,7 +332,7 @@ jobs:
           cat "$RUNNER_TEMP/profile-size-summary.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload release profile manifest and size summary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: profile-manifest-${{ steps.version.outputs.version }}
           path: |

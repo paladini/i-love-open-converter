@@ -99,7 +99,7 @@ jobs:
         if: steps.changes.outputs.build == 'true'
         shell: bash
         run: echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         if: steps.changes.outputs.build == 'true'
         with:
           context: .
@@ -129,7 +129,7 @@ jobs:
             --summary-file "$GITHUB_STEP_SUMMARY"
       - name: Upload profile OCI size report
         if: steps.changes.outputs.build == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: image-size-${{ matrix.profile }}-${{ matrix.architecture }}
           path: ${{ runner.temp }}/image-size-${{ matrix.profile }}-${{ matrix.architecture }}.json
