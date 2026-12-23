@@ -1,20 +1,22 @@
-# I Love Open Converter
-
-**Uma caixa de ferramentas privada e auto-hospedada para tarefas comuns com PDFs e imagens.**
-
-Envie um arquivo, escolha uma ferramenta e baixe o resultado em uma interface
-web simples. O processamento e os arquivos ficam no seu próprio servidor.
+<h1 align="center">
+  <img
+    src="src/i_love_open_converter/static/brand/exports/logo-horizontal-light.png"
+    alt="Logo do I Love Open Converter"
+    width="320">
+</h1>
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" alt="Página inicial do I Love Open Converter com o símbolo de coração e o catálogo de ferramentas para PDF e imagens" width="100%">
-</p>
-<p align="center">
-  <img src="docs/screenshots/image-compress-result.jpg" alt="Resultado da compressão de uma paisagem sintética: conversão para JPG e redução de 86 por cento" width="49%">
-  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="Opções de numeração de páginas de PDF e resultado com o arquivo numbered.pdf" width="49%">
+  <strong>Uma versão gratuita e open-source das ferramentas de PDF e imagem
+  que você usa no <a href="https://www.ilovepdf.com/">iLovePDF</a> e no
+  <a href="https://www.iloveimg.com/">iLoveIMG</a>, hospedada no seu próprio
+  servidor.</strong><br>
+  Converta, comprima, edite e organize PDFs e imagens em um único app web.
+  Instale com Docker e mantenha os arquivos e o processamento no seu servidor.
 </p>
 
 <p align="center">
   <a href="README.md">English</a> ·
+  <a href="#início-rápido-com-docker">Início rápido</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/releases">Versões</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter">Imagem de contêiner</a> ·
   <a href="CONTRIBUTING.md">Como contribuir</a> ·
@@ -29,19 +31,40 @@ web simples. O processamento e os arquivos ficam no seu próprio servidor.
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter"><img alt="Imagem de contêiner no GHCR" src="https://img.shields.io/badge/container-GHCR-2496ED?logo=github"></a>
 </p>
 
-O I Love Open Converter é um conjunto gratuito e self-hosted de ferramentas para PDF e imagens. Escolha uma ferramenta, envie um arquivo e baixe o resultado no seu próprio servidor.
+<p align="center">
+  <img src="docs/screenshots/image-compress-result.jpg" alt="Resultado da compressão de uma paisagem sintética: conversão para JPG e redução de 86 por cento" width="49%">
+  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="Opções de numeração de páginas de PDF e resultado com o arquivo numbered.pdf" width="49%">
+</p>
 
 ## Recursos
 
-A lista abaixo descreve o perfil `full`. Escolha `images` para usar o conjunto
+- **PDFs:** mesclar, dividir, comprimir, girar, organizar, editar, assinar,
+  aplicar OCR, resumir, traduzir, comparar, ocultar e converter documentos.
+- **Imagens:** converter, comprimir, redimensionar, recortar, editar, aplicar
+  marcas d’água, remover fundos, desfocar rostos ou placas e criar PDFs a
+  partir de páginas digitalizadas.
+- **Documentos e páginas web:** converter arquivos Office, transformar páginas
+  HTML em PDFs ou imagens e exportar PDFs para Markdown ou planilhas.
+- **Fluxos guiados:** encontre ferramentas pelos atalhos de tarefas ou pela
+  busca e passe resultados compatíveis entre ferramentas no mesmo navegador.
+- **Numeração de páginas:** numere tudo ou um intervalo, pule as páginas
+  iniciais e alterne a posição em páginas espelhadas.
+
+Os formatos dependem da ferramenta escolhida. O processamento fica no seu
+servidor; o modelo de resumo de PDF é executado localmente.
+
+<details>
+<summary>Perfis Docker e tamanhos de imagem</summary>
+
+Escolha `full` para usar todas as ferramentas, `images` para o conjunto
 completo de ferramentas de imagem, `pdf` para fluxos de trabalho com PDF e
 documentos ou compile `custom` com pacotes de capacidades selecionados. O
 [guia de perfis de implantação](docs/deployment-profiles.pt-BR.md) explica o
 que cada perfil inclui e como usá-lo com o Compose.
 
 Os três perfis canônicos são compilados e testados em `linux/amd64` e
-`linux/arm64`. A tabela mostra o tamanho do payload OCI comprimido, medido
-pelo CI em megabytes decimais:
+`linux/arm64`. Estes tamanhos medidos pelo CI correspondem ao payload OCI
+comprimido em megabytes decimais:
 
 | Perfil | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
@@ -53,15 +76,7 @@ Nessas compilações, `images` é cerca de 62% menor que `full`; `pdf` é cerca
 de 18–19% menor. Consulte a
 [matriz de perfis](docs/architecture/feature-profile-matrix.md) para ver os
 bytes exatos e o método de medição.
-
-- **PDF:** comprimir e girar vários arquivos, selecionar, reordenar e organizar visualmente até 1.000 páginas, extrair as selecionadas em um PDF único ou em um ZIP com um arquivo por página (até 1.000 páginas), adicionar conteúdo, editar texto selecionável, assinar com certificado PKCS#12, mesclar, dividir por intervalos, proteger, aplicar OCR, resumir, traduzir, comparar, ocultar conteúdo e converter PDFs.
-- **Imagem para PDF:** escolha A4, Carta (Letter) ou as dimensões da imagem, a orientação e as margens padrão ou sem margens. Páginas com dimensões da imagem têm tamanho mínimo de 3 pt para compatibilidade com o Acrobat; a imagem inteira é ajustada sem cortes e sem alterar sua proporção. Uma orientação forçada pode deixar espaço em branco. A4, orientação automática e margens padrão continuam como valores iniciais.
-- **Imagens:** converter, comprimir, redimensionar, recortar, digitalizar páginas em PDF com recorte automático ou manual e ajustes de cor, editar, aplicar marca d’água, remover fundos, desfocar rostos ou placas e muito mais.
-- **Documentos e web:** converter arquivos Office, renderizar páginas HTML e exportar PDFs para Markdown ou planilhas.
-- **Jornadas guiadas:** comece pelos atalhos de tarefas, pesquise o catálogo e continue em ferramentas compatíveis. Resultados compatíveis passam entre ferramentas no mesmo navegador, sem outra cópia no servidor.
-- **Numeração de páginas:** numere todas as páginas ou um intervalo, pule as páginas iniciais e alterne a posição para páginas espelhadas.
-
-Os formatos dependem da ferramenta escolhida. O processamento fica no seu servidor; o modelo de resumo de PDF é executado localmente.
+</details>
 
 <details>
 <summary>Formatos e limites disponíveis</summary>
