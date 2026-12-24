@@ -1486,6 +1486,14 @@ function renderResult(payload) {
   renderResultSummary(payload);
   void renderCompare(payload);
   downloadButton.href = payload.download_url;
+  void import("./result-retention.js").then(({ showRetention }) => {
+    if (downloadButton.getAttribute("href") === payload.download_url) {
+      showRetention(jobResult, downloadButton, payload, () => {
+        currentResultPayload = null;
+        compare.hidden = true;
+      });
+    }
+  });
   if (window.ToolChaining) {
     window.ToolChaining.renderNextTools({
       container: nextToolsBar,

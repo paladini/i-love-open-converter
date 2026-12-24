@@ -35,6 +35,7 @@ async def process_upload_form(
     raw_extensions: frozenset[str],
     raw_input_limit: int,
     credential_broker: CredentialBroker,
+    deletion_digest: bytes,
 ) -> dict[str, str]:
     validated = await validate_upload_options(
         request,
@@ -737,6 +738,7 @@ async def process_upload_form(
             options=validated_options,
             retention_hours=settings.job_retention_hours,
             artifacts=stored,
+            deletion_digest=deletion_digest,
         )
     except Exception:
         credential_broker.discard(job_id)

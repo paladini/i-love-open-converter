@@ -15,3 +15,19 @@ Please include the affected version or image tag, deployment profile, host OS an
 This is a self-hosted file-processing application. The web service is unauthenticated by default, and Compose publishes it on the Docker host's loopback address (`127.0.0.1`) by default. Docker Engine releases older than 28.0.0 have a documented caveat where hosts on the same layer-2 segment may still reach ports published to localhost; do not treat loopback publishing as a complete network boundary on those versions. See Docker's [port-publishing documentation](https://docs.docker.com/engine/network/port-publishing/) and keep Docker Engine current. Use host firewall rules where network isolation matters. For intentional access from a trusted LAN or a reverse proxy on another host, set `APP_BIND_ADDRESS` to a specific private address assigned to the Docker host and restrict the firewall to trusted clients. A reverse proxy process running directly on the host can use `http://127.0.0.1:8080`; a proxy container on the same Compose network can reach the web service at `http://web:8080` without using the host-published port. See [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/) for service-name routing. The worker attempts to remove uploaded inputs from the host after recording success or failure. Retention cleanup removes job metadata, results and any remaining uploads from the configured data directory. This is ordinary file deletion and does not guarantee secure erasure. Workers process files locally and run without network access. Public URL conversion is an explicit exception: the web process fetches bounded public HTTP(S) pages and static assets, while blocking non-public destinations. See the README for operational limits. No hosted processing or analytics is used.
 
 These boundaries do not replace access control at the operator's reverse proxy or network edge.
+
+## Result expiry and early deletion
+
+Treat job URLs as private bearer links. Anyone with a link and access to
+the server can read the result until its server-reported `expires_at`.
+Expiry is checked on reads even if the worker is offline. Downloads already
+in progress can finish.
+
+The submission response sets a separate HttpOnly, SameSite=Strict session
+cookie scoped to that job. Only its digest is stored in SQLite. Keep cookies
+out of proxy logs. Use HTTPS on shared networks and a dedicated host.
+Clearing cookies loses the ability to delete early. The browser sends
+`DELETE /api/jobs/{job_id}` with that cookie and `X-Delete-Result: 1`.
+The server revokes access first. HTTP 204 indicates removal and HTTP 202
+means cleanup will retry, for example when Windows has an open file handle.
+This does not erase backups, prior downloads or copies outside the service.

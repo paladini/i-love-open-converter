@@ -1,21 +1,67 @@
 from __future__ import annotations
 
+import hashlib
 import mimetypes
-from collections.abc import Mapping
+import os
+import secrets
+import shutil
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+import anyio
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
+from starlette.types import Receive, Scope, Send
 
 from .. import http_runtime as runtime
 from ..config import Settings
-from ..database import get_job, worker_is_available
+from ..database import delete_expired_jobs, get_visible_job, revoke_result, worker_is_available
 from ..http_runtime import parse_limited_upload_form
 from ..secret_broker import CredentialBroker
 from . import uploads
+
+
+class ResultFileResponse(FileResponse):
+    """Pin the file before sending headers, including for byte-range requests."""
+
+    _reader: anyio.AsyncFile[bytes]
+
+    @asynccontextmanager
+    async def _open_file(self) -> AsyncGenerator[anyio.AsyncFile[bytes]]:
+        yield self._reader
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            reader = await anyio.open_file(self.path, "rb")
+        except FileNotFoundError:
+            await Response(status_code=404)(scope, receive, send)
+            return
+        try:
+            self._reader = reader
+            self.stat_result = os.fstat(reader.wrapped.fileno())
+            self.set_stat_headers(self.stat_result)
+            extensions = dict(scope.get("extensions", {}))
+            extensions.pop("http.response.pathsend", None)
+            await super().__call__({**scope, "extensions": extensions}, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await reader.aclose()
+
+
+def _remove_revoked_result(settings: Settings, job_id: str) -> bool:
+    try:
+        shutil.rmtree(settings.jobs_dir / job_id)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        # A reader can still hold the file on Windows. The worker will retry.
+        return False
+    delete_expired_jobs(settings.database_path, [job_id])
+    return True
 
 
 def register_jobs(
@@ -48,7 +94,7 @@ def register_jobs(
         return {"available": worker_is_available(settings.database_path)}
 
     @app.post("/api/jobs", status_code=202)
-    async def submit_job(request: Request) -> dict[str, str]:
+    async def submit_job(request: Request, response: Response) -> dict[str, str]:
         form = await parse_limited_upload_form(
             request,
             settings,
@@ -56,9 +102,11 @@ def register_jobs(
             raw_extensions=raw_extensions,
         )
         try:
-            return await uploads.process_upload_form(
+            token = secrets.token_urlsafe(32)
+            result = await uploads.process_upload_form(
                 request,
                 form,
+                deletion_digest=hashlib.sha256(token.encode()).digest(),
                 settings=settings,
                 enabled_operations=enabled_operations,
                 office_families=office_families,
@@ -66,8 +114,37 @@ def register_jobs(
                 raw_input_limit=raw_input_limit,
                 credential_broker=credential_broker,
             )
+            response.headers["Cache-Control"] = "no-store"
+            response.set_cookie(
+                "iloc_delete",
+                token,
+                path=result["status_url"],
+                httponly=True,
+                secure=request.url.scheme == "https",
+                samesite="strict",
+            )
+            return result
         finally:
             await form.close()
+
+    @app.delete("/api/jobs/{job_id}")
+    async def delete_result(job_id: UUID, request: Request) -> Response:
+        normalized_id = str(job_id)
+        token = request.cookies.get("iloc_delete")
+        if (
+            not token
+            or request.headers.get("X-Delete-Result") != "1"
+            or not revoke_result(
+                settings.database_path, normalized_id, hashlib.sha256(token.encode()).digest()
+            )
+        ):
+            raise HTTPException(status_code=404, detail={"error": {"code": "job_not_found"}})
+        removed = await run_in_threadpool(_remove_revoked_result, settings, normalized_id)
+        result = Response(
+            status_code=204 if removed else 202, headers={"Cache-Control": "no-store"}
+        )
+        result.delete_cookie("iloc_delete", path=f"/api/jobs/{normalized_id}")
+        return result
 
     @app.get("/api/jobs/{job_id}")
     async def job_status(job_id: str, http_response: Response) -> dict[str, Any]:
@@ -79,13 +156,15 @@ def register_jobs(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Conversão não encontrada."}},
             ) from exc
-        job = get_job(settings.database_path, normalized_id)
+        job = get_visible_job(settings.database_path, normalized_id)
         if job is None:
             raise HTTPException(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Conversão não encontrada."}},
             )
         response: dict[str, Any] = {"job_id": normalized_id, "state": job["state"]}
+        if job["state"] in {"succeeded", "failed"}:
+            response["expires_at"] = job["expires_at"]
         if job["state"] == "queued":
             response["worker_available"] = worker_is_available(settings.database_path)
         if job["state"] == "failed":
@@ -111,7 +190,7 @@ def register_jobs(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
             ) from exc
-        job = get_job(settings.database_path, normalized_id)
+        job = get_visible_job(settings.database_path, normalized_id)
         if job is None or job["operation"] not in signature_report_operations:
             raise HTTPException(
                 status_code=404,
@@ -140,7 +219,7 @@ def register_jobs(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Relatório não encontrado."}},
             )
-        return FileResponse(
+        return ResultFileResponse(
             report_path,
             filename="signature-report.json",
             media_type="application/json",
@@ -156,7 +235,7 @@ def register_jobs(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Resultado não encontrado."}},
             ) from exc
-        job = get_job(settings.database_path, normalized_id)
+        job = get_visible_job(settings.database_path, normalized_id)
         if job is None or job["operation"] != "pdf.edit_text":
             raise HTTPException(
                 status_code=404,
@@ -223,7 +302,7 @@ def register_jobs(
                 status_code=404,
                 detail={"error": {"code": "job_not_found", "message": "Conversão não encontrada."}},
             ) from exc
-        job = get_job(settings.database_path, normalized_id)
+        job = get_visible_job(settings.database_path, normalized_id)
         if job is None:
             raise HTTPException(
                 status_code=404,
@@ -253,7 +332,7 @@ def register_jobs(
                 detail={"error": {"code": "job_not_found", "message": "Resultado não encontrado."}},
             )
         media_type = artifact["content_type"] or mimetypes.guess_type(artifact["name"])[0]
-        return FileResponse(
+        return ResultFileResponse(
             path,
             filename=artifact["name"],
             media_type=media_type or "application/octet-stream",
