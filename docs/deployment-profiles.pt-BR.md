@@ -69,6 +69,41 @@ pela API. Uma variável de ambiente em tempo de execução não adiciona uma
 operação ausente nem remove pacotes da imagem. Escolha outra imagem de perfil
 quando precisar alterar o conjunto de capacidades instaladas.
 
+## Limite as ferramentas disponíveis aos usuários
+
+Defina `ALLOWED_OPERATIONS` no arquivo `.env` do Compose para disponibilizar
+somente as ferramentas necessárias. Para permitir redimensionar imagens e
+juntar PDFs, por exemplo, use
+
+```dotenv
+ALLOWED_OPERATIONS=image.resize,pdf.merge
+```
+
+Use os identificadores exatos do [manifesto de operações](../src/i_love_open_converter/capabilities.json)
+da sua versão, respeitando maiúsculas e minúsculas. Sem a variável ou com o
+valor vazio, todas as operações instaladas no perfil ficam disponíveis.
+O sistema ignora espaços em torno dos identificadores. Identificadores
+desconhecidos, duplicados, itens vazios ou uma lista sem nenhuma operação
+instalada impedem a inicialização. Operações conhecidas ausentes do perfil
+continuam desativadas. A lista restringe os envios diretos, as prévias e as
+sugestões de próximas ferramentas. Ela mantém os pacotes e as opções internas
+das operações permitidas. Por exemplo, exclua `html.to_pdf` e `html.to_image`
+da lista para impedir a captura por URL. Não há painel público de configuração.
+
+1. Aguarde a conclusão das tarefas pendentes e execute `docker compose stop`.
+2. Edite o `.env` e execute `docker compose up -d --force-recreate`. O Compose
+   usa a mesma configuração nos dois serviços e inicia o `web` primeiro.
+3. Confira `docker compose ps`, abra o catálogo e teste uma ferramenta
+   permitida. Se os conjuntos de operações efetivas divergirem, o `worker`
+   para antes de assumir tarefas. Veja `docker compose logs worker` e alinhe
+   as imagens e configurações dos dois serviços.
+
+Quando as políticas coincidem, tarefas pendentes de operações desativadas
+falham com `operation_unavailable`. O `worker` tenta apagar as cópias enviadas.
+Resultados já prontos mantêm o prazo de retenção. Para reverter, restaure o
+valor anterior ou deixe a variável vazia e recrie os dois serviços. Envie
+novamente os arquivos das tarefas que falharam.
+
 ## Tamanhos medidos das imagens
 
 O CI compila e testa cada perfil canônico em `linux/amd64` e `linux/arm64`.

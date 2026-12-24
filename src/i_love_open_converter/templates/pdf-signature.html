@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">
 <link rel="manifest" href="/static/brand/site.webmanifest">
 </head>
-  <body>
+  <body data-enabled-operations="{{ request.app.state.enabled_operations }}">
     <header class="site-header">
       <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true"><img src="/static/brand/mark.png" alt=""></span>
@@ -61,7 +61,7 @@
             <input id="password" type="password" autocomplete="off" maxlength="4096">
           </label>
           <p class="local-note" data-pt="Aceita PKCS#12 de até 4 MiB, com RSA de 2048 a 4096 bits ou ECDSA P-256, P-384 ou P-521. Se KeyUsage estiver definido, precisa permitir assinatura digital ou compromisso de conteúdo. Se EKU estiver definido, precisa incluir id-kp-documentSigning. O certificado deve estar dentro da validade. A senha só fica na memória durante o envio ao worker. O arquivo temporário tem acesso restrito e é removido após o processamento. PDFs protegidos por senha não são aceitos. A assinatura criptográfica é invisível." data-en="Accepts PKCS#12 files up to 4 MiB, with RSA from 2048 to 4096 bits or ECDSA P-256, P-384 or P-521. If KeyUsage is present, it must allow digital signatures or content commitment. If EKU is present, it must include id-kp-documentSigning. The certificate must be within its validity period. The password stays in memory during handoff to the worker. Access to the temporary file is restricted, and it is removed after processing. Password-protected PDFs are not supported. The cryptographic signature is invisible.">Aceita PKCS#12 de até 4 MiB, com RSA de 2048 a 4096 bits ou ECDSA P-256, P-384 ou P-521. Se KeyUsage estiver definido, precisa permitir assinatura digital ou compromisso de conteúdo. Se EKU estiver definido, precisa incluir id-kp-documentSigning. O certificado deve estar dentro da validade. A senha só fica na memória durante o envio ao worker. O arquivo temporário tem acesso restrito e é removido após o processamento. PDFs protegidos por senha não são aceitos. A assinatura criptográfica é invisível.</p>
-          <p><a href="/tools/pdf-sign" data-pt="Abrir ferramenta de assinatura visual" data-en="Open the visual signature tool">Abrir ferramenta de assinatura visual</a></p>
+          <p>{% if 'pdf.sign' in request.app.state.capability_manifest.implemented_operation_ids %}<a href="/tools/pdf-sign" data-pt="Abrir ferramenta de assinatura visual" data-en="Open the visual signature tool">Abrir ferramenta de assinatura visual</a>{% endif %}</p>
           {% else %}
           <p class="local-note" data-pt="A verificação é local e mostra integridade criptográfica, cobertura e alterações detectáveis. A confiança da autoridade certificadora, revogação e horário real não são avaliados. PDFs protegidos por senha não são aceitos. O resultado não é uma declaração de validade jurídica." data-en="Verification runs locally and reports cryptographic integrity, coverage and detectable changes. Certificate authority trust, revocation and trusted signing time are not evaluated. Password-protected PDFs are not supported. The report is not a statement of legal validity.">A verificação é local e mostra integridade criptográfica, cobertura e alterações detectáveis. A confiança da autoridade certificadora, revogação e horário real não são avaliados. PDFs protegidos por senha não são aceitos. O resultado não é uma declaração de validade jurídica.</p>
           {% endif %}

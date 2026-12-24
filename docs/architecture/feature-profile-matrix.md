@@ -51,7 +51,7 @@ a second capability contract.
 | `image-raw` | images | Camera RAW conversion. | `image-raster` | rawpy and LibRaw; OpenMP, LittleCMS, and GPL demosaic packs are disabled. |
 | `image-psd` | images | PSD conversion. | `image-raster` | `psd-tools[composite]` and `olefile`. |
 | `image-svg` | images | Static SVG conversion. | `document-runtime`, `html-render` | SVG validation and the shared isolated HTML renderer with its native libraries and fonts. This dependency does not enable HTML-to-PDF or HTML-to-image operations in `images`. |
-| `image-to-pdf` | images | Image scan, crop, and page-layout workflows that produce PDF. | `document-runtime` | Shared document runtime and operation-specific browser assets. Selected by both canonical product profiles. |
+| `image-to-pdf` | images | Image scan, crop, and page-layout workflows that produce PDF. | `document-runtime` | OpenCV headless for corner detection, perspective and cleanup, plus the shared document runtime and browser assets. Selected by both canonical product profiles. |
 | `pdf-forms` | pdf | Fill forms and suggest fields. | `pdf-core`, `pdf-ocr` | OCR supports suggestions on scanned pages. |
 | `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, repair, and compare. | `document-runtime` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
 | `pdf-markdown` | pdf | Export PDF text, tables, headings, and embedded images to Markdown. | `document-runtime`, `pdf-ocr` | pymupdf4llm and pypdf plus shared PyMuPDF, Pillow, and NumPy. The optional OCR setting uses the `pdf-ocr` dependency. |

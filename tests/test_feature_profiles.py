@@ -227,3 +227,14 @@ def test_custom_pdf_core_preserves_form_suggestions(source_manifest):
     assert "pdf.forms" in selection["operations"]
     assert "pdf-ocr" in selection["included_packs"]
     assert "pdf.ocr" not in selection["operations"]
+
+
+@pytest.mark.parametrize("architecture", ["linux/amd64", "linux/arm64"])
+def test_scan_only_build_owns_opencv(source_manifest, architecture):
+    selection = resolve_profile(
+        source_manifest, "custom", ("image-to-pdf",), architecture=architecture
+    )
+    assert selection["operations"] == ["image.to_pdf"]
+    assert selection["python_groups"] == ["document-runtime", "image-to-pdf"]
+    pack = next(p for p in source_manifest["packs"] if p["id"] == "image-to-pdf")
+    assert "opencv-python-headless" in pack["python_packages"]

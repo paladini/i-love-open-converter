@@ -4245,3 +4245,26 @@ fieldset.option-grid legend {
     justify-content: flex-end;
   }
 }
+
+.result-retention {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.result-retention button {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+a[data-revoked="true"] { display: none; }

@@ -171,11 +171,14 @@ Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose d
 <details>
 <summary>Padrões de configuração</summary>
 
+Deixe `ALLOWED_OPERATIONS` em branco para permitir todas as ferramentas instaladas. Use `ALLOWED_OPERATIONS=image.resize,pdf.merge` para oferecer apenas essas duas ferramentas.
+
 | Configuração | Padrão |
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.8.0` |
+| `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |

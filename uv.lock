@@ -671,6 +671,9 @@ image-raster = [
 image-raw = [
     { name = "rawpy" },
 ]
+image-to-pdf = [
+    { name = "opencv-python-headless" },
+]
 office-import = [
     { name = "olefile" },
 ]
@@ -738,6 +741,7 @@ image-psd = [
 ]
 image-raster = [{ name = "pillow", specifier = "==13.0.0" }]
 image-raw = [{ name = "rawpy", specifier = "==0.28.0" }]
+image-to-pdf = [{ name = "opencv-python-headless", specifier = "==4.14.0.94" }]
 office-import = [{ name = "olefile", specifier = "==0.47" }]
 pdf-core = [{ name = "pypdf", specifier = "==7.3.1" }]
 pdf-markdown = [

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -72,6 +72,27 @@ class CapabilityManifest:
     routes: tuple[CapabilityRoute, ...]
     catalog_placeholders: tuple[Mapping[str, Any], ...]
     shared_assets: tuple[str, ...]
+
+    def restrict_operations(self, allowlist: str) -> CapabilityManifest:
+        """Narrow this installed profile without enabling omitted operations."""
+        if not allowlist:
+            return self
+        requested = [item.strip() for item in allowlist.split(",")]
+        if not all(requested) or len(set(requested)) != len(requested):
+            raise CapabilityManifestError("ALLOWED_OPERATIONS contains empty or duplicate IDs.")
+        unknown = set(requested) - self.operations.keys()
+        if unknown:
+            raise CapabilityManifestError(
+                f"Unknown ALLOWED_OPERATIONS IDs: {', '.join(sorted(unknown))}."
+            )
+        enabled = self.implemented_operation_ids.intersection(requested)
+        if not enabled:
+            raise CapabilityManifestError("ALLOWED_OPERATIONS enables no installed operation.")
+        return replace(
+            self,
+            operations=MappingProxyType({key: self.operations[key] for key in sorted(enabled)}),
+            catalog_placeholders=(),
+        )
 
     @property
     def included_pack_ids(self) -> frozenset[str]:

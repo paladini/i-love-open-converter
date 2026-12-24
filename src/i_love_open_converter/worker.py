@@ -26,6 +26,7 @@ from .database import (
     mark_succeeded,
     record_worker_heartbeat,
     requeue_interrupted_jobs,
+    verify_worker_policy,
 )
 from .feature_runtime import (
     install_feature_exception_fallbacks,
@@ -301,8 +302,10 @@ def _discard_completed_inputs(settings: Settings, job_id: str) -> None:
 def process_one_job(
     settings: Settings, capability_manifest: CapabilityManifest | None = None
 ) -> bool:
-    manifest = capability_manifest or DEFAULT_CAPABILITY_MANIFEST
-    job = claim_next_job(settings.database_path)
+    manifest = (capability_manifest or DEFAULT_CAPABILITY_MANIFEST).restrict_operations(
+        settings.allowed_operations
+    )
+    job = claim_next_job(settings.database_path, enabled=manifest.implemented_operation_ids)
     if job is None:
         return False
 
@@ -910,6 +913,8 @@ def main() -> None:
     settings.prepare()
     remove_legacy_password_sidecars(settings.jobs_dir)
     initialize(settings.database_path)
+    manifest = DEFAULT_CAPABILITY_MANIFEST.restrict_operations(settings.allowed_operations)
+    verify_worker_policy(settings.database_path, manifest.implemented_operation_ids)
     recovered = recover_interrupted_jobs(settings)
     if recovered:
         logger.info("Requeued %s interrupted conversion jobs", recovered)

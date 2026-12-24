@@ -115,7 +115,7 @@ def _documented_configuration(content: str) -> dict[str, str]:
 def test_self_host_documentation_matches_compose_defaults(filename):
     env_values = _env_file_values()
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    compose_values = dict(re.findall(r"\$\{([A-Z_]+):-([^}]+)\}", compose))
+    compose_values = dict(re.findall(r"\$\{([A-Z_]+):-([^}]*)\}", compose))
     assert compose_values == env_values
 
     content = (ROOT / filename).read_text(encoding="utf-8")

@@ -70,6 +70,39 @@ accepted by its API. A runtime environment variable cannot add a missing
 operation or remove packages from an image. Choose a different image profile
 when the set of installed capabilities needs to change.
 
+## Limit the tools available to users
+
+Set `ALLOWED_OPERATIONS` in the Compose `.env` file to expose only the tools
+you need. For example, keep image resizing and PDF merging:
+
+```dotenv
+ALLOWED_OPERATIONS=image.resize,pdf.merge
+```
+
+Use the exact, case-sensitive IDs from the
+[operation manifest](../src/i_love_open_converter/capabilities.json) for your
+release. An unset or empty value allows all operations installed in the
+profile. Whitespace around each ID is ignored. Unknown IDs, duplicate IDs,
+empty entries and lists that leave no installed operation stop startup.
+A known ID missing from this profile stays disabled. The list restricts
+operations, including direct submissions, previews and suggested next tools.
+It does not remove packages or change options inside an allowed operation.
+For example, omit both `html.to_pdf` and `html.to_image` to exclude URL capture.
+There is no public settings endpoint.
+
+1. Let pending jobs finish, then run `docker compose stop`.
+2. Edit `.env` and run `docker compose up -d --force-recreate`. Compose passes
+   the same setting to both services and starts web first.
+3. Check `docker compose ps`, open the catalog and try an allowed tool.
+   If effective operation sets differ, the worker stops before claiming jobs.
+   Check `docker compose logs worker` and align both images and settings.
+
+When both services agree, a queued job for a newly disabled operation fails
+with `operation_unavailable`. The worker attempts to discard its inputs.
+Completed results keep their retention window. To roll back, restore the
+previous value or clear it, then recreate both services. Failed jobs must be
+submitted again.
+
 ## Measured image sizes
 
 CI builds and smoke-tests each canonical profile for `linux/amd64` and
