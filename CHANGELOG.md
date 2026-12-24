@@ -6,7 +6,17 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
-- Build Essentials locally for everyday PDF and image conversions without AI models, OCR or URL capture.
+- Build Essentials locally for everyday PDF and image conversions without AI models, OCR or URL capture. (#146, @paladini)
+- Start and stop the local Docker Compose deployment on Windows with a double click. (#148, @paladini)
+
+### Changed
+
+- Discard uploaded inputs after processing and discourage caching of downloads. (#137, @paladini)
+- Reuse decoded image buffers to reduce peak memory during photo conversion. (#152, @paladini)
+
+### Fixed
+
+- Preserve batch ZIP entries when filenames collide, including case differences. (#150, @paladini)
 
 ## [1.8.0] - 2026-12-24
 
