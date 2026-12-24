@@ -11,16 +11,52 @@ de imagem. O Compose lê um único valor de `IMAGE_TAG` para os dois serviços.
 Cada imagem inclui seu próprio manifesto de capacidades, e o catálogo e a API
 aceitam somente as operações incluídas nela.
 
+## Comece pelo Essentials
+
+Para uma instalação nova, copie [`.env.essentials`](../.env.essentials) para
+`.env`. Se a tag for `local-essentials`, siga as instruções de compilação abaixo.
+A partir da versão 1.9.0, os pacotes usarão `<versão>-essentials`. Após
+confirmar a publicação nos dois registros, execute `docker compose up -d`.
+Os dois serviços usam a mesma imagem. No Windows, o atalho prepara o arquivo
+em instalações novas e preserva o `.env` existente. Se encontrar apenas o
+banco SQLite, mantém o perfil completo por compatibilidade.
+
+As tags são `<versão>-essentials`, `<major>.<minor>-essentials` e `essentials`.
+Prefira a versão exata para repetir a instalação. Os perfis `full` e `pdf`
+podem acessar URLs públicas a pedido do usuário. Essa opção não existe no
+Essentials nem no `images`. Dos quatro perfis padrão, só o Essentials dispensa
+modelos treinados.
+
+## Compile o Essentials localmente
+
+Para converter arquivos sem modelos de IA, use o Docker com contêineres Linux.
+A compilação baixa dependências. Execute na raiz de uma cópia nova do projeto
+
+```sh
+docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials .
+```
+
+Defina `IMAGE_TAG=local-essentials` no arquivo `.env`, execute
+`docker compose up -d --pull never` e acesse http://127.0.0.1:8080.
+Mantenha o acesso local padrão. Para trocar uma instalação existente, siga
+as instruções de migração abaixo. Este perfil não instala um firewall no
+serviço web. Ele exclui toda conversão de imagens para PDF (inclusive JPG e digitalizações), captura de HTML
+e URLs, remoção de fundo, formulários, OCR, resumos e tradução.
+
+Por compatibilidade, selecionar `pdf-core` explicitamente no perfil `custom`
+também ativa `pdf-forms` e instala OCR. O Essentials usa o núcleo sem formulários.
+
 ## Escolha um perfil
 
 | Perfil | O que inclui | Modelos e dados de idioma |
 | --- | --- | --- |
+| `essentials` | Para comprimir imagens, juntar e dividir PDFs. | Sem modelos ou dados de OCR. |
 | `full` | Todas as operações implementadas atualmente para imagens, PDF, Office e HTML. É o perfil de compatibilidade e continua sendo o destino da tag `latest`. | Remoção de fundo, resumos de PDF, tradução entre inglês e português brasileiro e os dados de idioma necessários para o OCR incluído. |
 | `images` | O conjunto completo de ferramentas de imagem, incluindo digitalização de imagens para PDF. A conversão de SVG inclui as dependências de renderização HTML; isso não habilita as operações separadas de HTML para PDF ou imagens. | O modelo U-2-Net usado na remoção de fundo. |
 | `pdf` | Fluxos de trabalho com PDF e documentos, incluindo digitalização de imagens para PDF, conversão de Office para PDF e renderização de HTML. Inclui as dependências para OCR, resumos, tradução, PDF/A e assinaturas com certificado. | Dados de OCR em inglês e português, o modelo FLAN-T5 para resumos e os dois modelos de tradução Argos. |
 | `custom` | Operações associadas aos pacotes de capacidades escolhidos explicitamente, além dos pacotes exigidos por suas dependências. | Somente os modelos e dados de idioma exigidos pelos pacotes selecionados e suas dependências. |
 
-`full`, `images` e `pdf` são perfis canônicos. O perfil `custom` é uma
+`essentials`, `full`, `images` e `pdf` são perfis canônicos. O perfil `custom` é uma
 composição feita durante a compilação da imagem; ele não cria outro serviço ou
 fila. Um pacote de dependência é instalado quando necessário, mas isso não
 habilita automaticamente suas próprias operações. Por exemplo, selecionar
@@ -92,8 +128,9 @@ seleciona outra tag de imagem, mas não altera essa pasta no host. Antes de
 trocar:
 
 1. Aguarde a conclusão dos jobs na fila. O perfil de destino precisa incluir
-   todas as operações ainda enfileiradas; caso contrário, mantenha `full` ou
-   espere antes de trocar de perfil.
+   todas as operações pendentes. Se o novo worker não oferecer a operação,
+   o job falha com `operation_unavailable` e o sistema descarta os arquivos
+   enviados. Guarde os originais até baixar os resultados.
 2. Pare os serviços com `docker compose down` e faça uma cópia de segurança de
    `./data`, que contém o estado SQLite dos jobs e os arquivos armazenados.
 3. Altere `IMAGE_TAG` em `.env`. Para uma imagem do registro, baixe a tag exata
@@ -124,6 +161,7 @@ image-svg
 image-to-pdf
 office-import
 pdf-core
+pdf-forms
 pdf-markdown
 pdf-ocr
 pdf-office-export
@@ -179,7 +217,7 @@ da montagem da imagem.
 
 ## Configure os serviços em execução
 
-Copie `.env.example` para `.env`. `IMAGE_TAG` escolhe a imagem; as demais
+Edite o `.env` existente. `IMAGE_TAG` escolhe a imagem. As demais
 opções listadas configuram o comportamento em tempo de execução:
 
 | Configuração | O que controla |
