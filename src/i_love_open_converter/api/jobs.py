@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import mimetypes
 import os
 import secrets
 import shutil
+import sqlite3
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -95,13 +97,14 @@ def register_jobs(
 
     @app.post("/api/jobs", status_code=202)
     async def submit_job(request: Request, response: Response) -> dict[str, str]:
-        form = await parse_limited_upload_form(
-            request,
-            settings,
-            max_raw_file_bytes=raw_input_limit,
-            raw_extensions=raw_extensions,
-        )
+        form = None
         try:
+            form = await parse_limited_upload_form(
+                request,
+                settings,
+                max_raw_file_bytes=raw_input_limit,
+                raw_extensions=raw_extensions,
+            )
             token = secrets.token_urlsafe(32)
             result = await uploads.process_upload_form(
                 request,
@@ -124,8 +127,33 @@ def register_jobs(
                 samesite="strict",
             )
             return result
+        except (OSError, sqlite3.OperationalError) as exc:
+            if not (
+                (
+                    isinstance(exc, OSError)
+                    and exc.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)}
+                )
+                or getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL
+            ):
+                raise
+            language = request.headers.get("accept-language", "").lower()
+            message = (
+                "Espaço insuficiente no servidor. Libere espaço e tente novamente."
+                if language.startswith("pt")
+                else "The server is low on storage. Free space and try again."
+            )
+            raise HTTPException(
+                status_code=507,
+                detail={
+                    "error": {
+                        "code": "insufficient_storage",
+                        "message": message,
+                    }
+                },
+            ) from None
         finally:
-            await form.close()
+            if form is not None:
+                await form.close()
 
     @app.delete("/api/jobs/{job_id}")
     async def delete_result(job_id: UUID, request: Request) -> Response:
