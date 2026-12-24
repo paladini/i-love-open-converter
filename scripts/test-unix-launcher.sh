@@ -28,7 +28,7 @@ esac
 MOCK
 chmod +x "$project/docker"
 run() { sh "$dir/converter.sh" "$@"; }
-if DOCKER_HOST=ssh://remote run; then exit 1; fi
+if DOCKER_HOST=ssh://remote sh "$dir/converter.sh"; then exit 1; fi
 test ! -e "$dir/.env"
 mv "$dir/.env.essentials" "$dir/hidden"
 if run; then exit 1; fi
@@ -44,7 +44,7 @@ grep -F 'build --build-arg PROFILE=essentials' "$LOG"
 grep -F 'IMAGE_TAG=' "$dir/.env.essentials" | grep -Fxf - "$dir/.env"
 echo 'MANUAL=true' >> "$dir/.env"
 echo preserved > "$dir/data/local"
-if BUSY=1 run; then exit 1; fi
+if BUSY=1 sh "$dir/converter.sh"; then exit 1; fi
 run stop
 grep -Fx MANUAL=true "$dir/.env"
 grep -Fx preserved "$dir/data/local"
