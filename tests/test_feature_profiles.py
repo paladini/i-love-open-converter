@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import runpy
 import subprocess
 import sys
@@ -238,3 +239,36 @@ def test_scan_only_build_owns_opencv(source_manifest, architecture):
     assert selection["python_groups"] == ["document-runtime", "image-to-pdf"]
     pack = next(p for p in source_manifest["packs"] if p["id"] == "image-to-pdf")
     assert "opencv-python-headless" in pack["python_packages"]
+
+
+@pytest.mark.parametrize(
+    ("profile", "packs"),
+    [
+        ("essentials", ()),
+        ("images", ()),
+        ("pdf", ()),
+        ("full", ()),
+        ("custom", ("pdf-core",)),
+    ],
+)
+def test_packaged_tools_keep_their_local_scripts_and_styles(
+    source_manifest, tmp_path, profile, packs
+):
+    selection = resolve_profile(source_manifest, profile, packs)
+    output = tmp_path / "package"
+    PROFILE_TOOLS["prepare_build_context"](
+        ROOT / "src/i_love_open_converter", output, source_manifest, selection
+    )
+    static = output / "static"
+    for page in (output / "templates").glob("*.html"):
+        if page.name == "index.html":
+            # The catalog has conditional scripts selected by enabled operation.
+            continue
+        html = page.read_text(encoding="utf-8")
+        for path in re.findall(r"""(?:src|href)=["']/static/([^'"?#]+)""", html):
+            assert (static / path).is_file(), f"{page.name} is missing {path}"
+
+    if profile == "essentials":
+        assert (static / "js/pdf-organize.js").is_file()
+        assert (static / "js/pdf-tool.js").is_file()
+        assert not (static / "js/pdf-translate.js").exists()
