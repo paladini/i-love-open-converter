@@ -1,0 +1,20 @@
+{
+  "architecture": "amd64",
+  "baseline": {
+    "compressed_oci_payload_bytes": 973634978,
+    "version": "1.6.2"
+  },
+  "build_and_export_seconds": null,
+  "compressed_layer_bytes": 1061300371,
+  "compressed_oci_payload_bytes": 1061319647,
+  "compressed_oci_payload_delta_bytes": 87684669,
+  "compressed_oci_payload_delta_percent": 9.005907858827971,
+  "config_bytes": 13466,
+  "manifest_bytes": 5810,
+  "method": "sum the selected OCI manifest, config, and compressed layer descriptor sizes; exclude index.json and outer tar framing; decode gzip layers in a stream to measure uncompressed layer tar bytes. This is not an extracted rootfs size and does not deduplicate files or apply whiteouts",
+  "platform": "linux/amd64",
+  "profile": "full",
+  "schema_version": 2,
+  "unpacked_layer_bytes": 2466293248,
+  "unpacked_unavailable_reasons": []
+}
