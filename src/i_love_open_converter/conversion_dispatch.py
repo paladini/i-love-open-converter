@@ -157,13 +157,19 @@ def dispatch_conversion(
                 ).resolve()
                 if not watermark_path.is_relative_to(settings.data_dir.resolve()):
                     raise InvalidImageError
+            used_stems: set[str] = set()
             for index, source_artifact in enumerate(source_artifacts, start=1):
                 source = (settings.data_dir / source_artifact["relative_path"]).resolve()
                 if not source.is_relative_to(settings.data_dir.resolve()):
                     raise InvalidImageError
-                stem = safe_stem(source_artifact["name"])
-                if any(name.rsplit(".", 1)[0] == stem for name, _, _ in generated):
-                    stem = f"{stem}-{index}"
+                base = safe_stem(source_artifact["name"])
+                stem = base
+                suffix = index
+                # ZIP entries also need to coexist on case-insensitive filesystems.
+                while stem.casefold() in used_stems:
+                    stem = f"{base}-{suffix}"
+                    suffix += 1
+                used_stems.add(stem.casefold())
                 output_name = f"{stem}.{extension}"
                 destination = output_dir / output_name
                 if job["operation"] == "image.from_svg":

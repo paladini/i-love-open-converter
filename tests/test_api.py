@@ -2708,6 +2708,38 @@ def test_expired_terminal_job_is_removed_with_its_files(settings, jpeg_bytes):
         assert client.get(f"/api/jobs/{job_id}").status_code == 404
 
 
+def test_batch_conversion_disambiguates_existing_suffixes_and_case(settings):
+    names = ["photo.png", "photo-3.png", "photo.png", "PHOTO.png", "photo-4.png"]
+    files = []
+    for width, name in enumerate(names, start=1):
+        image = BytesIO()
+        Image.new("RGB", (width, 8), "red").save(image, format="PNG")
+        files.append(("files", (name, image.getvalue(), "image/png")))
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.convert", "options": '{"format":"JPEG"}'},
+            files=files,
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+
+    assert result.status_code == 200
+    with ZipFile(BytesIO(result.content)) as archive:
+        assert archive.namelist() == [
+            "photo.jpg",
+            "photo-3.jpg",
+            "photo-4.jpg",
+            "PHOTO-5.jpg",
+            "photo-4-5.jpg",
+        ]
+        for width, name in enumerate(archive.namelist(), start=1):
+            with Image.open(BytesIO(archive.read(name))) as converted:
+                assert converted.size == (width, 8)
+
+
 def test_batch_resize_returns_zip_with_aspect_ratio_preserved(settings, jpeg_bytes):
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
