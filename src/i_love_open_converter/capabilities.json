@@ -530,6 +530,8 @@
   ],
   "shared_assets": [
     "css/app.css",
+    "fonts/DejaVuSans.ttf",
+    "fonts/copyright",
     "brand/favicon.svg",
     "brand/exports/favicon-32.png",
     "brand/favicon.ico",
@@ -1222,7 +1224,10 @@
         "pymupdf"
       ],
       "template": "pdf-edit.html",
-      "assets": [],
+      "assets": [
+        "fonts/DejaVuSansMono.ttf",
+        "fonts/DejaVuSerif.ttf"
+      ],
       "name": {
         "pt-BR": "Editar PDF",
         "en": "Edit PDF"
@@ -1346,7 +1351,9 @@
         "pymupdf"
       ],
       "template": "pdf-redact.html",
-      "assets": [],
+      "assets": [
+        "js/region-editor.js"
+      ],
       "name": {
         "pt-BR": "Ocultar conteúdo do PDF",
         "en": "Redact PDF content"
@@ -1781,6 +1788,8 @@
     "models": [],
     "assets": [
       "css/app.css",
+      "fonts/DejaVuSans.ttf",
+      "fonts/copyright",
       "brand/favicon.svg",
       "brand/exports/favicon-32.png",
       "brand/favicon.ico",
