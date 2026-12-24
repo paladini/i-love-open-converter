@@ -1712,12 +1712,23 @@
         "pdf.merge",
         "pdf.split",
         "pdf.rotate",
-        "pdf.organize"
+        "pdf.organize",
+        "pdf.crop",
+        "pdf.edit",
+        "pdf.edit_text",
+        "pdf.sign",
+        "pdf.redact",
+        "pdf.to_word",
+        "pdf.to_excel",
+        "pdf.to_markdown",
+        "pdf.summary",
+        "pdf.translate"
       ]
     },
     {
       "path": "/api/pdf/preview",
       "operations": [
+        "pdf.watermark",
         "pdf.crop",
         "pdf.edit",
         "pdf.edit_text",

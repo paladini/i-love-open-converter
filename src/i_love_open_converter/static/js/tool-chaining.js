@@ -140,7 +140,8 @@
           : ext === "svg"
             ? SVG_SUGGESTIONS
             : DOCUMENT_SUGGESTIONS[ext] || [];
-    return pool.filter((item) => item.tool !== currentTool).slice(0, 4);
+    const enabled = new Set((document.body.dataset.enabledOperations || "").split(","));
+    return pool.filter((item) => item.tool !== currentTool && enabled.has(item.tool)).slice(0, 4);
   }
 
   function renderNextTools({

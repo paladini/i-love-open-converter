@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from io import BytesIO
 
 import pytest
@@ -303,4 +304,33 @@ def test_dedicated_file_handoff_is_same_origin(serve_app, settings, pdf_bytes):
             assert all(url.startswith(base_url) for url in requested_urls)
         finally:
             context.close()
+            browser.close()
+
+
+def test_restricted_catalog_deep_links_and_chaining(serve_app, settings, pdf_bytes):
+    config = replace(settings, allowed_operations="pdf.edit_text,pdf.protect,image.resize")
+    with serve_app(config) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.goto(f"{base_url}/?tool=image.convert")
+            expect(page.locator("#converter-panel")).to_be_hidden()
+            expect(page.locator(".tool-card")).to_have_count(3)
+            expect(page.locator(".starter-action")).to_have_count(0)
+            assert page.evaluate(
+                "() => ToolChaining.suggestNextTools('image.png', 'image.convert').map(t => t.tool)"
+            ) == ["image.resize"]
+            page.goto(f"{base_url}/tools/pdf-protect")
+            assert (
+                page.evaluate("() => ToolChaining.suggestNextTools('result.pdf', 'pdf.protect')")
+                == []
+            )
+            page.goto(f"{base_url}/tools/pdf-edit")
+            page.locator("#file").set_input_files(
+                {"name": "sample.pdf", "mimeType": "application/pdf", "buffer": pdf_bytes}
+            )
+            expect(page.locator("#mode-add-content")).to_be_hidden()
+            expect(page.locator("#existing-text-controls")).to_be_visible()
+            expect(page.locator("#mode-existing-text")).to_have_attribute("aria-pressed", "true")
+        finally:
             browser.close()

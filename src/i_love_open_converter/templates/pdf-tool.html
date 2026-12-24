@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">
 <link rel="manifest" href="/static/brand/site.webmanifest">
 </head>
-  <body>
+  <body data-enabled-operations="{{ request.app.state.enabled_operations }}">
     <header class="site-header">
       <a class="brand" href="/" aria-label="I Love Open Converter — início"><span class="brand-mark" aria-hidden="true"><img src="/static/brand/mark.png" alt=""></span><span class="brand-name">I Love <strong>Open Converter</strong></span></a>
       <nav class="header-nav" aria-label="Tool shortcuts"><a class="header-nav-link" href="/#pdf-tools-heading" data-domain-link="pdf"><span class="nav-dot nav-dot-pdf" aria-hidden="true"></span><span>PDF</span></a><a class="header-nav-link" href="/#image-tools-heading" data-domain-link="image"><span class="nav-dot nav-dot-image" aria-hidden="true"></span><span data-pt="Imagens" data-en="Images">Imagens</span></a><a class="header-nav-link" href="/#tools-title"><span data-pt="Todas" data-en="All">Todas</span></a></nav>

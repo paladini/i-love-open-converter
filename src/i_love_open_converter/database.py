@@ -65,12 +65,48 @@ def initialize(database_path: Path) -> None:
             );
             CREATE INDEX IF NOT EXISTS ix_job_artifacts_job ON job_artifacts(job_id, role);
 
+            CREATE TABLE IF NOT EXISTS operation_policy (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                enabled TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS worker_heartbeat (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 updated_at TEXT NOT NULL
             );
             """
         )
+
+
+def publish_operation_policy(database_path: Path, enabled: frozenset[str]) -> None:
+    """The web process starts first in Compose and defines the queue policy."""
+    with closing(connect(database_path)) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        changed = connection.execute(
+            """INSERT INTO operation_policy (id, enabled) VALUES (1, ?)
+               ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled
+               WHERE operation_policy.enabled != excluded.enabled""",
+            (",".join(sorted(enabled)),),
+        )
+        if changed.rowcount:
+            connection.execute("DELETE FROM worker_heartbeat")
+        connection.commit()
+
+
+def _check_operation_policy(connection: sqlite3.Connection, enabled: frozenset[str]) -> None:
+    row = connection.execute("SELECT enabled FROM operation_policy WHERE id = 1").fetchone()
+    if row is None:
+        raise RuntimeError("Missing operation policy. Start web before worker.")
+    if row["enabled"] != ",".join(sorted(enabled)):
+        raise RuntimeError(
+            "Worker operations differ from web. Check the image and ALLOWED_OPERATIONS "
+            "on both services, then restart web before worker."
+        )
+
+
+def verify_worker_policy(database_path: Path, enabled: frozenset[str]) -> None:
+    with closing(connect(database_path)) as connection:
+        _check_operation_policy(connection, enabled)
 
 
 def record_worker_heartbeat(database_path: Path, *, now: datetime | None = None) -> None:
@@ -165,9 +201,14 @@ def get_job(database_path: Path, job_id: str) -> JobRecord | None:
         return cast(JobRecord, result)
 
 
-def claim_next_job(database_path: Path) -> JobRecord | None:
+def claim_next_job(
+    database_path: Path, *, enabled: frozenset[str] | None = None
+) -> JobRecord | None:
     with closing(connect(database_path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
+        # Recheck inside the claim transaction in case web restarted with a new policy.
+        if enabled is not None:
+            _check_operation_policy(connection, enabled)
         job = connection.execute(
             "SELECT id FROM conversion_jobs WHERE state = 'queued' ORDER BY created_at, id LIMIT 1"
         ).fetchone()

@@ -48,10 +48,11 @@ def register_pages(
                 "pdfa_available": pdfa_is_available,
                 "image_coming_soon": IMAGE_COMING_SOON,
                 "enabled_operations": sorted(enabled_operations),
-                "capability_routes": [
-                    {"path": route.path, "operations": route.operations}
-                    for route in manifest.routes
-                ],
+                "enabled_routes": manifest.route_paths,
+                "has_starters": bool(
+                    enabled_operations
+                    & {"pdf.merge", "pdf.compress", "pdf.to_word", "image.compress"}
+                ),
             },
         )
 
@@ -170,7 +171,7 @@ def register_pages(
             "powerpoint": ("PowerPoint", ".ppt,.pptx"),
             "excel": ("Excel", ".xls,.xlsx"),
         }
-        if family not in labels:
+        if family not in labels or f"office.{family}_to_pdf" not in enabled_operations:
             raise HTTPException(status_code=404)
         title, extensions = labels[family]
         return TEMPLATES.TemplateResponse(
@@ -194,7 +195,7 @@ def register_pages(
 
     @app.get("/tools/pdf-{action}", include_in_schema=False)
     async def pdf_password_tool(request: Request, action: str):
-        if action not in {"protect", "unlock"}:
+        if action not in {"protect", "unlock"} or f"pdf.{action}" not in enabled_operations:
             raise HTTPException(status_code=404, detail="Not found")
         return TEMPLATES.TemplateResponse(
             request, "pdf-password.html", {"request": request, "action": action}

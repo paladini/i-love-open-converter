@@ -1,42 +1,10 @@
 const capabilityData = (() => {
   const rawEnabled = document.body?.dataset.enabledOperations;
   if (rawEnabled === undefined) return null;
-  let routes = [];
-  try {
-    routes = JSON.parse(document.body.dataset.capabilityRoutes || "[]");
-  } catch {
-    routes = [];
-  }
-  return {
-    enabled: new Set(rawEnabled.split(",").filter(Boolean)),
-    routes,
-  };
+  return { enabled: new Set(rawEnabled.split(",").filter(Boolean)) };
 })();
 
 if (capabilityData) {
-  document.querySelectorAll("[data-tool]").forEach((card) => {
-    if (!capabilityData.enabled.has(card.dataset.tool)) card.remove();
-  });
-
-  const routePattern = (path) => {
-    const escaped = path.split(/(\{[^/]+\})/g).map((part) => {
-      if (part.startsWith("{") && part.endsWith("}")) return "[^/]+";
-      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    });
-    return new RegExp(`^${escaped.join("")}$`);
-  };
-  const routes = capabilityData.routes.map((route) => ({
-    operations: route.operations,
-    pattern: routePattern(route.path),
-  }));
-  document.querySelectorAll('a[href^="/tools/"]').forEach((card) => {
-    const path = new URL(card.href, window.location.origin).pathname;
-    const route = routes.find((entry) => entry.pattern.test(path));
-    if (route && !route.operations.some((operation) => capabilityData.enabled.has(operation))) {
-      card.remove();
-    }
-  });
-
   document.querySelectorAll(".tool-group").forEach((group) => {
     if (!group.querySelector(".tool-card")) group.hidden = true;
   });
@@ -450,7 +418,10 @@ function showToolChooser() {
 }
 
 function selectTool(operation, userInitiated = false) {
-  if (!operationTitles[operation]) operation = "image.convert";
+  if (!operationTitles[operation] || (capabilityData && !capabilityData.enabled.has(operation))) {
+    showToolChooser();
+    return;
+  }
   if (converterPanel) converterPanel.hidden = false;
   if (currentOperation !== operation) {
     selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
@@ -484,7 +455,7 @@ function selectTool(operation, userInitiated = false) {
   if (operation === "image.from_heic") outputFormat.value = "JPEG";
   if (operation === "image.from_raw") outputFormat.value = "JPEG";
   if (["image.blur_plates", "image.blur_regions"].includes(operation)) outputFormat.value = "PNG";
-  document.querySelector('#extract-images-link').hidden = operation !== 'pdf.to_image';
+  document.querySelector('#extract-images-link').hidden = operation !== 'pdf.to_image' || !capabilityData?.enabled.has('pdf.extract_images');
   document.querySelectorAll("[data-tool]").forEach((tool) => {
     const selected = tool.dataset.tool === operation;
     tool.classList.toggle("active", selected);
