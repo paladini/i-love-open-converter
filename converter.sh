@@ -38,7 +38,14 @@ if [ ! -e .env ]; then
   uid=$(id -u)
   gid=$(id -g)
   [ "$uid" != 0 ] || fail 'Run this personal launcher as your regular user without sudo.'
-  (set -C; sed -e "s/^PUID=.*/PUID=$uid/" -e "s/^PGID=.*/PGID=$gid/" "$template" > .env)
+  [ -r "$template" ] && grep -Eq '^IMAGE_TAG=[^[:space:]]+' "$template" ||
+    fail "Missing or incomplete $template. Extract all release files, including hidden files."
+  temp=$(mktemp ./.env.XXXXXXXX)
+  trap 'rm -f "$temp"' EXIT
+  sed -e "s/^PUID=.*/PUID=$uid/" -e "s/^PGID=.*/PGID=$gid/" "$template" > "$temp"
+  mv -n "$temp" .env
+  [ ! -e "$temp" ] || fail 'Another installation is configuring this folder. Try again.'
+  trap - EXIT
 fi
 mkdir -p data
 images=$(compose config --images)

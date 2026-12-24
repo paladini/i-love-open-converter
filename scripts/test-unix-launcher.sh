@@ -30,6 +30,13 @@ chmod +x "$project/docker"
 run() { sh "$dir/converter.sh" "$@"; }
 if DOCKER_HOST=ssh://remote run; then exit 1; fi
 test ! -e "$dir/.env"
+mv "$dir/.env.essentials" "$dir/hidden"
+if run; then exit 1; fi
+test ! -e "$dir/.env"
+touch "$dir/.env.essentials"
+if run; then exit 1; fi
+test ! -e "$dir/.env"
+mv "$dir/hidden" "$dir/.env.essentials"
 run | grep -F 'http://127.0.0.1:18088/'
 grep -Fx "PUID=$(id -u)" "$dir/.env"
 grep -Fx "PGID=$(id -g)" "$dir/.env"
