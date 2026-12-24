@@ -112,8 +112,8 @@
     "Monte seu espaço."
   ],
   "default": [
-    "Start with the full toolkit, which includes local AI models. For a build without AI, choose Essentials before installing.",
-    "O perfil completo inclui modelos locais de IA. Para uma instalação sem IA, escolha o Essentials antes de começar."
+    "This preview starts with Full, which includes local AI models. For a model-free build, follow the Essentials build guide instead.",
+    "Esta prévia inicia com o perfil full, que inclui modelos locais de IA. Para instalar sem IA, siga o guia de compilação do Essentials."
   ],
   "download": [
     "Download ZIP",
@@ -206,5 +206,21 @@
   "support": [
     "Get help",
     "Ajuda"
+  ],
+  "releaseDefault": [
+    "New installations start with Essentials, without AI models or URL capture. The first setup needs internet access to download the container.",
+    "Novas instalações usam o Essentials, sem modelos de IA nem captura de URLs. O primeiro acesso requer internet para baixar o contêiner."
+  ],
+  "releasePacks": [
+    "Administrators can restrict installed tools with ALLOWED_OPERATIONS in .env. For more tools, choose full, images or pdf. These optional profiles include local models.",
+    "Administradores podem restringir as ferramentas instaladas com ALLOWED_OPERATIONS no arquivo .env. Para mais ferramentas, escolha full, images ou pdf. Esses perfis opcionais incluem modelos locais."
+  ],
+  "releaseEssential": [
+    "Essentials omits image-to-PDF conversion, OCR, translation, summaries, background removal and URL capture.",
+    "O Essentials exclui a conversão de imagens para PDF, OCR, tradução, resumos, remoção de fundo e captura de URLs."
+  ],
+  "releaseRetention": [
+    "Results expire after 24 hours by default. Check the expiry or delete a result early in the browser session that created it. Keep access private or use an authenticated proxy.",
+    "Por padrão, os resultados expiram em 24 horas. Confira o prazo ou exclua um resultado antes disso na sessão do navegador que o criou. Mantenha o acesso privado ou use um proxy com autenticação."
   ]
 }

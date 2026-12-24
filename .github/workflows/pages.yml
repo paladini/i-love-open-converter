@@ -31,14 +31,22 @@ jobs:
           python site/build.py "$RUNNER_TEMP/released" --released
           grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/index.html"
           grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/pt-br.html"
+          grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/index.html"
+          grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/pt-br.html"
+          grep -Fq 'cp .env.example .env' _site/index.html
       - name: Prefer the verified Windows release once published
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tags=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
-          if grep -Fxq 'v1.9.0' <<< "$tags"; then
-            python site/build.py _site --released
+          if stable=$(gh release view v1.9.0 --json isDraft,isPrerelease \
+            --jq '(.isDraft or .isPrerelease) | not' 2>"$RUNNER_TEMP/release.err"); then
+            if [[ "$stable" == true ]]; then
+              python site/build.py _site --released
+            fi
+          elif ! grep -qi 'release not found' "$RUNNER_TEMP/release.err"; then
+            cat "$RUNNER_TEMP/release.err" >&2
+            exit 1
           fi
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'

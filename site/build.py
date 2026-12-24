@@ -32,9 +32,14 @@ def build(output: Path, released: bool) -> None:
     translations = json.loads((SITE / "copy.json").read_text(encoding="utf-8"))
     for index, filename in enumerate(("index.html", "pt-br.html")):
         labels = {key: escape(pair[index]) for key, pair in translations.items()}
+        if released:
+            for key in ("default", "packs", "essential", "retention"):
+                labels[key] = labels["release" + key.title()]
         html = template.substitute(
-            labels,
-            page=filename,
+            env_file=".env.essentials" if released else ".env.example",
+            **labels,
+            guide_ref=RELEASE if released else "main",
+            page="" if index == 0 else filename,
             version=RELEASE if released else labels["preview"],
             ref=RELEASE if released else PREVIEW,
             archive=f"refs/tags/{RELEASE}" if released else PREVIEW,
