@@ -15,6 +15,8 @@ from i_love_open_converter.image_ops import InvalidImageError, create_animated_g
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
+from .type_helpers import frame_count, read_pixel
+
 
 def _jpeg(size, color):
     buffer = BytesIO()
@@ -87,17 +89,17 @@ def test_multiple_jpegs_create_ordered_animation_with_fixed_canvas(settings):
     assert download.headers["content-type"] == "image/gif"
     with Image.open(BytesIO(download.content)) as animation:
         assert animation.size == (4, 4)
-        assert animation.n_frames == 2
+        assert frame_count(animation) == 2
         assert animation.info["duration"] == 500
         assert animation.info["loop"] == 0
         animation.seek(0)
         first = animation.convert("RGB")
         assert first.getpixel((0, 0)) == (255, 255, 255)
-        assert first.getpixel((1, 1))[0] > 180
+        assert read_pixel(first, (1, 1))[0] > 180
         animation.seek(1)
         second = animation.convert("RGB")
         assert second.getpixel((0, 0)) == (255, 255, 255)
-        assert second.getpixel((1, 0))[2] > 180
+        assert read_pixel(second, (1, 0))[2] > 180
 
 
 def test_one_jpeg_with_gif_output_creates_one_frame(settings):
@@ -109,7 +111,7 @@ def test_one_jpeg_with_gif_output_creates_one_frame(settings):
 
     with Image.open(BytesIO(download.content)) as animation:
         assert animation.format == "GIF"
-        assert animation.n_frames == 1
+        assert frame_count(animation) == 1
         assert animation.info["duration"] == 500
         assert animation.info["loop"] == 0
 

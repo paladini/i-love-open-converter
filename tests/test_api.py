@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from i_love_open_converter import pdf_constants
 from i_love_open_converter.database import (
     claim_next_job,
     get_job,
@@ -27,6 +28,15 @@ from i_love_open_converter.worker import (
     recover_interrupted_jobs,
 )
 
+from .type_helpers import (
+    frame_count,
+    gray_extrema,
+    quantization,
+    read_pixel,
+    require_app,
+    require_job,
+)
+
 
 def _multipart(filename: str, content: bytes, content_type: str = "image/jpeg"):
     return {"files": (filename, content, content_type)}
@@ -36,7 +46,7 @@ def _encrypted_pdf(text: str, password: str) -> bytes:
     document = pymupdf.open()
     document.new_page().insert_text((20, 40), text)
     source = document.tobytes(
-        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        encryption=pdf_constants.PDF_ENCRYPT_AES_256,
         owner_pw=f"owner-{password}",
         user_pw=password,
     )
@@ -375,19 +385,19 @@ def test_signature_image_orientation_matches_preview_on_rotated_pages(settings, 
             pixmap = output[0].get_pixmap(colorspace=pymupdf.csRGB, alpha=False)
             rendered = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
             middle = pixmap.height // 2
-            assert rendered.getpixel((pixmap.width // 2 - 20, middle))[0] > 200
-            assert rendered.getpixel((pixmap.width // 2 + 20, middle))[2] > 200
+            assert read_pixel(rendered, (pixmap.width // 2 - 20, middle))[0] > 200
+            assert read_pixel(rendered, (pixmap.width // 2 + 20, middle))[2] > 200
 
 
 def test_multiline_form_field_remains_unchanged_when_another_field_is_edited(settings):
     document = pymupdf.open()
     page = document.new_page()
     for name, value, flags, top in [
-        ("notes", "line one\nline two", pymupdf.PDF_TX_FIELD_IS_MULTILINE, 10),
+        ("notes", "line one\nline two", pdf_constants.PDF_TX_FIELD_IS_MULTILINE, 10),
         ("name", "old", 0, 100),
     ]:
         widget = pymupdf.Widget()
-        widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+        widget.field_type = pdf_constants.PDF_WIDGET_TYPE_TEXT
         widget.field_name = name
         widget.field_flags = flags
         widget.field_value = value
@@ -421,7 +431,7 @@ def test_unlock_accepts_owner_password_when_open_password_is_empty(settings):
     document = pymupdf.open()
     document.new_page().insert_text((20, 40), "protected")
     source = document.tobytes(
-        encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="owner123", user_pw=""
+        encryption=pdf_constants.PDF_ENCRYPT_AES_256, owner_pw="owner123", user_pw=""
     )
     document.close()
     with TestClient(create_app(settings)) as client:
@@ -669,7 +679,7 @@ def test_pdf_page_text_detection_is_opt_in_and_returns_no_document_text(
 def test_pdf_page_text_detection_returns_unknown_when_inspection_is_busy(
     settings, pdf_bytes, monkeypatch
 ):
-    from i_love_open_converter import main as main_module
+    from i_love_open_converter import http_runtime as main_module
 
     class BusySemaphore:
         def acquire(self, blocking=False):
@@ -1180,7 +1190,7 @@ def test_multi_source_pdf_workflows_use_each_input_password_and_keep_it_ephemera
                 "First protected page",
                 "Second protected page",
             ]
-        assert client.app.state.credential_broker._take(job_id) is None
+        assert require_app(client).state.credential_broker._take(job_id) is None
     assert first_password not in caplog.text
     assert second_password not in caplog.text
 
@@ -1239,7 +1249,7 @@ def test_split_pdf_accepts_password_and_returns_unencrypted_pages(settings, capl
             with pymupdf.open(stream=archive.read(archive.namelist()[0]), filetype="pdf") as result:
                 assert not result.needs_pass
                 assert result[0].get_text().strip() == "Protected split page"
-        assert client.app.state.credential_broker._take(job_id) is None
+        assert require_app(client).state.credential_broker._take(job_id) is None
     assert password not in caplog.text
 
 
@@ -1296,7 +1306,7 @@ def test_password_job_recovers_after_interruption(settings, pdf_bytes):
             files=_multipart("a.pdf", pdf_bytes, "application/pdf"),
         )
         job_id = submitted.json()["job_id"]
-        assert claim_next_job(settings.database_path)["id"] == job_id
+        assert require_job(claim_next_job(settings.database_path))["id"] == job_id
         assert recover_interrupted_jobs(settings) == 1
         assert process_one_job(settings)
         assert not (settings.jobs_dir / job_id / "secret").exists()
@@ -1313,7 +1323,7 @@ def test_password_job_fails_safely_after_web_broker_restart(settings, pdf_bytes)
         )
         assert submitted.status_code == 202
         job_id = submitted.json()["job_id"]
-        assert claim_next_job(settings.database_path)["id"] == job_id
+        assert require_job(claim_next_job(settings.database_path))["id"] == job_id
 
     assert recover_interrupted_jobs(settings) == 1
     with TestClient(create_app(settings)) as client:
@@ -1348,7 +1358,7 @@ def test_protected_pdf_jobs_report_expired_handoff_after_web_restart(
         assert submitted.status_code == 202
         job_id = submitted.json()["job_id"]
         status_url = submitted.json()["status_url"]
-        assert claim_next_job(settings.database_path)["id"] == job_id
+        assert require_job(claim_next_job(settings.database_path))["id"] == job_id
 
     assert recover_interrupted_jobs(settings) == 1
     with TestClient(create_app(settings)) as client:
@@ -1369,7 +1379,7 @@ def test_protected_pdf_job_reports_expired_handoff_after_ttl(settings):
         ("pdf_passwords", (None, password)),
     ]
     with TestClient(create_app(settings)) as client:
-        client.app.state.credential_broker.ttl_seconds = 0.05
+        require_app(client).state.credential_broker.ttl_seconds = 0.05
         submitted = client.post(
             "/api/jobs",
             data={"operation": "pdf.split", "options": '{"ranges":"1"}'},
@@ -1397,7 +1407,9 @@ def test_protected_pdf_without_submitted_password_keeps_password_required(
     settings, pdf_bytes, monkeypatch
 ):
     protected = _encrypted_pdf("Protected input", "correct-password")
-    monkeypatch.setattr("i_love_open_converter.main.inspect_pdf", lambda _path, _password=None: 1)
+    monkeypatch.setattr(
+        "i_love_open_converter.http_runtime.inspect_pdf", lambda _path, _password=None: 1
+    )
     multipart = [
         ("files", ("protected.pdf", protected, "application/pdf")),
         ("files", ("plain.pdf", pdf_bytes, "application/pdf")),
@@ -1446,7 +1458,9 @@ def test_unprotected_pdf_jobs_still_succeed_when_broker_is_unavailable(
     def broker_unavailable(*args, **kwargs):
         raise CredentialBrokerError("The local PDF credential broker is unavailable.")
 
-    monkeypatch.setattr("i_love_open_converter.worker.request_credentials", broker_unavailable)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.request_credentials", broker_unavailable
+    )
     assert process_one_job(settings)
     job = get_job(settings.database_path, job_id)
     assert job is not None
@@ -1536,9 +1550,9 @@ def test_form_fields_are_listed_filled_and_unsupported_rejected(settings):
     document = pymupdf.open()
     page = document.new_page(width=300, height=300)
     for kind, name, rect, value in [
-        (pymupdf.PDF_WIDGET_TYPE_TEXT, "name", (10, 10, 200, 40), "before"),
-        (pymupdf.PDF_WIDGET_TYPE_CHECKBOX, "consent", (10, 60, 30, 80), "Off"),
-        (pymupdf.PDF_WIDGET_TYPE_TEXT, "unchanged", (10, 100, 200, 130), "keep"),
+        (pdf_constants.PDF_WIDGET_TYPE_TEXT, "name", (10, 10, 200, 40), "before"),
+        (pdf_constants.PDF_WIDGET_TYPE_CHECKBOX, "consent", (10, 60, 30, 80), "Off"),
+        (pdf_constants.PDF_WIDGET_TYPE_TEXT, "unchanged", (10, 100, 200, 130), "keep"),
     ]:
         widget = pymupdf.Widget()
         widget.field_type = kind
@@ -1588,9 +1602,9 @@ def test_readonly_form_field_is_reported_and_cannot_be_changed(settings):
     document = pymupdf.open()
     page = document.new_page()
     widget = pymupdf.Widget()
-    widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+    widget.field_type = pdf_constants.PDF_WIDGET_TYPE_TEXT
     widget.field_name = "read-only"
-    widget.field_flags = pymupdf.PDF_FIELD_IS_READ_ONLY
+    widget.field_flags = pdf_constants.PDF_FIELD_IS_READ_ONLY
     widget.field_value = "original"
     widget.rect = pymupdf.Rect(10, 10, 200, 40)
     page.add_widget(widget)
@@ -1771,13 +1785,12 @@ def test_meme_generator_creates_local_jpeg_and_rejects_invalid_requests(settings
 
 
 def test_meme_worker_failure_has_no_partial_download(settings, jpeg_bytes, monkeypatch):
-    from i_love_open_converter import worker
     from i_love_open_converter.image_ops import InvalidImageError
 
     def fail_processing(*_args, **_kwargs):
         raise InvalidImageError
 
-    monkeypatch.setattr(worker, "process_image", fail_processing)
+    monkeypatch.setattr("i_love_open_converter.conversion_dispatch.process_image", fail_processing)
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
             "/api/jobs",
@@ -1843,7 +1856,7 @@ def test_upscale_job_uses_selected_scale_and_rejects_bad_options(settings, jpeg_
 
 
 def test_upscale_rejects_output_over_40_megapixels_before_queue(settings, jpeg_bytes, monkeypatch):
-    from i_love_open_converter import main
+    from i_love_open_converter import http_runtime as main
 
     monkeypatch.setattr(main, "inspect_image_dimensions", lambda _path: (5000, 5000))
     with TestClient(create_app(settings)) as client:
@@ -1860,13 +1873,12 @@ def test_upscale_rejects_output_over_40_megapixels_before_queue(settings, jpeg_b
 
 
 def test_upscale_worker_failure_has_no_partial_download(settings, jpeg_bytes, monkeypatch):
-    from i_love_open_converter import worker
     from i_love_open_converter.image_ops import InvalidImageError
 
     def fail_processing(*_args, **_kwargs):
         raise InvalidImageError
 
-    monkeypatch.setattr(worker, "process_image", fail_processing)
+    monkeypatch.setattr("i_love_open_converter.conversion_dispatch.process_image", fail_processing)
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
             "/api/jobs",
@@ -1916,7 +1928,7 @@ def test_background_removal_creates_transparent_png_and_rejects_other_formats(
     assert download.headers["content-type"] == "image/png"
     with Image.open(BytesIO(download.content)) as result:
         assert result.mode == "RGBA"
-        assert result.getpixel((0, 0))[3] == 0
+        assert read_pixel(result, (0, 0))[3] == 0
         assert result.size == (16, 12)
     assert invalid_format.status_code == 422
     with sqlite3.connect(settings.database_path) as connection:
@@ -1926,7 +1938,7 @@ def test_background_removal_creates_transparent_png_and_rejects_other_formats(
 def test_background_removal_rejects_multiple_files_and_over_40_megapixels(
     settings, jpeg_bytes, monkeypatch
 ):
-    from i_love_open_converter import main
+    from i_love_open_converter import http_runtime as main
 
     multiple = [
         ("files", ("one.jpg", jpeg_bytes, "image/jpeg")),
@@ -2082,7 +2094,7 @@ def test_plate_blur_no_detection_fails_without_downloadable_output(
 def test_sensitive_blur_api_rejects_invalid_requests(
     operation, rejection, settings, jpeg_bytes, monkeypatch
 ):
-    from i_love_open_converter import main
+    from i_love_open_converter import http_runtime as main
 
     options = {"format": "PNG"}
     if operation == "image.blur_regions":
@@ -2113,7 +2125,7 @@ def test_sensitive_blur_api_rejects_invalid_requests(
 
 
 def test_face_blur_rejects_multiple_files_and_over_40_megapixels(settings, jpeg_bytes, monkeypatch):
-    from i_love_open_converter import main
+    from i_love_open_converter import http_runtime as main
 
     multiple = [
         ("files", ("one.jpg", jpeg_bytes, "image/jpeg")),
@@ -2474,7 +2486,7 @@ def test_convert_gif_job_returns_one_static_frame(settings, jpeg_bytes):
     assert download.headers["content-type"] == "image/gif"
     with Image.open(BytesIO(download.content)) as converted:
         assert converted.format == "GIF"
-        assert converted.n_frames == 1
+        assert frame_count(converted) == 1
         assert converted.size == (16, 12)
 
 
@@ -2503,7 +2515,7 @@ def test_convert_gif_batch_returns_one_static_gif_per_input(settings, jpeg_bytes
         for name in archive.namelist():
             with Image.open(BytesIO(archive.read(name))) as converted:
                 assert converted.format == "GIF"
-                assert converted.n_frames == 1
+                assert frame_count(converted) == 1
 
 
 def test_non_convert_image_operations_do_not_offer_gif(settings, jpeg_bytes):
@@ -2810,7 +2822,7 @@ def test_pdf_split_extraction_modes_keep_order_and_legacy_contract(settings):
 
 
 def test_pdf_split_per_page_mode_limits_selected_pages(settings, pdf_bytes, monkeypatch):
-    from i_love_open_converter import main
+    from i_love_open_converter import http_runtime as main
 
     monkeypatch.setattr(main, "inspect_pdf", lambda _path, _password=None: 1_001)
     with TestClient(create_app(settings)) as client:
@@ -2897,7 +2909,7 @@ def test_pdf_range_validation_rotation_and_pdf_to_jpg(settings, pdf_bytes):
                 expected_buffer = BytesIO()
                 expected.save(expected_buffer, format="JPEG", quality=85, optimize=True)
                 with Image.open(BytesIO(expected_buffer.getvalue())) as expected_jpg:
-                    assert page_image.quantization == expected_jpg.quantization
+                    assert quantization(page_image) == quantization(expected_jpg)
 
         compressed = client.post(
             "/api/jobs",
@@ -3635,7 +3647,7 @@ def test_pdf_image_watermark_preserves_page_count_and_rejects_invalid_options(se
                 assert all(image[1] > 0 for image in images)
                 mask = document.extract_image(images[0][1])["image"]
                 with Image.open(BytesIO(mask)) as alpha_mask:
-                    assert alpha_mask.convert("L").getextrema()[1] <= 90
+                    assert gray_extrema(alpha_mask.convert("L"))[1] <= 90
 
         invalid = client.post(
             "/api/jobs",
@@ -3657,7 +3669,7 @@ def test_interrupted_processing_job_is_requeued_and_partial_output_removed(setti
             files=_multipart("photo.jpg", jpeg_bytes),
         )
     job_id = submitted.json()["job_id"]
-    assert claim_next_job(settings.database_path)["id"] == job_id
+    assert require_job(claim_next_job(settings.database_path))["id"] == job_id
     output_dir = settings.jobs_dir / job_id / "output"
     output_dir.mkdir()
     (output_dir / "partial.bin").write_bytes(b"partial")
@@ -3680,7 +3692,7 @@ def test_svg_conversion_job_is_queued_with_bounded_dimensions(settings, output_f
         assert response.status_code == 202
         from i_love_open_converter.database import get_job
 
-        job = get_job(settings.database_path, response.json()["job_id"])
+        job = require_job(get_job(settings.database_path, response.json()["job_id"]))
         assert job["state"] == "queued"
         assert job["options"]["format"] == output_format
         assert (job["options"]["width"], job["options"]["height"]) == (640, 480)

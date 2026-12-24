@@ -11,7 +11,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.util import Inches
 
-from i_love_open_converter import pdf_ops, powerpoint_worker
+from i_love_open_converter import pdf_constants, pdf_ops, powerpoint_worker
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -49,7 +49,8 @@ def test_pdf_to_powerpoint_creates_editable_text_and_picture_shapes(settings, mo
         assert 'href="/tools/pdf-to-powerpoint"' in home.text
         assert client.get("/tools/pdf-to-powerpoint").status_code == 200
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("source.pdf", source, "application/pdf")},
         )
         assert response.status_code == 202
@@ -62,31 +63,45 @@ def test_pdf_to_powerpoint_creates_editable_text_and_picture_shapes(settings, mo
 
     presentation = Presentation(BytesIO(result.content))
     assert len(presentation.slides) == 2
-    slide_text = [[shape.text for shape in slide.shapes if shape.has_text_frame]
-                  for slide in presentation.slides]
+    slide_text = [
+        [shape.text for shape in slide.shapes if shape.has_text_frame]
+        for slide in presentation.slides
+    ]
     assert any("Editable slide one" in text for text in slide_text[0])
     assert any("Editable slide two" in text for text in slide_text[1])
-    assert any(shape.shape_type == MSO_SHAPE_TYPE.PICTURE
-               for shape in presentation.slides[0].shapes)
+    assert any(
+        shape.shape_type == MSO_SHAPE_TYPE.PICTURE for shape in presentation.slides[0].shapes
+    )
     assert all(slide.shapes.title is None for slide in presentation.slides)
 
     first_slide, second_slide = presentation.slides
     assert presentation.slide_width == Inches(13.333333)
+    assert presentation.slide_height is not None
+    assert presentation.slide_width is not None
     assert abs(presentation.slide_height - Inches(240 * 13.333333 / 360)) < 1000
-    first_text = next(shape for shape in first_slide.shapes
-                      if shape.has_text_frame and "Editable slide one" in shape.text)
-    second_text = next(shape for shape in second_slide.shapes
-                       if shape.has_text_frame and "Editable slide two" in shape.text)
+    first_text = next(
+        shape
+        for shape in first_slide.shapes
+        if shape.has_text_frame and "Editable slide one" in shape.text
+    )
+    second_text = next(
+        shape
+        for shape in second_slide.shapes
+        if shape.has_text_frame and "Editable slide two" in shape.text
+    )
     expected_scale = 13.333333 / 360
     assert abs(first_text.left - Inches(48 * expected_scale)) < 1000
     second_scale = presentation.slide_height.inches / 360
     expected_second_left = (presentation.slide_width.inches - 240 * second_scale) / 2
     assert abs(second_text.left - Inches(expected_second_left + 36 * second_scale)) < 1000
     for slide in presentation.slides:
-        assert all(shape.left >= 0 and shape.top >= 0
-                   and shape.left + shape.width <= presentation.slide_width
-                   and shape.top + shape.height <= presentation.slide_height
-                   for shape in slide.shapes)
+        assert all(
+            shape.left >= 0
+            and shape.top >= 0
+            and shape.left + shape.width <= presentation.slide_width
+            and shape.top + shape.height <= presentation.slide_height
+            for shape in slide.shapes
+        )
     font_size_pt = first_text.text_frame.paragraphs[0].runs[0].font.size.pt
     assert abs(font_size_pt - 11 * expected_scale * 72) < 0.1
 
@@ -94,12 +109,14 @@ def test_pdf_to_powerpoint_creates_editable_text_and_picture_shapes(settings, mo
 def test_pdf_to_powerpoint_rejects_invalid_multiple_and_encrypted_files(settings, pdf_bytes):
     with TestClient(create_app(settings)) as client:
         invalid = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("bad.pdf", b"invalid", "application/pdf")},
         )
         assert invalid.status_code == 422
         multiple = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files=[("files", ("a.pdf", pdf_bytes)), ("files", ("b.pdf", pdf_bytes))],
         )
         assert multiple.status_code == 422
@@ -107,12 +124,14 @@ def test_pdf_to_powerpoint_rejects_invalid_multiple_and_encrypted_files(settings
         pdf = pymupdf.open()
         pdf.new_page()
         encrypted = pdf.tobytes(
-            encryption=pymupdf.PDF_ENCRYPT_AES_256,
-            owner_pw="owner-password", user_pw="user-password",
+            encryption=pdf_constants.PDF_ENCRYPT_AES_256,
+            owner_pw="owner-password",
+            user_pw="user-password",
         )
         pdf.close()
         locked = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("locked.pdf", encrypted, "application/pdf")},
         )
         assert locked.status_code == 422
@@ -122,7 +141,8 @@ def test_pdf_to_powerpoint_requires_network_isolated_worker(settings, pdf_bytes,
     monkeypatch.setattr(pdf_ops, "word_isolated", lambda: False)
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("input.pdf", pdf_bytes, "application/pdf")},
         )
         assert response.status_code == 202
@@ -145,7 +165,8 @@ def test_powerpoint_worker_rejects_more_than_two_hundred_pages(settings, tmp_pat
     pdf.close()
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("too-many-pages.pdf", source.read_bytes(), "application/pdf")},
         )
         assert response.status_code == 202
@@ -165,7 +186,8 @@ def test_powerpoint_rejects_page_over_pixel_limit_without_download(settings, tmp
     pdf.close()
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("oversized-page.pdf", source.read_bytes(), "application/pdf")},
         )
         assert response.status_code == 202
@@ -181,7 +203,8 @@ def test_powerpoint_rejects_shape_limit_without_download(settings, pdf_bytes, mo
     monkeypatch.setattr(powerpoint_worker, "MAX_SHAPES", 1)
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("input.pdf", pdf_bytes, "application/pdf")},
         )
         assert response.status_code == 202
@@ -200,7 +223,8 @@ def test_powerpoint_timeout_fails_without_download(settings, pdf_bytes, monkeypa
     monkeypatch.setattr(pdf_ops.subprocess, "run", timeout)
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "pdf.to_powerpoint"},
+            "/api/jobs",
+            data={"operation": "pdf.to_powerpoint"},
             files={"files": ("input.pdf", pdf_bytes, "application/pdf")},
         )
         assert response.status_code == 202

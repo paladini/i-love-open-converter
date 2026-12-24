@@ -19,6 +19,8 @@ from i_love_open_converter.image_ops import (
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
+from .type_helpers import quantization
+
 
 def _png(size, color):
     buffer = BytesIO()
@@ -48,8 +50,12 @@ def test_crop_applies_exif_orientation_before_pixel_coordinates(tmp_path):
     image = Image.new("RGB", (3, 2))
     image.putdata(
         [
-            (255, 0, 0), (0, 255, 0), (0, 0, 255),
-            (255, 255, 0), (255, 0, 255), (0, 0, 0),
+            (255, 0, 0),
+            (0, 255, 0),
+            (0, 0, 255),
+            (255, 255, 0),
+            (255, 0, 255),
+            (0, 0, 0),
         ]
     )
     exif = Image.Exif()
@@ -108,7 +114,7 @@ def test_crop_applies_selected_lossy_quality(tmp_path, format_name, extension):
     assert high_quality.stat().st_size > low_quality.stat().st_size
     if format_name == "JPEG":
         with Image.open(low_quality) as low, Image.open(high_quality) as high:
-            assert sum(low.quantization[0]) > sum(high.quantization[0])
+            assert sum(quantization(low)[0]) > sum(quantization(high)[0])
 
 
 def test_crop_supports_static_gif_input(settings):
@@ -137,9 +143,17 @@ def test_animated_gif_is_rejected(settings):
     with TestClient(create_app(settings)) as client:
         response = client.post(
             "/api/jobs",
-            data={"operation": "image.crop", "options": json.dumps({
-                "left": 0, "top": 0, "width": 1, "height": 1,
-            })},
+            data={
+                "operation": "image.crop",
+                "options": json.dumps(
+                    {
+                        "left": 0,
+                        "top": 0,
+                        "width": 1,
+                        "height": 1,
+                    }
+                ),
+            },
             files={"files": ("animated.gif", _gif((2, 2), "red", "blue"), "image/gif")},
         )
 
@@ -186,9 +200,7 @@ def test_crop_batch_returns_ordered_images_in_a_zip(settings):
         assert (
             '"img-edit": ["image.crop", "image.watermark", "image.editor", '
             '"image.remove_background"]'
-        ) in (
-            Path("src/i_love_open_converter/static/js/app.js").read_text(encoding="utf-8")
-        )
+        ) in (Path("src/i_love_open_converter/static/js/app.js").read_text(encoding="utf-8"))
         response = client.post(
             "/api/jobs",
             data={
@@ -220,9 +232,18 @@ def test_single_crop_downloads_one_sanitized_image(settings):
     with TestClient(create_app(settings)) as client:
         response = client.post(
             "/api/jobs",
-            data={"operation": "image.crop", "options": json.dumps({
-                "left": 0, "top": 0, "width": 2, "height": 2, "format": "PNG",
-            })},
+            data={
+                "operation": "image.crop",
+                "options": json.dumps(
+                    {
+                        "left": 0,
+                        "top": 0,
+                        "width": 2,
+                        "height": 2,
+                        "format": "PNG",
+                    }
+                ),
+            },
             files={"files": ("folder/bad?.png", _png((3, 3), "red"), "image/png")},
         )
         assert response.status_code == 202
@@ -240,12 +261,19 @@ def test_crop_rejects_more_than_ten_files(settings):
     with TestClient(create_app(settings)) as client:
         response = client.post(
             "/api/jobs",
-            data={"operation": "image.crop", "options": json.dumps({
-                "left": 0, "top": 0, "width": 1, "height": 1,
-            })},
+            data={
+                "operation": "image.crop",
+                "options": json.dumps(
+                    {
+                        "left": 0,
+                        "top": 0,
+                        "width": 1,
+                        "height": 1,
+                    }
+                ),
+            },
             files=[
-                ("files", (f"{index}.png", _png((2, 2), "red"), "image/png"))
-                for index in range(11)
+                ("files", (f"{index}.png", _png((2, 2), "red"), "image/png")) for index in range(11)
             ],
         )
 

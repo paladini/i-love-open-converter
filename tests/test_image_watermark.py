@@ -9,9 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter import image_ops, worker
+from i_love_open_converter import conversion_dispatch, image_ops, worker
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import gray_extrema, read_pixel
 
 
 def _image_bytes(format_name, size, color):
@@ -55,7 +57,7 @@ def test_text_watermark_is_applied_at_selected_position_and_opacity(settings):
         assert result.size == (120, 80)
         assert result.getpixel((0, 0)) == (0, 0, 255, 255)
         assert any(
-            pixel[:3] != (0, 0, 255)
+            isinstance(pixel, tuple) and pixel[:3] != (0, 0, 255)
             for pixel in result.crop((65, 50, 120, 80)).get_flattened_data()
         )
 
@@ -79,7 +81,7 @@ def test_text_watermark_opacity_controls_blend_strength(settings):
         download = client.get(response.json()["status_url"] + "/download")
 
     with Image.open(BytesIO(download.content)) as result:
-        red_max = result.crop((0, 0, 60, 25)).getchannel("R").getextrema()[1]
+        red_max = gray_extrema(result.crop((0, 0, 60, 25)).getchannel("R"))[1]
         assert 50 <= red_max <= 80
 
 
@@ -103,11 +105,11 @@ def test_image_overlay_batch_is_reused_but_not_returned_as_output(settings):
     with ZipFile(BytesIO(download.content)) as archive:
         assert archive.namelist() == ["first.png", "second.png"]
         with Image.open(BytesIO(archive.read("first.png"))) as first:
-            assert first.getpixel((82, 62))[:3] == (255, 0, 0)
-            assert first.getpixel((40, 40))[:3] == (0, 0, 255)
+            assert read_pixel(first, (82, 62))[:3] == (255, 0, 0)
+            assert read_pixel(first, (40, 40))[:3] == (0, 0, 255)
         with Image.open(BytesIO(archive.read("second.png"))) as second:
             assert second.size == (80, 100)
-            assert second.getpixel((62, 82))[:3] == (255, 0, 0)
+            assert read_pixel(second, (62, 82))[:3] == (255, 0, 0)
 
 
 def test_image_overlay_opacity_is_applied(settings):
@@ -125,7 +127,7 @@ def test_image_overlay_opacity_is_applied(settings):
         download = client.get(response.json()["status_url"] + "/download")
 
     with Image.open(BytesIO(download.content)) as result:
-        red, green, blue, alpha = result.getpixel((40, 40))
+        red, green, blue, alpha = read_pixel(result, (40, 40))
         assert 15 <= red <= 45
         assert green == 0 and blue >= 210 and alpha == 255
 
@@ -169,8 +171,8 @@ def test_small_image_overlay_is_not_enlarged(settings):
         download = client.get(response.json()["status_url"] + "/download")
 
     with Image.open(BytesIO(download.content)) as result:
-        assert result.getpixel((94, 74))[:3] == (255, 0, 0)
-        assert result.getpixel((92, 74))[:3] == (0, 0, 255)
+        assert read_pixel(result, (94, 74))[:3] == (255, 0, 0)
+        assert read_pixel(result, (92, 74))[:3] == (0, 0, 255)
 
 
 def test_text_watermark_is_applied_after_exif_orientation(settings):
@@ -350,7 +352,7 @@ def test_image_watermark_rejects_malformed_or_oversized_overlay_before_job(setti
 def test_failed_image_watermark_batch_has_no_partial_download(settings, monkeypatch):
     first = _image_bytes("PNG", (16, 16), "blue")
     second = _image_bytes("PNG", (16, 16), "green")
-    real_process_image = worker.process_image
+    real_process_image = conversion_dispatch.process_image
     calls = 0
 
     def fail_second_source(*args, **kwargs):
@@ -360,7 +362,9 @@ def test_failed_image_watermark_batch_has_no_partial_download(settings, monkeypa
             raise worker.InvalidImageError
         return real_process_image(*args, **kwargs)
 
-    monkeypatch.setattr(worker, "process_image", fail_second_source)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.process_image", fail_second_source
+    )
     with TestClient(create_app(settings)) as client:
         response = _submit(
             client,

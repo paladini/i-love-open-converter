@@ -179,6 +179,7 @@ def test_worker_fails_unavailable_persisted_job_and_continues_to_next_job(settin
     assert unavailable is not None
     assert unavailable["state"] == "failed"
     assert unavailable["error_code"] == "operation_unavailable"
+    assert unavailable["error_message"] is not None
     assert "not included" in unavailable["error_message"]
 
     assert process_one_job(settings, manifest)

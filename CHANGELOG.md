@@ -4,6 +4,16 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+### Changed
+
+- Organize the Python backend as a modular monolith with dedicated HTTP routes,
+  upload validation, job processing, and conversion dispatch. Preserve the
+  capability profiles and existing API and conversion behavior.
+- Add static type checking with ty and enforce formatting and type checks in CI.
+- Update the default container image tag to 1.8.0.
+
 ### Documentation
 
 - Rework the English and Brazilian Portuguese READMEs to position the project

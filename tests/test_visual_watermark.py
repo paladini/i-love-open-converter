@@ -175,8 +175,10 @@ def test_visual_watermark_preview_drag_and_snap_ui(serve_app, settings):
             stage = panel.locator(".wm-stage")
             stage.scroll_into_view_if_needed()
             sbox = stage.bounding_box()
+            assert sbox is not None
             overlay = panel.locator(".wm-overlay")
             obox = overlay.bounding_box()
+            assert obox is not None
             page.mouse.move(obox["x"] + obox["width"] / 2, obox["y"] + obox["height"] / 2)
             page.mouse.down()
             page.mouse.move(

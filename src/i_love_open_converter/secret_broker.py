@@ -17,6 +17,12 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+
+def _windows_last_error() -> int:
+    # The Windows API is unavailable on Linux, where the published images run.
+    return int(getattr(ctypes, "get_last_error")())  # noqa: B009
+
+
 MAX_PENDING_CREDENTIALS = 128
 MAX_CREDENTIAL_PAYLOAD_BYTES = 32 * 1024
 DEFAULT_CREDENTIAL_TTL_SECONDS = 15 * 60
@@ -430,7 +436,7 @@ def _windows_api():
 def _current_user_sid(kernel, advapi) -> str:
     token = wintypes.HANDLE()
     if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)):
-        raise OSError(ctypes.get_last_error(), "Could not read the local user identity.")
+        raise OSError(_windows_last_error(), "Could not read the local user identity.")
     try:
         required = wintypes.DWORD()
         advapi.GetTokenInformation(token, _TOKEN_USER_CLASS, None, 0, ctypes.byref(required))
@@ -442,13 +448,16 @@ def _current_user_sid(kernel, advapi) -> str:
             required.value,
             ctypes.byref(required),
         ):
-            raise OSError(ctypes.get_last_error(), "Could not read the local user identity.")
+            raise OSError(_windows_last_error(), "Could not read the local user identity.")
         token_user = ctypes.cast(token_buffer, ctypes.POINTER(_TokenUser)).contents
         sid_string = wintypes.LPWSTR()
         if not advapi.ConvertSidToStringSidW(token_user.user.sid, ctypes.byref(sid_string)):
-            raise OSError(ctypes.get_last_error(), "Could not restrict the local credential pipe.")
+            raise OSError(_windows_last_error(), "Could not restrict the local credential pipe.")
         try:
-            return sid_string.value
+            value = sid_string.value
+            if value is None:
+                raise OSError("The local user identity SID was empty.")
+            return value
         finally:
             kernel.LocalFree(ctypes.cast(sid_string, wintypes.HLOCAL))
     finally:
@@ -463,7 +472,7 @@ def _create_windows_named_pipe(socket_path: Path) -> int:
     if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
         sddl, 1, ctypes.byref(security_descriptor), None
     ):
-        raise OSError(ctypes.get_last_error(), "Could not restrict the local credential pipe.")
+        raise OSError(_windows_last_error(), "Could not restrict the local credential pipe.")
     try:
         attributes = _SecurityAttributes(
             ctypes.sizeof(_SecurityAttributes), security_descriptor, False
@@ -479,7 +488,7 @@ def _create_windows_named_pipe(socket_path: Path) -> int:
             ctypes.byref(attributes),
         )
         if handle == _INVALID_HANDLE_VALUE:
-            raise OSError(ctypes.get_last_error(), "Could not create the local credential pipe.")
+            raise OSError(_windows_last_error(), "Could not create the local credential pipe.")
         return int(handle)
     finally:
         kernel.LocalFree(ctypes.cast(security_descriptor, wintypes.HLOCAL))
@@ -492,7 +501,7 @@ def _connect_windows_named_pipe(
     while not stop.is_set():
         if kernel.ConnectNamedPipe(pipe, None):
             return True
-        error = ctypes.get_last_error()
+        error = _windows_last_error()
         if error == _ERROR_PIPE_CONNECTED:
             return True
         if error != _ERROR_PIPE_LISTENING:
@@ -525,7 +534,7 @@ def _read_windows_pipe_exactly(
                 chunks.extend(buffer.raw[: received.value])
                 continue
         else:
-            error = ctypes.get_last_error()
+            error = _windows_last_error()
             if error == _ERROR_BROKEN_PIPE:
                 raise ConnectionError("Credential pipe client disconnected.")
             if error not in {_ERROR_NO_DATA, _ERROR_PIPE_LISTENING, _ERROR_MORE_DATA}:
@@ -549,7 +558,7 @@ def _write_windows_pipe_all(pipe: int, data: bytes, timeout: float) -> None:
         if kernel.WriteFile(pipe, buffer, len(data) - sent, ctypes.byref(written), None):
             sent += written.value
             continue
-        error = ctypes.get_last_error()
+        error = _windows_last_error()
         if error == _ERROR_BROKEN_PIPE:
             raise ConnectionError("Credential pipe client disconnected.")
         if error != _ERROR_NO_DATA or time.monotonic() >= deadline:
@@ -566,7 +575,7 @@ def _open_windows_named_pipe(socket_path: Path, timeout: float) -> int:
             raise TimeoutError("The local PDF credential pipe is unavailable.")
         wait_ms = max(1, min(100, int(remaining * 1000)))
         if not kernel.WaitNamedPipeW(os.fspath(socket_path), wait_ms):
-            error = ctypes.get_last_error()
+            error = _windows_last_error()
             if error in {_ERROR_FILE_NOT_FOUND, _ERROR_PIPE_BUSY, _ERROR_SEM_TIMEOUT}:
                 time.sleep(0.01)
                 continue
@@ -581,7 +590,7 @@ def _open_windows_named_pipe(socket_path: Path, timeout: float) -> int:
             None,
         )
         if pipe == _INVALID_HANDLE_VALUE:
-            error = ctypes.get_last_error()
+            error = _windows_last_error()
             if error in {_ERROR_FILE_NOT_FOUND, _ERROR_PIPE_BUSY, _ERROR_SEM_TIMEOUT}:
                 time.sleep(0.01)
                 continue
@@ -589,7 +598,7 @@ def _open_windows_named_pipe(socket_path: Path, timeout: float) -> int:
         mode = wintypes.DWORD(_PIPE_NOWAIT)
         if not kernel.SetNamedPipeHandleState(pipe, ctypes.byref(mode), None, None):
             kernel.CloseHandle(pipe)
-            raise OSError(ctypes.get_last_error(), "The local PDF credential pipe is unavailable.")
+            raise OSError(_windows_last_error(), "The local PDF credential pipe is unavailable.")
         return int(pipe)
 
 

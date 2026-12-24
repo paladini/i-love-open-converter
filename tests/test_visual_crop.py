@@ -43,7 +43,7 @@ def _serve_app(settings):
                 with urlopen(f"{base_url}/", timeout=0.5) as response:
                     if response.status == 200:
                         break
-            except (OSError, URLError):
+            except OSError, URLError:
                 time.sleep(0.05)
         else:
             pytest.fail("The local test server did not start within 10 seconds")

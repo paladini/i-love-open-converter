@@ -8,6 +8,7 @@ import threading
 import time
 from contextlib import contextmanager
 from io import BytesIO
+from typing import TYPE_CHECKING
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -17,6 +18,9 @@ import uvicorn
 from PIL import Image
 
 from i_love_open_converter.main import create_app
+
+if TYPE_CHECKING:
+    from playwright.sync_api import FilePayload
 
 playwright_api = pytest.importorskip(
     "playwright.sync_api", reason="install the dev group to run browser tests"
@@ -595,7 +599,7 @@ def test_dedicated_result_metadata_for_all_link_hooks(
         try:
             page.route("**/api/jobs**", stub_job_api)
             page.goto(f"{base_url}{path}", wait_until="networkidle")
-            input_payload = (
+            input_payload: FilePayload = (
                 {
                     "name": "source.docx",
                     "mimeType": (
@@ -1805,7 +1809,7 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
 
 
 def test_scan_to_pdf_keyboard_crop_presets_order_and_rotation(settings):
-    images = []
+    images: list[FilePayload] = []
     for name, color in (("red.jpg", (220, 30, 30)), ("green.jpg", (20, 190, 50))):
         buffer = BytesIO()
         Image.new("RGB", (320, 240), color).save(buffer, format="JPEG")

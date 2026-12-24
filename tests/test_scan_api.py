@@ -9,9 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter.main import _SCAN_PREVIEW_SLOTS, create_app
+from i_love_open_converter.http_runtime import _SCAN_PREVIEW_SLOTS
+from i_love_open_converter.main import create_app
 from i_love_open_converter.scan_ops import inspect_scan_dimensions
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import read_pixel
 
 
 def _image_bytes(size=(640, 800), color=(20, 50, 210), image_format="JPEG"):
@@ -41,9 +44,8 @@ def test_scan_preview_returns_nocache_preview_and_normalized_corners(settings):
     with Image.open(BytesIO(response.content)) as preview:
         assert preview.format == "JPEG"
         pixels = preview.convert("RGB")
-        assert pixels.getpixel((pixels.width // 2, pixels.height // 2))[0] == pytest.approx(
-            pixels.getpixel((pixels.width // 2, pixels.height // 2))[1], abs=1
-        )
+        red, green, _ = read_pixel(pixels, (pixels.width // 2, pixels.height // 2))
+        assert red == pytest.approx(green, abs=1)
 
 
 def test_scan_preview_rejects_invalid_corners(settings):
@@ -301,7 +303,9 @@ def test_scan_to_pdf_legacy_rotation_options_keep_original_color_pixels(settings
         image_xref = page.get_images(full=True)[0][0]
         embedded = document.extract_image(image_xref)
     with Image.open(BytesIO(embedded["image"])) as result:
-        red, green, blue = result.convert("RGB").getpixel((result.width // 2, result.height // 2))
+        red, green, blue = read_pixel(
+            result.convert("RGB"), (result.width // 2, result.height // 2)
+        )
     assert blue > red + 80
     assert blue > green + 50
 
@@ -357,7 +361,7 @@ def test_scan_to_pdf_rejects_mismatched_per_page_config(settings):
 @pytest.mark.parametrize("dimensions", [(10_000, 5_000), (20_000, 1_000)])
 def test_scan_to_pdf_rejects_output_that_exceeds_scan_dimensions(settings, monkeypatch, dimensions):
     monkeypatch.setattr(
-        "i_love_open_converter.main.inspect_scan_dimensions", lambda _path: dimensions
+        "i_love_open_converter.http_runtime.inspect_scan_dimensions", lambda _path: dimensions
     )
     scan_config = {"cleanup": False, "preset": "color", "corners": None}
     with TestClient(create_app(settings)) as client:

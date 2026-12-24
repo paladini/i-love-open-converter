@@ -18,11 +18,13 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter import main as main_module
+from i_love_open_converter import http_runtime as main_module
 from i_love_open_converter.main import SUPPORTED_OPERATIONS, create_app
 from i_love_open_converter.office_ops import FAMILIES
 from i_love_open_converter.raw_ops import RAW_EXTENSIONS
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import frame_count
 
 TEST_MODULES = {
     "api": "tests/test_api.py",
@@ -529,7 +531,9 @@ def _reachable_test_source(filename: str, test_name: str) -> str:
             continue
         visited.add(name)
         node = functions[name]
-        excerpts.append(ast.get_source_segment((ROOT / filename).read_text(encoding="utf-8"), node))
+        excerpt = ast.get_source_segment((ROOT / filename).read_text(encoding="utf-8"), node)
+        assert excerpt is not None
+        excerpts.append(excerpt)
         for call in (item for item in ast.walk(node) if isinstance(item, ast.Call)):
             called = call.func.id if isinstance(call.func, ast.Name) else None
             if called in functions and called not in visited:
@@ -943,7 +947,7 @@ def test_generic_raster_pair_runs_through_job_and_returns_valid_image(
         assert result.format == selected_output
         assert result.size == (17, 13)
         if selected_output == "GIF":
-            assert result.n_frames == 1
+            assert frame_count(result) == 1
 
 
 @pytest.mark.parametrize("output_format", ["JPEG", "PNG", "GIF", "WEBP"])
@@ -976,7 +980,7 @@ def test_generic_raster_batch_returns_zip_with_valid_entries(settings, output_fo
                 assert result.format == output_format
                 assert result.size == (16, 12)
                 if output_format == "GIF":
-                    assert result.n_frames == 1
+                    assert frame_count(result) == 1
 
 
 def test_image_compression_runs_through_job_and_download(settings):
@@ -1093,7 +1097,6 @@ def test_jpeg_conversion_matrix_runs_through_job_and_download(
 
 @pytest.mark.parametrize("extension", [".heic", ".heif", ".hif"])
 def test_heic_extension_matrix_runs_through_job_and_download(settings, monkeypatch, extension):
-    from i_love_open_converter import worker
 
     jpeg = BytesIO()
     Image.new("RGB", (18, 14), (90, 40, 20)).save(jpeg, format="JPEG")
@@ -1104,7 +1107,9 @@ def test_heic_extension_matrix_runs_through_job_and_download(settings, monkeypat
         destination.write_bytes(jpeg_bytes)
         return "image/jpeg", len(jpeg_bytes)
 
-    monkeypatch.setattr(worker, "convert_heic_to_image", decode_heic)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.convert_heic_to_image", decode_heic
+    )
     brand = {".heic": b"heic", ".heif": b"heif", ".hif": b"mif1"}[extension]
     payload = brand + bytes(4)
     heic_bytes = (8 + len(payload)).to_bytes(4, "big") + b"ftyp" + payload
@@ -1129,7 +1134,6 @@ def test_heic_extension_matrix_runs_through_job_and_download(settings, monkeypat
 
 @pytest.mark.parametrize("extension", RAW_INPUTS)
 def test_raw_extension_matrix_runs_through_job_and_download(settings, monkeypatch, extension):
-    from i_love_open_converter import worker
 
     jpeg = BytesIO()
     Image.new("RGB", (18, 14), (90, 40, 20)).save(jpeg, format="JPEG")
@@ -1140,7 +1144,7 @@ def test_raw_extension_matrix_runs_through_job_and_download(settings, monkeypatc
         destination.write_bytes(jpeg_bytes)
         return "image/jpeg", len(jpeg_bytes)
 
-    monkeypatch.setattr(worker, "convert_raw_to_jpeg", decode_raw)
+    monkeypatch.setattr("i_love_open_converter.conversion_dispatch.convert_raw_to_jpeg", decode_raw)
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
             "/api/jobs",
@@ -1202,7 +1206,6 @@ def test_privacy_blur_success_runs_through_job_and_download(
 def test_svg_format_matrix_runs_through_job_and_returns_valid_image(
     settings, monkeypatch, output_format
 ):
-    from i_love_open_converter import worker
 
     mime_types = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
@@ -1212,7 +1215,9 @@ def test_svg_format_matrix_runs_through_job_and_returns_valid_image(
         Image.new("RGB", (width, height), (20, 80, 140)).save(destination, image_format)
         return mime_types[image_format], destination.stat().st_size
 
-    monkeypatch.setattr(worker, "convert_svg_to_image", render_svg)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.convert_svg_to_image", render_svg
+    )
     svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"/>'
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
@@ -1238,7 +1243,7 @@ def test_svg_format_matrix_runs_through_job_and_returns_valid_image(
 def test_html_image_input_format_matrix_runs_through_job_and_download(
     settings, monkeypatch, source_mode, image_format
 ):
-    from i_love_open_converter import main as main_module
+    from i_love_open_converter import http_runtime as main_module
     from i_love_open_converter import pdf_ops
 
     fetched_urls = []
@@ -1299,7 +1304,7 @@ def test_html_image_input_format_matrix_runs_through_job_and_download(
 
 @pytest.mark.parametrize("source_mode", [".html", ".htm", "public URL"])
 def test_html_pdf_input_matrix_runs_through_job_and_download(settings, monkeypatch, source_mode):
-    from i_love_open_converter import main as main_module
+    from i_love_open_converter import http_runtime as main_module
     from i_love_open_converter import pdf_ops
 
     fetched_urls = []

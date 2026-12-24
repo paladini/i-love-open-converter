@@ -29,15 +29,11 @@ def test_inspect_svg_uses_default_size_without_dimensions(tmp_path):
 
 
 def test_inspect_svg_converts_css_units_and_caps_pixels():
-    content = (
-        b'<svg xmlns="http://www.w3.org/2000/svg" width="25.4mm" height="25.4mm"/>'
-    )
+    content = b'<svg xmlns="http://www.w3.org/2000/svg" width="25.4mm" height="25.4mm"/>'
     _, width, height = _validate_static_svg(content)
     assert (width, height) == (96, 96)
 
-    oversized = (
-        b'<svg xmlns="http://www.w3.org/2000/svg" width="100000px" height="100000px"/>'
-    )
+    oversized = b'<svg xmlns="http://www.w3.org/2000/svg" width="100000px" height="100000px"/>'
     _, width, height = _validate_static_svg(oversized)
     assert width * height <= MAX_SVG_PIXELS
     assert width / height == pytest.approx(1)
@@ -53,7 +49,7 @@ def test_inspect_svg_converts_css_units_and_caps_pixels():
         '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.com/a.png"/></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg"><style>image{fill:url(file:///etc/passwd)}</style></svg>',
         '<!DOCTYPE svg [<!ENTITY x "bad">]><svg xmlns="http://www.w3.org/2000/svg"/>',
-        '<html/>',
+        "<html/>",
     ],
 )
 def test_svg_inspection_rejects_unsafe_or_non_svg_content(markup):
@@ -84,4 +80,3 @@ def test_static_svg_has_no_network_or_runtime_asset_dependencies():
     # The sanitizer accepts a local vector gradient, but rejects references that could fetch a URL.
     safe = b'<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"/></defs></svg>'
     assert _validate_static_svg(safe)[1:] == (300, 150)
-

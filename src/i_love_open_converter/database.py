@@ -5,7 +5,9 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from .job_types import JobRecord
 
 WORKER_HEARTBEAT_INTERVAL_SECONDS = 5
 WORKER_HEARTBEAT_TIMEOUT_SECONDS = 20
@@ -146,7 +148,7 @@ def create_job(
             raise
 
 
-def get_job(database_path: Path, job_id: str) -> dict[str, Any] | None:
+def get_job(database_path: Path, job_id: str) -> JobRecord | None:
     with closing(connect(database_path)) as connection:
         job = connection.execute("SELECT * FROM conversion_jobs WHERE id = ?", (job_id,)).fetchone()
         if job is None:
@@ -159,10 +161,11 @@ def get_job(database_path: Path, job_id: str) -> dict[str, Any] | None:
                 "SELECT * FROM job_artifacts WHERE job_id = ? ORDER BY id", (job_id,)
             ).fetchall()
         ]
-        return result
+        # SQLite rows and JSON are decoded at this persistence boundary.
+        return cast(JobRecord, result)
 
 
-def claim_next_job(database_path: Path) -> dict[str, Any] | None:
+def claim_next_job(database_path: Path) -> JobRecord | None:
     with closing(connect(database_path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
         job = connection.execute(

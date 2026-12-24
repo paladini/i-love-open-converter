@@ -235,7 +235,7 @@ def _iter_text_runs(page: pymupdf.Page) -> list[_TextRun]:
                         rectangle,
                         char_rectangles,
                         span,
-                        direction,
+                        (float(direction[0]), float(direction[1])),
                         writing_mode,
                         render_type,
                     )
@@ -528,16 +528,18 @@ def apply_pdf_text_edits(
                 prepared.append((run, replacement, None, None, None, None, None, None))
 
         for run, _, _, _, _, _, _, _ in prepared:
-            page.add_redact_annot(run.rectangle, fill=False, cross_out=False)
+            # PyMuPDF accepts False to disable the redaction fill.
+            page.add_redact_annot(run.rectangle, fill=False, cross_out=False)  # ty: ignore[invalid-argument-type]
             verification.append((page_number, run.rectangle, run.text))
 
         page.apply_redactions(images=0, graphics=0, text=0)
 
         for run, replacement, font_name, font_path, _, size, color, opacity in prepared:
-            if not replacement or not font_name:
+            if not replacement or not font_name or size is None or opacity is None:
                 continue
+            origin = run.span["origin"]
             page.insert_text(
-                tuple(float(value) for value in run.span["origin"]),
+                (float(origin[0]), float(origin[1])),
                 replacement,
                 fontsize=size,
                 fontname=font_name,

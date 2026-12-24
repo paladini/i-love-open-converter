@@ -75,6 +75,7 @@ def test_shared_region_editor_blur_regions_and_pdf_redact(serve_app, settings):
             )
             canvas.scroll_into_view_if_needed()
             cbox = canvas.bounding_box()
+            assert cbox is not None
             page.mouse.move(cbox["x"] + cbox["width"] * 0.2, cbox["y"] + cbox["height"] * 0.2)
             page.mouse.down()
             page.mouse.move(
@@ -96,6 +97,7 @@ def test_shared_region_editor_blur_regions_and_pdf_redact(serve_app, settings):
             page.wait_for_function("() => document.querySelector('#preview')?.naturalWidth > 0")
             rcanvas.scroll_into_view_if_needed()
             rbox = rcanvas.bounding_box()
+            assert rbox is not None
             page.mouse.move(rbox["x"] + rbox["width"] * 0.15, rbox["y"] + rbox["height"] * 0.15)
             page.mouse.down()
             page.mouse.move(

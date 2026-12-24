@@ -11,11 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from i_love_open_converter import html_ops, pdf_ops
-from i_love_open_converter import main as main_module
+from i_love_open_converter import http_runtime as main_module
 from i_love_open_converter.database import get_job
 from i_love_open_converter.html_ops import HtmlExternalResourceError
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import require_job
 
 
 def _submit(client, files, options=None):
@@ -139,7 +141,7 @@ def test_html_to_pdf_captures_public_url_without_persisting_the_url(settings, mo
         )
         assert response.status_code == 202
         assert "secret" not in response.text
-        job = get_job(settings.database_path, response.json()["job_id"])
+        job = require_job(get_job(settings.database_path, response.json()["job_id"]))
         assert job["options"] == {}
         assert job["artifacts"][0]["name"] == "website.html"
         stored_html = (settings.data_dir / job["artifacts"][0]["relative_path"]).read_bytes()

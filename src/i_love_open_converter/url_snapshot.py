@@ -22,9 +22,7 @@ MAX_URL_TOTAL_BYTES = 50 * 1024 * 1024
 MAX_URL_RESOURCES = 50
 MAX_URL_REDIRECTS = 5
 URL_FETCH_TIMEOUT_SECONDS = 30
-_DNS_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
-    max_workers=4, thread_name_prefix="url-dns"
-)
+_DNS_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="url-dns")
 _CSS_URL = re.compile(r"url\(\s*(?:([\"'])(.*?)\1|([^)]*?))\s*\)", re.IGNORECASE)
 _CSS_IMPORT = re.compile(r"@import\s+(?:([\"'])(.*?)\1)([^;]*);", re.IGNORECASE)
 _CSS_IMPORT_URL = re.compile(
@@ -247,6 +245,7 @@ def fetch_public_html(url: str) -> bytes:
         previous_base = base_url[0]
         base_url[0] = css_url
         try:
+
             def import_replace(match: re.Match[str], target: str, suffix: str) -> str:
                 resolved = urljoin(base_url[0], target)
                 if resolved in css_stack:
@@ -268,8 +267,10 @@ def fetch_public_html(url: str) -> bytes:
 
             def url_replace(match: re.Match[str]) -> str:
                 target = (
-                    match.group(2) if match.group(1) else match.group(3) or ""
-                ).strip().strip("\"'")
+                    (match.group(2) if match.group(1) else match.group(3) or "")
+                    .strip()
+                    .strip("\"'")
+                )
                 if not target or target.lower().startswith("data:") or target.startswith("#"):
                     return match.group(0)
                 data_uri = resource_data(target, depth=depth)

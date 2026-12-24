@@ -32,11 +32,12 @@ def test_compose_web_bind_defaults_to_loopback_and_documents_opt_in():
 
 
 def test_compose_config_renders_default_and_explicit_web_bind_address():
-    if DOCKER is None:
+    docker = DOCKER
+    if docker is None:
         pytest.skip("Docker Compose CLI is unavailable")
 
     version = subprocess.run(
-        [DOCKER, "compose", "version"], capture_output=True, check=False, text=True
+        [docker, "compose", "version"], capture_output=True, check=False, text=True
     )
     if version.returncode != 0:
         pytest.skip("Docker Compose CLI is unavailable")
@@ -55,7 +56,7 @@ def test_compose_config_renders_default_and_explicit_web_bind_address():
             )
             result = subprocess.run(
                 [
-                    DOCKER,
+                    docker,
                     "compose",
                     "--env-file",
                     str(env_file),

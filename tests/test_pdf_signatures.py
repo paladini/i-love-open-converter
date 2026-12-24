@@ -15,12 +15,14 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID, ObjectIdentifier
 from fastapi.testclient import TestClient
 
-from i_love_open_converter import main as main_module
+from i_love_open_converter import http_runtime as main_module
 from i_love_open_converter import pdf_signatures, pdf_text_edit
 from i_love_open_converter.database import get_job
 from i_love_open_converter.main import create_app
 from i_love_open_converter.pdf_signatures import PdfSignatureError, _load_signer
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import require_app
 
 DOCUMENT_SIGNING_EKU = ObjectIdentifier("1.3.6.1.5.5.7.3.36")
 
@@ -69,8 +71,8 @@ def _certificate_bundle(
                 key_agreement=False,
                 key_cert_sign=False,
                 crl_sign=False,
-                encipher_only=None,
-                decipher_only=None,
+                encipher_only=False,
+                decipher_only=False,
             ),
             critical=True,
         )
@@ -216,7 +218,7 @@ def test_certificate_signature_and_verification_job_flow(settings, caplog, key_t
         assert "não foram avaliadas" in report["trust_note"]
         assert report["signatures"][0]["certificate_validity"] == "valid_at_processing_time"
         assert not (settings.jobs_dir / job_id / "input" / "1_signer.p12").exists()
-        assert job_id not in client.app.state.credential_broker._entries
+        assert job_id not in require_app(client).state.credential_broker._entries
         assert passphrase not in caplog.text
 
         second_signature = client.post(

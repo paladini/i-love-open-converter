@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from i_love_open_converter import heic_ops
-from i_love_open_converter import main as app_main
+from i_love_open_converter import http_runtime as app_main
 from i_love_open_converter.database import get_job
 from i_love_open_converter.heic_ops import (
     HeicConversionError,
@@ -26,6 +26,8 @@ from i_love_open_converter.heic_ops import (
 )
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import require_job
 
 
 def _ftyp(major: bytes = b"heic", compatible: tuple[bytes, ...] = ()) -> bytes:
@@ -179,7 +181,7 @@ def test_heic_api_queues_supported_extensions_with_jpeg_output(settings, extensi
 def test_heic_api_defaults_to_jpeg(settings):
     with TestClient(create_app(settings)) as client:
         response = _submit(client, ["photo.heic"], options={})
-        job = get_job(settings.database_path, response.json()["job_id"])
+        job = require_job(get_job(settings.database_path, response.json()["job_id"]))
 
     assert response.status_code == 202
     assert job["operation"] == "image.from_heic"
@@ -226,14 +228,15 @@ def test_heic_api_rejects_unsupported_uploads_before_creating_job(
 
 
 def test_heic_api_and_worker_return_one_jpeg_or_a_zip_for_batches(settings, monkeypatch):
-    from i_love_open_converter import worker
 
     def fake_convert(source, destination, image_format):
         assert image_format == "JPEG"
         destination.write_bytes(b"\xff\xd8\xffconverted")
         return "image/jpeg", destination.stat().st_size
 
-    monkeypatch.setattr(worker, "convert_heic_to_image", fake_convert)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.convert_heic_to_image", fake_convert
+    )
     with TestClient(create_app(settings)) as client:
         single = _submit(client, ["single.heic"])
         batch = _submit(client, ["one.heic", "two.heif"])

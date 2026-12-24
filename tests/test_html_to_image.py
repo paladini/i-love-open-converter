@@ -12,11 +12,13 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from i_love_open_converter import html_ops, pdf_ops
-from i_love_open_converter import main as main_module
+from i_love_open_converter import http_runtime as main_module
 from i_love_open_converter.database import get_job
 from i_love_open_converter.html_ops import HtmlExternalResourceError, HtmlImageBoundsError
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import require_job
 
 
 def _submit(client, files, options=None):
@@ -85,7 +87,7 @@ def test_html_to_image_captures_public_url_and_queues_requested_format(settings,
             files={"multipart-marker": ("marker.txt", b"x", "text/plain")},
         )
         assert response.status_code == 202, response.text
-        job = get_job(settings.database_path, response.json()["job_id"])
+        job = require_job(get_job(settings.database_path, response.json()["job_id"]))
         assert job["options"] == {"format": "svg"}
         assert job["artifacts"][0]["name"] == "website.html"
         assert process_one_job(settings)
@@ -204,9 +206,7 @@ def test_html_to_image_fails_without_artifact_when_external_resources_are_used(
     assert not list(settings.jobs_dir.glob("*/output/*"))
 
 
-def test_html_to_image_fails_without_artifact_when_page_bounds_are_exceeded(
-    settings, monkeypatch
-):
+def test_html_to_image_fails_without_artifact_when_page_bounds_are_exceeded(settings, monkeypatch):
     def reject_oversized_page(source, output_dir, image_format):
         raise HtmlImageBoundsError
 

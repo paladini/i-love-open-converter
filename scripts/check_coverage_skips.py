@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
 from i_love_open_converter.main import SUPPORTED_OPERATIONS  # noqa: E402
@@ -17,7 +18,7 @@ def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit("usage: check_coverage_skips.py JUNIT_XML")
 
-    matrix = runpy.run_path(str(ROOT / "tests/test_conversion_coverage.py"))
+    matrix = runpy.run_module("tests.test_conversion_coverage")
     operation_cases = matrix["OPERATION_CASES"]
 
     if set(operation_cases) != SUPPORTED_OPERATIONS:

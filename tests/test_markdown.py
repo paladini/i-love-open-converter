@@ -5,6 +5,7 @@ import pymupdf
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from i_love_open_converter import pdf_constants
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -56,7 +57,7 @@ def test_pdf_to_markdown_rejects_multiple_files(settings, pdf_bytes):
         document = pymupdf.open()
         document.new_page()
         encrypted = document.tobytes(
-            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            encryption=pdf_constants.PDF_ENCRYPT_AES_256,
             owner_pw="owner-password",
             user_pw="user-password",
         )

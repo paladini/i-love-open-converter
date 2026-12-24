@@ -55,7 +55,7 @@ def main(root: Path, source: Path, destination: Path) -> int:
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         os.chdir(root)
         restrict(root, allow_app=True, allow_tmp=False)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return 77
 
     try:

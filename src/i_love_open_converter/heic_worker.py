@@ -48,7 +48,7 @@ def inspect_dimensions(source: Path) -> tuple[int, int] | None:
         if result.returncode != 0 or info_path.stat().st_size > MAX_INFO_OUTPUT_BYTES:
             return None
         details = info_path.read_text(encoding="utf-8", errors="replace")
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return None
     finally:
         info_path.unlink(missing_ok=True)
@@ -93,7 +93,7 @@ def main(root: Path, source: Path, destination: Path) -> int:
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         os.chdir(root)
         restrict(root, allow_app=True, allow_tmp=False)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return 77
 
     source_path = Path(source.name)
@@ -138,7 +138,7 @@ def main(root: Path, source: Path, destination: Path) -> int:
         if not 0 < destination_path.stat().st_size <= MAX_HEIC_OUTPUT_BYTES:
             destination_path.unlink(missing_ok=True)
             return 2
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         destination_path.unlink(missing_ok=True)
         return 2
     return 0

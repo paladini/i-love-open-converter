@@ -304,15 +304,15 @@ jobs:
             echo
             echo "All three profiles were built for linux/amd64 and linux/arm64. Every final manifest was checked for exactly those platforms, and each moving alias matches its versioned profile by architecture digest."
             echo
-            echo "- Full: `$version-full`, `$minor-full`, `full`, plus compatibility aliases `$version`, `$minor`, and `latest`."
-            echo "- Images: `$version-images`, `$minor-images`, `images`."
-            echo "- PDF: `$version-pdf`, `$minor-pdf`, `pdf`."
+            printf -- '- Full: `%s-full`, `%s-full`, `full`, plus compatibility aliases `%s`, `%s`, and `latest`.\n' "$version" "$minor" "$version" "$minor"
+            printf -- '- Images: `%s-images`, `%s-images`, `images`.\n' "$version" "$minor"
+            printf -- '- PDF: `%s-pdf`, `%s-pdf`, `pdf`.\n' "$version" "$minor"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
             {
               echo
-              echo "Docker Hub promotion was skipped because its repository secrets are not configured. The release is not complete until this command succeeds and both architectures are verified: `./scripts/publish-container.ps1 -Version $version`."
+              printf 'Docker Hub promotion was skipped because its repository secrets are not configured. The release is not complete until this command succeeds and both architectures are verified: `./scripts/publish-container.ps1 -Version %s`.\n' "$version"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 

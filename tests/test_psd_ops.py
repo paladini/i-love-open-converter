@@ -22,6 +22,8 @@ from i_love_open_converter.psd_ops import (
 )
 from i_love_open_converter.worker import process_one_job
 
+from .type_helpers import read_pixel
+
 
 def _header(
     width: int = 8,
@@ -151,13 +153,13 @@ def test_psd_conversion_creates_one_bounded_raster_artifact(
         assert output.format == output_format
         assert output.size == (8, 6)
         rgba = output.convert("RGBA")
-        red_pixel = rgba.getpixel((0, 0))
+        red_pixel = read_pixel(rgba, (0, 0))
         assert red_pixel[0] > 240 and red_pixel[1] < 15 and red_pixel[2] < 15
         assert red_pixel[3] == 255
         if output_format in {"PNG", "WEBP"}:
-            assert rgba.getpixel((7, 0))[3] == 0
+            assert read_pixel(rgba, (7, 0))[3] == 0
         if output_format == "JPEG":
-            assert all(channel > 245 for channel in rgba.getpixel((7, 0))[:3])
+            assert all(channel > 245 for channel in read_pixel(rgba, (7, 0))[:3])
 
 
 @pytest.mark.skipif(

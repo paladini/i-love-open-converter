@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 import pymupdf
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
+from . import pdf_constants
 from .feature_runtime import (
     install_feature_exception_fallbacks,
     lazy_feature_attribute,
@@ -538,7 +539,7 @@ def redact_pages(document, options: dict[str, Any]) -> None:
     for number, rectangles in areas.items():
         page = document[number]
         annotations = list(page.annots() or [])
-        if any(annotation.type[0] == pymupdf.PDF_ANNOT_REDACT for annotation in annotations):
+        if any(annotation.type[0] == pdf_constants.PDF_ANNOT_REDACT for annotation in annotations):
             raise InvalidPdfError("PDF contains pending redactions")
         for annotation in annotations:
             if any(annotation.rect.intersects(rectangle) for rectangle in rectangles):
@@ -549,9 +550,9 @@ def redact_pages(document, options: dict[str, Any]) -> None:
         for rectangle in rectangles:
             page.add_redact_annot(rectangle, fill=(0, 0, 0), cross_out=False)
         page.apply_redactions(
-            images=pymupdf.PDF_REDACT_IMAGE_PIXELS,
-            graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
-            text=pymupdf.PDF_REDACT_TEXT_REMOVE,
+            images=pdf_constants.PDF_REDACT_IMAGE_PIXELS,
+            graphics=pdf_constants.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
+            text=pdf_constants.PDF_REDACT_TEXT_REMOVE,
         )
 
 
@@ -561,24 +562,24 @@ def list_form_fields(document) -> list[dict[str, Any]]:
     radio_groups: dict[str, list[str]] = {}
     for page_widgets in pages:
         for widget in page_widgets:
-            if widget.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
+            if widget.field_type == pdf_constants.PDF_WIDGET_TYPE_RADIOBUTTON:
                 radio_groups.setdefault(widget.field_name or "", []).append(widget.on_state())
     seen_radio_groups: set[str] = set()
     for page_number, page_widgets in enumerate(pages):
         for widget in page_widgets:
             group_name = widget.field_name or ""
-            if widget.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
+            if widget.field_type == pdf_constants.PDF_WIDGET_TYPE_RADIOBUTTON:
                 if group_name in seen_radio_groups:
                     continue
                 seen_radio_groups.add(group_name)
             field_type = {
-                pymupdf.PDF_WIDGET_TYPE_TEXT: "text",
-                pymupdf.PDF_WIDGET_TYPE_CHECKBOX: "checkbox",
-                pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON: "radio",
-                pymupdf.PDF_WIDGET_TYPE_COMBOBOX: "combo",
-                pymupdf.PDF_WIDGET_TYPE_LISTBOX: "list",
+                pdf_constants.PDF_WIDGET_TYPE_TEXT: "text",
+                pdf_constants.PDF_WIDGET_TYPE_CHECKBOX: "checkbox",
+                pdf_constants.PDF_WIDGET_TYPE_RADIOBUTTON: "radio",
+                pdf_constants.PDF_WIDGET_TYPE_COMBOBOX: "combo",
+                pdf_constants.PDF_WIDGET_TYPE_LISTBOX: "list",
             }.get(widget.field_type, "unsupported")
-            if widget.field_flags & pymupdf.PDF_FIELD_IS_READ_ONLY:
+            if widget.field_flags & pdf_constants.PDF_FIELD_IS_READ_ONLY:
                 field_type = "unsupported"
             value = widget.field_value
             if field_type == "checkbox":
@@ -596,7 +597,7 @@ def list_form_fields(document) -> list[dict[str, Any]]:
                     "value": value,
                     "multiline": bool(
                         field_type == "text"
-                        and widget.field_flags & pymupdf.PDF_TX_FIELD_IS_MULTILINE
+                        and widget.field_flags & pdf_constants.PDF_TX_FIELD_IS_MULTILINE
                     ),
                     "max_length": widget.text_maxlen if field_type == "text" else 0,
                     "choices": (
@@ -646,8 +647,12 @@ def fill_form(document, updates: list[dict[str, Any]]) -> None:
                 value = changes[widget.xref]
                 widget.field_value = (
                     widget.on_state()
-                    if widget.field_type == pymupdf.PDF_WIDGET_TYPE_CHECKBOX and value
-                    else ("Off" if widget.field_type == pymupdf.PDF_WIDGET_TYPE_CHECKBOX else value)
+                    if widget.field_type == pdf_constants.PDF_WIDGET_TYPE_CHECKBOX and value
+                    else (
+                        "Off"
+                        if widget.field_type == pdf_constants.PDF_WIDGET_TYPE_CHECKBOX
+                        else value
+                    )
                 )
                 widget.update()
 
@@ -721,11 +726,11 @@ def validate_form_fields(document, fields: Any) -> None:
 def create_form_fields(document, fields: list[dict[str, Any]]) -> None:
     validate_form_fields(document, fields)
     types = {
-        "text": pymupdf.PDF_WIDGET_TYPE_TEXT,
-        "checkbox": pymupdf.PDF_WIDGET_TYPE_CHECKBOX,
-        "radio": pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON,
-        "combo": pymupdf.PDF_WIDGET_TYPE_COMBOBOX,
-        "list": pymupdf.PDF_WIDGET_TYPE_LISTBOX,
+        "text": pdf_constants.PDF_WIDGET_TYPE_TEXT,
+        "checkbox": pdf_constants.PDF_WIDGET_TYPE_CHECKBOX,
+        "radio": pdf_constants.PDF_WIDGET_TYPE_RADIOBUTTON,
+        "combo": pdf_constants.PDF_WIDGET_TYPE_COMBOBOX,
+        "list": pdf_constants.PDF_WIDGET_TYPE_LISTBOX,
     }
     for item in fields:
         page = document[item["page"] - 1]
@@ -864,7 +869,7 @@ def inspect_pdf(path: Path, password: str | None = None) -> int:
 
 def inspect_pdf_text(path: Path) -> tuple[int, bool | None]:
     """Inspect at most the OCR page limit without returning or retaining document text."""
-    load_feature_symbols({"ocr"}, globals(), package=__package__)
+    load_feature_symbols({"ocr"}, globals(), package="i_love_open_converter")
     try:
         with pymupdf.open(path) as document:
             if (
@@ -960,7 +965,8 @@ def validate_page_ranges(value: str, page_count: int) -> list[tuple[int, int]]:
 
 def _rgb_color(value: str) -> tuple[float, float, float]:
     normalized = value.lstrip("#")
-    return tuple(int(normalized[index : index + 2], 16) / 255 for index in (0, 2, 4))  # type: ignore[return-value]
+    red, green, blue = (int(normalized[index : index + 2], 16) / 255 for index in (0, 2, 4))
+    return red, green, blue
 
 
 def _anchor_rect(
@@ -1213,23 +1219,23 @@ def process_pdf(
 ) -> tuple[list[Path], str]:
     """Run one document conversion; returned paths are ready-to-download artifacts."""
     if operation == "html.to_pdf":
-        load_feature_symbols({"html"}, globals(), package=__package__)
+        load_feature_symbols({"html"}, globals(), package="i_love_open_converter")
         if len(sources) != 1:
             raise HtmlConversionError
         source, _ = sources[0]
         return [convert_html(source, output_dir)], "application/pdf"
     if operation == "html.to_image":
-        load_feature_symbols({"html"}, globals(), package=__package__)
+        load_feature_symbols({"html"}, globals(), package="i_love_open_converter")
         if len(sources) != 1:
             raise HtmlConversionError
         source, _ = sources[0]
-        return [convert_html_to_images(source, output_dir, options.get("format"))], (
+        return [convert_html_to_images(source, output_dir, str(options.get("format", "jpg")))], (
             "application/zip"
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     if operation == "pdf.sign_certificate":
-        load_feature_symbols({"signatures"}, globals(), package=__package__)
+        load_feature_symbols({"signatures"}, globals(), package="i_love_open_converter")
         if len(sources) != 2:
             raise PdfSignatureError("invalid_signature_inputs")
         try:
@@ -1248,7 +1254,7 @@ def process_pdf(
         )
         return [destination], "application/pdf"
     if operation == "pdf.verify_signature":
-        load_feature_symbols({"signatures"}, globals(), package=__package__)
+        load_feature_symbols({"signatures"}, globals(), package="i_love_open_converter")
         if len(sources) != 1:
             raise PdfSignatureError("invalid_signature_inputs")
         try:
@@ -1264,7 +1270,7 @@ def process_pdf(
         source = sources[0][0]
         ocr_source = None
         if options.get("ocr"):
-            load_feature_symbols({"ocr"}, globals(), package=__package__)
+            load_feature_symbols({"ocr"}, globals(), package="i_love_open_converter")
             ocr_source = output_dir / "ocr-input.pdf"
             make_searchable_pdf(source, ocr_source, options["language"])
             source = ocr_source
@@ -1276,13 +1282,13 @@ def process_pdf(
                 ocr_source.unlink(missing_ok=True)
         return [destination], "text/plain; charset=utf-8"
     if operation == "pdf.translate":
-        load_feature_symbols({"translation"}, globals(), package=__package__)
+        load_feature_symbols({"translation"}, globals(), package="i_love_open_converter")
         if len(sources) != 1:
             raise InvalidPdfError
         source = sources[0][0]
         ocr_source = None
         if options.get("ocr"):
-            load_feature_symbols({"ocr"}, globals(), package=__package__)
+            load_feature_symbols({"ocr"}, globals(), package="i_love_open_converter")
             ocr_source = output_dir / "ocr-input.pdf"
             make_searchable_pdf(source, ocr_source, options["language"])
             source = ocr_source
@@ -1298,7 +1304,7 @@ def process_pdf(
                 ocr_source.unlink(missing_ok=True)
         return [destination], "application/pdf"
     if operation == "pdf.pdfa":
-        load_feature_symbols({"archive"}, globals(), package=__package__)
+        load_feature_symbols({"archive"}, globals(), package="i_love_open_converter")
         if len(sources) != 1:
             raise InvalidPdfError
         destination = output_dir / "archival.pdf"
@@ -1337,7 +1343,7 @@ def process_pdf(
             if operation == "pdf.protect":
                 document.save(
                     destination,
-                    encryption=pymupdf.PDF_ENCRYPT_AES_256,
+                    encryption=pdf_constants.PDF_ENCRYPT_AES_256,
                     owner_pw=secret,
                     user_pw=secret,
                     garbage=3,
@@ -1345,7 +1351,7 @@ def process_pdf(
                 )
             else:
                 document.save(
-                    destination, encryption=pymupdf.PDF_ENCRYPT_NONE, garbage=3, deflate=True
+                    destination, encryption=pdf_constants.PDF_ENCRYPT_NONE, garbage=3, deflate=True
                 )
         finally:
             document.close()
@@ -1363,7 +1369,7 @@ def process_pdf(
             document.close()
         return [destination], "application/pdf"
     if operation == "pdf.edit_text":
-        load_feature_symbols({"text_edit"}, globals(), package=__package__)
+        load_feature_symbols({"text_edit"}, globals(), package="i_love_open_converter")
         if len(sources) != 1:
             raise PdfTextEditError("invalid_options")
         source, _ = sources[0]
@@ -1755,7 +1761,7 @@ def process_pdf(
             return [destination, *assets], "text/markdown"
 
         if operation == "pdf.ocr":
-            load_feature_symbols({"ocr"}, globals(), package=__package__)
+            load_feature_symbols({"ocr"}, globals(), package="i_love_open_converter")
             destination = output_dir / "searchable.pdf"
             make_searchable_pdf(source, destination, options["language"])
             return [destination], "application/pdf"
@@ -1921,4 +1927,4 @@ def process_pdf(
 
 
 def __getattr__(name: str) -> object:
-    return lazy_feature_attribute(name, package=__package__)
+    return lazy_feature_attribute(name, package="i_love_open_converter")

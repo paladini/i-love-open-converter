@@ -80,15 +80,20 @@ def validate_image_crop_options(options: dict[str, Any]) -> dict[str, int]:
         raw = options.get(name)
         minimum = 0 if name in {"left", "top"} else 1
         maximum = 9_999 if name in {"left", "top"} else 10_000
-        if isinstance(raw, bool) or not str(raw).isdigit() or not minimum <= int(raw) <= maximum:
+        if (
+            not isinstance(raw, (str, int))
+            or isinstance(raw, bool)
+            or not str(raw).isdigit()
+            or not minimum <= int(raw) <= maximum
+        ):
             raise InvalidImageOptionsError
         values[name] = int(raw)
     return values
 
 
 def _editor_offset(
-    canvas_size: tuple[int, int], element_size: tuple[int, int], position: str
-) -> tuple[int, int]:
+    canvas_size: tuple[int, int], element_size: tuple[float, float], position: str
+) -> tuple[float, float]:
     width, height = canvas_size
     element_width, element_height = element_size
     inset = max(4, round(min(width, height) * 0.02))
@@ -112,8 +117,8 @@ def _editor_offset(
 
 
 def _watermark_offset(
-    canvas_size: tuple[int, int], mark_size: tuple[int, int], position: str
-) -> tuple[int, int]:
+    canvas_size: tuple[int, int], mark_size: tuple[float, float], position: str
+) -> tuple[float, float]:
     return _editor_offset(canvas_size, mark_size, position)
 
 
@@ -189,10 +194,12 @@ def _apply_editor_frame(image: Image.Image, options: dict[str, Any]) -> None:
             )
 
 
-def _sticker_points(kind: str, x: int, y: int, side: int) -> tuple[str, list[tuple[int, int]]]:
+def _sticker_points(
+    kind: str, x: float, y: float, side: int
+) -> tuple[str, list[tuple[float, float]]]:
     half = side // 2
     if kind == "heart":
-        points = [
+        points: list[tuple[float, float]] = [
             (half, side),
             (side * 0.04, side * 0.42),
             (side * 0.08, side * 0.20),
@@ -295,8 +302,8 @@ def _apply_editor(image: Image.Image, options: dict[str, Any]) -> Image.Image:
 
 
 def _watermark_offset_or_coords(
-    canvas_size: tuple[int, int], mark_size: tuple[int, int], options: dict[str, Any]
-) -> tuple[int, int]:
+    canvas_size: tuple[int, int], mark_size: tuple[float, float], options: dict[str, Any]
+) -> tuple[float, float]:
     if "x" in options and "y" in options:
         cx = float(options["x"]) * canvas_size[0]
         cy = float(options["y"]) * canvas_size[1]
@@ -366,7 +373,7 @@ def _apply_image_watermark(
         mark.putalpha(adjusted_alpha)
         adjusted_alpha.close()
         x, y = _watermark_offset_or_coords(base.size, mark.size, options)
-        base.alpha_composite(mark, (x, y))
+        base.alpha_composite(mark, (int(x), int(y)))
         return base
     except Exception:
         base.close()
@@ -564,8 +571,9 @@ def _face_cascades():
     with _FACE_CASCADES_LOCK:
         if _FACE_CASCADES is None:
             import cv2
+            from cv2 import data
 
-            data_dir = Path(cv2.data.haarcascades)
+            data_dir = Path(data.haarcascades)
             frontal = cv2.CascadeClassifier(str(data_dir / "haarcascade_frontalface_default.xml"))
             profile = cv2.CascadeClassifier(str(data_dir / "haarcascade_profileface.xml"))
             if frontal.empty() or profile.empty():
@@ -667,8 +675,9 @@ def _plate_cascades():
     with _PLATE_CASCADES_LOCK:
         if _PLATE_CASCADES is None:
             import cv2
+            from cv2 import data
 
-            data_dir = Path(cv2.data.haarcascades)
+            data_dir = Path(data.haarcascades)
             cascades = tuple(
                 cv2.CascadeClassifier(str(data_dir / filename))
                 for filename in (
@@ -828,7 +837,7 @@ def _draw_meme_captions(image: Image.Image, options: dict[str, Any]) -> None:
         block_height = line_height * len(lines)
         y = inset if position == "top" else max(inset, image.height - inset - block_height)
         for line in lines:
-            stroke_width = max(2, chosen_font.size // 14)
+            stroke_width = max(2, int(getattr(chosen_font, "size", base_font_size)) // 14)
             bounds = draw.textbbox((0, 0), line, font=chosen_font, stroke_width=stroke_width)
             text_width = bounds[2] - bounds[0]
             x = (image.width - text_width - 1) // 2 - bounds[0]
@@ -852,7 +861,7 @@ def _fit_meme_caption(
     max_width: int,
     max_height: int,
     base_font_size: int,
-) -> tuple[ImageFont.ImageFont, list[str], int]:
+) -> tuple[ImageFont.ImageFont | ImageFont.FreeTypeFont, list[str], int]:
     font_size = base_font_size
     font = ImageFont.load_default(size=font_size)
     lines = _wrap_caption(draw, caption, font, max_width)
@@ -874,7 +883,10 @@ def _fit_meme_caption(
 
 
 def _wrap_caption(
-    draw: ImageDraw.ImageDraw, caption: str, font: ImageFont.ImageFont, max_width: int
+    draw: ImageDraw.ImageDraw,
+    caption: str,
+    font: ImageFont.ImageFont | ImageFont.FreeTypeFont,
+    max_width: int,
 ) -> list[str]:
     words = caption.split()
     lines: list[str] = []

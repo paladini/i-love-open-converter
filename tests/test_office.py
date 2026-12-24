@@ -27,13 +27,15 @@ def test_office_job_and_download(settings, monkeypatch, family, ext):
         pdf.close()
         return destination
 
-    monkeypatch.setattr("i_love_open_converter.worker.convert_office", fake_convert)
+    monkeypatch.setattr("i_love_open_converter.conversion_dispatch.convert_office", fake_convert)
     with TestClient(create_app(settings)) as client:
         assert client.get(f"/tools/office-to-pdf/{family}").status_code == 200
         response = client.post(
-            "/api/jobs", data={"operation": f"office.{family}_to_pdf"},
-            files={"files": (f"sample.{ext}", BytesIO(b"office input"),
-                             "application/octet-stream")},
+            "/api/jobs",
+            data={"operation": f"office.{family}_to_pdf"},
+            files={
+                "files": (f"sample.{ext}", BytesIO(b"office input"), "application/octet-stream")
+            },
         )
         assert response.status_code == 202
         assert process_one_job(settings)
@@ -48,7 +50,8 @@ def test_office_isolation_fails_closed(settings, monkeypatch):
     monkeypatch.setattr(office_ops, "office_isolated", lambda: False)
     with TestClient(create_app(settings)) as client:
         response = client.post(
-            "/api/jobs", data={"operation": "office.word_to_pdf"},
+            "/api/jobs",
+            data={"operation": "office.word_to_pdf"},
             files={"files": ("sample.docx", b"input", "application/octet-stream")},
         )
         assert response.status_code == 202
@@ -62,12 +65,14 @@ def test_office_isolation_fails_closed(settings, monkeypatch):
 def test_office_rejects_wrong_extension_and_multiple_files(settings):
     with TestClient(create_app(settings)) as client:
         invalid = client.post(
-            "/api/jobs", data={"operation": "office.word_to_pdf"},
+            "/api/jobs",
+            data={"operation": "office.word_to_pdf"},
             files={"files": ("sample.xlsx", b"input", "application/octet-stream")},
         )
         assert invalid.status_code == 415
         multiple = client.post(
-            "/api/jobs", data={"operation": "office.word_to_pdf"},
+            "/api/jobs",
+            data={"operation": "office.word_to_pdf"},
             files=[("files", ("a.docx", b"a")), ("files", ("b.docx", b"b"))],
         )
         assert multiple.status_code == 422
@@ -116,6 +121,7 @@ def test_office_timeout_kills_the_process_group(tmp_path, monkeypatch):
         def wait(self, timeout=None):
             self.calls += 1
             if self.calls == 1:
+                assert timeout is not None
                 raise subprocess.TimeoutExpired("soffice", timeout)
 
     monkeypatch.setattr(office_ops, "office_isolated", lambda: True)

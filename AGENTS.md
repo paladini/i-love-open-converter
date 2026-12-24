@@ -1,5 +1,12 @@
 # Repository Agent Instructions
 
+## Python backend
+
+- Keep the backend a modular monolith. `main.py` wires the app; `api/` owns HTTP routes, upload validation and storage. `api/jobs.py` exposes jobs and `database.py` persists them. `worker.py` owns the job lifecycle; `conversion_dispatch.py` selects converters. Format modules own conversion logic and must not import `api/`, `main.py`, or `worker.py`.
+- Prefer direct functions and concrete types. Keep shared job and artifact shapes in `job_types.py`; validate operation options at the HTTP boundary. Avoid new layers without a current caller.
+- For an operation change, update supported operations, upload validation and dispatch as needed. Add operation-level and job flow tests, including rejection and isolation behavior where relevant. See `.specs/codebase/` and ADR 0002.
+- Run `uv sync --all-groups --locked`, `uv run ruff check .`, `uv run ruff format --check src tests`, `uv run ty check src tests`, and `uv run pytest -q -rs`.
+
 ## Release & Container Publishing Policy
 
 Every new version release **must** be published to **both GitHub (GitHub Release + GHCR) and Docker Hub** (`docker.io/paladini/i-love-open-converter`) with multi-architecture (`linux/amd64` and `linux/arm64`) manifests for all canonical profiles:

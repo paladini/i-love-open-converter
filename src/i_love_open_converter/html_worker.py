@@ -21,7 +21,7 @@ def main(root: Path, source: Path, destination: Path, output_format: str = "pdf"
         resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
         resource.setrlimit(resource.RLIMIT_FSIZE, (256 * 1024**2, 256 * 1024**2))
         restrict(root, allow_app=True)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return 77
 
     import pymupdf

@@ -69,7 +69,7 @@ def main(root: Path, source: Path, destination: Path, image_format: str) -> int:
         resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_OUTPUT_BYTES, MAX_OUTPUT_BYTES))
         restrict(root, allow_app=True)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return 77
 
     from PIL import Image
@@ -112,7 +112,7 @@ def main(root: Path, source: Path, destination: Path, image_format: str) -> int:
             destination.unlink(missing_ok=True)
             return 2
         return 0
-    except (OSError, ValueError, RuntimeError, MemoryError):
+    except OSError, ValueError, RuntimeError, MemoryError:
         destination.unlink(missing_ok=True)
         return 2
 

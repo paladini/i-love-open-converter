@@ -10,7 +10,7 @@ import pymupdf
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter import excel_worker, pdf_ops
+from i_love_open_converter import excel_worker, pdf_constants, pdf_ops
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -150,7 +150,7 @@ def test_pdf_to_excel_rejects_invalid_multiple_and_encrypted_pdfs(settings, pdf_
         pdf = pymupdf.open()
         pdf.new_page()
         encrypted = pdf.tobytes(
-            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            encryption=pdf_constants.PDF_ENCRYPT_AES_256,
             owner_pw="owner-password",
             user_pw="user-password",
         )
