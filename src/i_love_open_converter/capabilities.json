@@ -539,6 +539,7 @@
     "brand/android-chrome-512.png",
     "brand/mark.png",
     "js/app.js",
+    "js/result-retention.js",
     "js/tool-chaining.js",
     "js/worker-status.js"
   ],
@@ -1789,6 +1790,7 @@
       "brand/android-chrome-512.png",
       "brand/mark.png",
       "js/app.js",
+      "js/result-retention.js",
       "js/tool-chaining.js",
       "js/worker-status.js"
     ],

@@ -65,6 +65,11 @@ def initialize(database_path: Path) -> None:
             );
             CREATE INDEX IF NOT EXISTS ix_job_artifacts_job ON job_artifacts(job_id, role);
 
+            CREATE TABLE IF NOT EXISTS deletion_keys (
+                job_id TEXT PRIMARY KEY REFERENCES conversion_jobs(id) ON DELETE CASCADE,
+                digest BLOB NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS worker_heartbeat (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 updated_at TEXT NOT NULL
@@ -113,6 +118,7 @@ def create_job(
     options: dict[str, Any],
     retention_hours: int,
     artifacts: list[dict[str, Any]],
+    deletion_digest: bytes | None = None,
 ) -> None:
     now = utc_now()
     created = _timestamp(now)
@@ -126,6 +132,11 @@ def create_job(
                    VALUES (?, ?, 'queued', ?, ?, ?, ?)""",
                 (job_id, operation, json.dumps(options), created, created, expires),
             )
+            if deletion_digest is not None:
+                connection.execute(
+                    "INSERT INTO deletion_keys (job_id, digest) VALUES (?, ?)",
+                    (job_id, deletion_digest),
+                )
             connection.executemany(
                 """INSERT INTO job_artifacts
                    (job_id, role, name, relative_path, content_type, size_bytes)
@@ -296,3 +307,27 @@ def delete_expired_jobs(database_path: Path, job_ids: list[str]) -> int:
         )
         connection.commit()
     return cursor.rowcount
+
+
+def get_visible_job(database_path: Path, job_id: str) -> JobRecord | None:
+    job = get_job(database_path, job_id)
+    if (
+        job
+        and job["state"] in {"succeeded", "failed"}
+        and job["expires_at"] <= _timestamp(utc_now())
+    ):
+        return None
+    return job
+
+
+def revoke_result(database_path: Path, job_id: str, digest: bytes) -> bool:
+    """Commit revocation before touching files so cleanup can retry after a crash."""
+    now = _timestamp(utc_now())
+    with closing(connect(database_path)) as connection:
+        cursor = connection.execute(
+            """UPDATE conversion_jobs SET expires_at = ?
+               WHERE id = ? AND state IN ('succeeded', 'failed') AND expires_at > ?
+               AND EXISTS (SELECT 1 FROM deletion_keys WHERE job_id = ? AND digest = ?)""",
+            (now, job_id, now, job_id, digest),
+        )
+        return cursor.rowcount == 1
