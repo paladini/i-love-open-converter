@@ -24,7 +24,7 @@ Defina `IMAGE_TAG=local-essentials` no arquivo `.env`, execute
 `docker compose up -d --pull never` e acesse http://127.0.0.1:8080.
 Mantenha o acesso local padrão. Para trocar uma instalação existente, siga
 as instruções de migração abaixo. Este perfil não instala um firewall no
-serviço web. Ele exclui digitalização de imagens para PDF, captura de HTML
+serviço web. Ele exclui toda conversão de imagens para PDF (inclusive JPG e digitalizações), captura de HTML
 e URLs, remoção de fundo, formulários, OCR, resumos e tradução.
 
 Por compatibilidade, selecionar `pdf-core` explicitamente no perfil `custom`

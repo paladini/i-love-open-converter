@@ -16,7 +16,7 @@ outputs on synthetic inputs. Avoid promises of parity or affiliation.
 | --- | --- | --- |
 | Merge, split, reorder or compress PDFs | Included | Check page count, fidelity, selectable text and size |
 | Compress, crop, resize and convert photos | Included | Check orientation, transparency, dimensions and batch filenames |
-| Scan images to PDF | Omitted | Verify minimal custom dependencies in [#149](https://github.com/paladini/i-love-open-converter/issues/149) |
+| Convert JPG or other images to PDF, including scans | Omitted | Verify minimal custom dependencies in [#149](https://github.com/paladini/i-love-open-converter/issues/149) |
 | Office conversion, OCR, summaries and translation | Omitted | PDF and full include trained models |
 | Background removal and automatic face blur | Omitted | Images and full include trained models or classifiers |
 | Convert a public web address | Omitted | URL capture on supported builds makes outbound requests |
