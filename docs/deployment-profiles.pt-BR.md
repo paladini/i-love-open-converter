@@ -11,10 +11,30 @@ de imagem. O Compose lê um único valor de `IMAGE_TAG` para os dois serviços.
 Cada imagem inclui seu próprio manifesto de capacidades, e o catálogo e a API
 aceitam somente as operações incluídas nela.
 
+## Compile o Essentials localmente
+
+Para converter arquivos sem modelos de IA, use o Docker com contêineres Linux.
+A compilação baixa dependências. Execute na raiz de uma cópia nova do projeto
+
+```sh
+docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials .
+```
+
+Defina `IMAGE_TAG=local-essentials` no arquivo `.env`, execute
+`docker compose up -d --pull never` e acesse http://127.0.0.1:8080.
+Mantenha o acesso local padrão. Para trocar uma instalação existente, siga
+as instruções de migração abaixo. Este perfil não instala um firewall no
+serviço web. Ele exclui digitalização de imagens para PDF, captura de HTML
+e URLs, remoção de fundo, formulários, OCR, resumos e tradução.
+
+Por compatibilidade, selecionar `pdf-core` explicitamente no perfil `custom`
+também ativa `pdf-forms` e instala OCR. O Essentials usa o núcleo sem formulários.
+
 ## Escolha um perfil
 
 | Perfil | O que inclui | Modelos e dados de idioma |
 | --- | --- | --- |
+| `essentials` | Compilação local para comprimir imagens, juntar e dividir PDFs. | Sem modelos ou dados de OCR. |
 | `full` | Todas as operações implementadas atualmente para imagens, PDF, Office e HTML. É o perfil de compatibilidade e continua sendo o destino da tag `latest`. | Remoção de fundo, resumos de PDF, tradução entre inglês e português brasileiro e os dados de idioma necessários para o OCR incluído. |
 | `images` | O conjunto completo de ferramentas de imagem, incluindo digitalização de imagens para PDF. A conversão de SVG inclui as dependências de renderização HTML; isso não habilita as operações separadas de HTML para PDF ou imagens. | O modelo U-2-Net usado na remoção de fundo. |
 | `pdf` | Fluxos de trabalho com PDF e documentos, incluindo digitalização de imagens para PDF, conversão de Office para PDF e renderização de HTML. Inclui as dependências para OCR, resumos, tradução, PDF/A e assinaturas com certificado. | Dados de OCR em inglês e português, o modelo FLAN-T5 para resumos e os dois modelos de tradução Argos. |
@@ -124,6 +144,7 @@ image-svg
 image-to-pdf
 office-import
 pdf-core
+pdf-forms
 pdf-markdown
 pdf-ocr
 pdf-office-export
