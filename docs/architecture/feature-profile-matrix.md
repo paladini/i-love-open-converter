@@ -26,6 +26,7 @@ The core web, API, queue, and worker runtime is common to all profiles.
 | --- | --- | --- |
 | `full` | All packs in the manifest, including the shared `document-runtime` pack. | None; all dependencies are already selected. |
 | `images` | All packs with `product: images`, including `image-to-pdf`. | `document-runtime` and `html-render`; SVG needs the HTML rendering runtime, but the HTML operations are not enabled by that dependency alone. |
+| `essentials` | Local build of `image-raster` and `pdf-core`. | `document-runtime` only. |
 | `pdf` | All packs with `product: pdf`, plus `image-to-pdf` for the cross-product scan workflow. | `document-runtime`. Other required PDF packs, including `pdf-core` and `pdf-ocr`, are selected as PDF product packs. |
 | `custom` | The explicitly named operation packs. | The transitive dependency closure from `requires`; dependency packs do not expose their own operations unless explicitly selected. |
 
@@ -50,7 +51,8 @@ a second capability contract.
 | `image-psd` | images | PSD conversion. | `image-raster` | `psd-tools[composite]` and `olefile`. |
 | `image-svg` | images | Static SVG conversion. | `document-runtime`, `html-render` | SVG validation and the shared isolated HTML renderer with its native libraries and fonts. This dependency does not enable HTML-to-PDF or HTML-to-image operations in `images`. |
 | `image-to-pdf` | images | Image scan, crop, and page-layout workflows that produce PDF. | `document-runtime` | Shared document runtime and operation-specific browser assets. Selected by both canonical product profiles. |
-| `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, forms, repair, and compare. | `document-runtime`, `pdf-ocr` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
+| `pdf-forms` | pdf | Fill forms and suggest fields. | `pdf-core`, `pdf-ocr` | OCR supports suggestions on scanned pages. |
+| `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, repair, and compare. | `document-runtime` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
 | `pdf-markdown` | pdf | Export PDF text, tables, headings, and embedded images to Markdown. | `document-runtime`, `pdf-ocr` | pymupdf4llm and pypdf plus shared PyMuPDF, Pillow, and NumPy. The optional OCR setting uses the `pdf-ocr` dependency. |
 | `pdf-office-export` | pdf | PDF to Word, PowerPoint, and Excel. | `document-runtime`, `pdf-core`, `pdf-ocr` | pdf2docx, python-pptx, and xlsxwriter. OCR remains an optional path for supported scanned inputs. |
 | `office-import` | pdf | Word, PowerPoint, and Excel to PDF. | `document-runtime` | `olefile` validates legacy `.doc`, `.ppt`, and `.xls` inputs; LibreOffice Writer, Calc, and Impress plus headless Java perform conversion. |
@@ -78,7 +80,8 @@ does not directly enable operations.
 | `image-raw` | `image.from_raw` |
 | `image-psd` | `image.from_psd` |
 | `image-svg` | `image.from_svg` |
-| `pdf-core` | `pdf.merge`, `pdf.split`, `pdf.rotate`, `pdf.compress`, `pdf.to_image`, `pdf.extract_images`, `pdf.watermark`, `pdf.page_numbers`, `pdf.organize`, `pdf.crop`, `pdf.edit`, `pdf.sign`, `pdf.protect`, `pdf.unlock`, `pdf.redact`, `pdf.forms`, `pdf.repair`, `pdf.compare` |
+| `pdf-core` | `pdf.merge`, `pdf.split`, `pdf.rotate`, `pdf.compress`, `pdf.to_image`, `pdf.extract_images`, `pdf.watermark`, `pdf.page_numbers`, `pdf.organize`, `pdf.crop`, `pdf.edit`, `pdf.sign`, `pdf.protect`, `pdf.unlock`, `pdf.redact`, `pdf.repair`, `pdf.compare` |
+| `pdf-forms` | `pdf.forms` |
 | `pdf-markdown` | `pdf.to_markdown` |
 | `pdf-office-export` | `pdf.to_word`, `pdf.to_powerpoint`, `pdf.to_excel` |
 | `office-import` | `office.word_to_pdf`, `office.powerpoint_to_pdf`, `office.excel_to_pdf` |

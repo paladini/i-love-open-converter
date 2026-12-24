@@ -30,6 +30,12 @@ def require_model_directory(path: Path, expected_file: str | None = None) -> Non
 
 
 def validate_profile(manifest) -> None:
+    if manifest.profile == "essentials":
+        for module in ("onnxruntime", "rembg", "ctranslate2", "ocrmypdf", "cv2"):
+            if importlib.util.find_spec(module) is not None:
+                raise RuntimeError(f"Unexpected module in essentials: {module}")
+        if shutil.which("tesseract"):
+            raise RuntimeError("Unexpected OCR engine in essentials.")
     if WORKER_MANIFEST.profile != manifest.profile:
         raise RuntimeError("The web and worker loaded different capability profiles.")
     if WORKER_MANIFEST.selected_packs != manifest.selected_packs:

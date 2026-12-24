@@ -14,7 +14,7 @@ PLATFORMS = {
     "linux/amd64": "amd64",
     "linux/arm64": "arm64",
 }
-PROFILES = ("full", "images", "pdf")
+PROFILES = ("full", "images", "pdf", "essentials")
 BASELINE_VERSION = "1.6.2"
 # Published full-image compressed OCI payload from v1.6.2. The baseline is
 # architecture-specific and intentionally does not imply a profile baseline.
