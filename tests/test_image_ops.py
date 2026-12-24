@@ -44,6 +44,28 @@ def test_convert_image_writes_requested_format_and_size(tmp_path):
         assert converted.size == (11, 7)
 
 
+@pytest.mark.parametrize("orientation", [1, 6])
+def test_convert_jpeg_keeps_profile_and_applies_orientation_once(tmp_path, orientation):
+    source = tmp_path / "photo.jpg"
+    destination = tmp_path / "converted.jpg"
+    image = Image.new("RGB", (32, 16), "red")
+    image.paste("blue", (16, 0, 32, 16))
+    exif = Image.Exif()
+    exif[274] = orientation
+    image.save(source, exif=exif, icc_profile=b"test-profile")
+    original = source.read_bytes()
+
+    convert_image(source, destination, "JPEG")
+
+    assert source.read_bytes() == original
+    with Image.open(destination) as result:
+        assert result.info["icc_profile"] == b"test-profile"
+        assert result.getexif().get(274, 1) == 1
+        assert result.size == ((16, 32) if orientation == 6 else (32, 16))
+        assert read_pixel(result, (8, 8))[0] > 240
+        assert read_pixel(result, (8, 24) if orientation == 6 else (24, 8))[2] > 240
+
+
 def test_convert_image_flattens_transparency_to_white_for_jpeg(tmp_path):
     source = tmp_path / "transparent.png"
     destination = tmp_path / "opaque.jpg"
