@@ -511,7 +511,9 @@
     {
       "id": "image-to-pdf",
       "product": "images",
-      "python_packages": [],
+      "python_packages": [
+        "opencv-python-headless"
+      ],
       "system_packages": [],
       "apt_packages": [],
       "executables": [],
