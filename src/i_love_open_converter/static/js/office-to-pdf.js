@@ -1,7 +1,7 @@
 const form = document.querySelector('#office-form'), file = document.querySelector('#office-file');
 const submit = document.querySelector('#office-submit'), message = document.querySelector('#office-message');
 const download = document.querySelector('#office-download'), language = document.querySelector('#language');
-let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
+let lang = window.ConverterLanguage.read();
 let statusKey = null;
 const words = {
   'pt-BR': {queued:'Na fila…', working:'Convertendo…', done:'Seu PDF está pronto.', failed:'Não foi possível converter o documento. Confira se ele é válido e não está protegido por senha.', unavailable:'Conversor indisponível. Confira o LibreOffice, o isolamento de rede e o suporte ao Landlock no worker.'},
@@ -13,7 +13,7 @@ function translate() {
   document.querySelectorAll('[data-pt][data-en]').forEach(el => { el.textContent = lang === 'en' ? el.dataset.en : el.dataset.pt; });
   setStatus(statusKey);
 }
-language.addEventListener('change', () => { lang = language.value; localStorage.setItem('i-love-open-converter-language',lang); translate(); });
+language.addEventListener('change', () => { lang = language.value; window.ConverterLanguage.save(lang); translate(); });
 file.addEventListener('change', () => { document.querySelector('#office-filename').textContent = file.files[0]?.name || ''; submit.disabled = !file.files.length; download.hidden = true; setStatus(null); });
 form.addEventListener('submit', async event => {
   event.preventDefault(); if (!file.files.length || submit.disabled) return;

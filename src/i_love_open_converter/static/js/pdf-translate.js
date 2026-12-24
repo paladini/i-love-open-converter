@@ -9,7 +9,7 @@ const submit = document.querySelector('#submit');
 const message = document.querySelector('#message');
 const download = document.querySelector('#download');
 const filename = document.querySelector('#filename');
-let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
+let lang = window.ConverterLanguage.read();
 let statusKey = null;
 
 const words = {
@@ -71,7 +71,7 @@ function translate() {
 
 language.addEventListener('change', () => {
   lang = language.value;
-  localStorage.setItem('i-love-open-converter-language', lang);
+  window.ConverterLanguage.save(lang);
   translate();
 });
 
