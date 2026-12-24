@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>I Love Open Converter · $title</title>
+  <meta name="description" content="$intro">
+  <meta property="og:title" content="I Love Open Converter · $title">
+  <meta property="og:description" content="$intro">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://paladini.io/i-love-open-converter/campaign-open-graph-en.png">
+  <meta property="og:image:alt" content="$banner">
+  <link rel="canonical" href="https://paladini.io/i-love-open-converter/$page">
+  <link rel="alternate" hreflang="en" href="index.html">
+  <link rel="alternate" hreflang="pt-BR" href="pt-br.html">
+  <link rel="icon" href="mark.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">$skip</a>
+  <header class="wrap">
+    <a class="brand" href="#main"><img src="mark.png" width="56" alt="">I Love Open<br>Converter</a>
+    <nav>
+      <a href="#install">$install</a>
+      <a href="#privacy">$privacy</a>
+      <a href="https://github.com/paladini/i-love-open-converter">GitHub ↗</a>
+      <a class="lang" href="$alternate" lang="$other" hreflang="$other">$language</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="headline">
+      <div class="intro">
+        <p class="kicker">$eyebrow</p>
+        <h1 id="headline"><span>$line1</span><br><span>$line2</span><br>$line3</h1>
+        <p class="lede">$intro</p>
+        <div class="actions">
+          <a class="primary" href="#install">$get <span aria-hidden="true">↓</span></a>
+          <a href="#profiles">$profiles</a>
+        </div>
+        <p class="small">$requires</p>
+      </div>
+      <fieldset class="gallery">
+        <legend class="sr">$gallery</legend>
+        <label><input name="example" type="radio" checked><span>$images</span></label>
+        <label><input name="example" type="radio"><span>PDF</span></label>
+        <label><input name="example" type="radio"><span>$catalog</span></label>
+        <figure>
+          <a class="shot photo" href="image-compress-result.jpg"><img src="image-compress-result.jpg" alt="$imageAlt"></a>
+          <figcaption>$imageCaption <a href="image-compress-result.jpg">$view ↗</a></figcaption>
+        </figure>
+        <figure>
+          <a class="shot pdf" href="pdf-page-numbers-result.jpg"><img src="pdf-page-numbers-result.jpg" alt="$pdfAlt"></a>
+          <figcaption>$pdfCaption <a href="pdf-page-numbers-result.jpg">$view ↗</a></figcaption>
+        </figure>
+        <figure>
+          <a class="shot home" href="home.jpg"><img src="home.jpg" alt="$homeAlt"></a>
+          <figcaption>$homeCaption <a href="home.jpg">$view ↗</a></figcaption>
+        </figure>
+      </fieldset>
+    </section>
+    <section class="setup" id="install" aria-labelledby="setup-title">
+      <div class="wrap split">
+        <div>
+          <p class="kicker">$install</p>
+          <h2 id="setup-title">$start</h2>
+          <p>$default</p>
+          <a class="primary" href="https://github.com/paladini/i-love-open-converter/archive/$archive.zip">$download <span aria-hidden="true">↓</span></a>
+          <p class="small">Windows · macOS · Linux · $version</p>
+        </div>
+        <div>
+          <details open>
+            <summary>Windows</summary>
+            <ol>
+              <li>$desktop</li>
+              <li>$extract</li>
+              <li>$open <code>Start.cmd</code>. $browser</li>
+              <li>$stop <code>Stop.cmd</code>. $keep</li>
+            </ol>
+          </details>
+          <details>
+            <summary>Docker Compose</summary>
+            <p>$cli</p>
+            <pre><code>cp $env_file .env &amp;&amp;
+mkdir -p data &amp;&amp;
+docker compose up -d</code></pre>
+            <p>$visit <code>http://127.0.0.1:8080</code></p>
+            <a href="https://github.com/paladini/i-love-open-converter/blob/$ref/$readme">$guide ↗</a>
+          </details>
+          <details open id="profiles">
+            <summary>$profiles</summary>
+            <p>$packs</p>
+            <p>$essential</p>
+            <a href="https://github.com/paladini/i-love-open-converter/blob/$guide_ref/docs/$profileDoc">$compare ↗</a>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="wrap split privacy" id="privacy" aria-labelledby="privacy-title">
+      <div>
+        <p class="kicker">$privacy</p>
+        <h2 id="privacy-title">$where</h2>
+      </div>
+      <div>
+        <p>$local</p>
+        <p>$retention</p>
+        <p>$network</p>
+        <a href="https://github.com/paladini/i-love-open-converter/blob/main/SECURITY.md">$security ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>I Love Open Converter · <a href="https://github.com/paladini/i-love-open-converter/blob/main/LICENSE">AGPL-3.0</a></span>
+    <a href="https://github.com/paladini/i-love-open-converter/releases">$releases ↗</a>
+    <a href="https://github.com/paladini/i-love-open-converter/blob/main/SUPPORT.md">$support ↗</a>
+    <a href="OFL.txt">Plus Jakarta Sans</a>
+  </footer>
+</body>
+</html>
