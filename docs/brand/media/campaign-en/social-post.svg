@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-labelledby="title description">
+  <title id="title">Your PDF and image tools, on your server</title>
+  <desc id="description">A free, open-source alternative to iLovePDF and iLoveIMG, with no accounts, usage analytics, or telemetry.</desc>
+  <defs>
+    <linearGradient id="accent" x1="0" x2="1">
+      <stop stop-color="#ee4054"/>
+      <stop offset="1" stop-color="#5b53cf"/>
+    </linearGradient>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#0b1f44" flood-opacity=".15"/>
+    </filter>
+    <clipPath id="screen"><rect x="360" y="535" width="660" height="440" rx="18"/></clipPath>
+  </defs>
+  <rect width="1080" height="1080" fill="#fdf8f2"/>
+  <circle cx="1020" cy="80" r="170" fill="#ebe5ff" opacity=".42"/>
+  <image href="../../../../src/i_love_open_converter/static/brand/exports/logo-horizontal-light.png" x="20" y="5" width="390" height="130" preserveAspectRatio="xMidYMid meet"/>
+
+  <rect x="60" y="166" width="116" height="6" rx="3" fill="url(#accent)"/>
+  <text x="60" y="208" fill="#4d5a72" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.1">FREE FOREVER · OPEN SOURCE · SELF-HOSTED</text>
+  <text x="56" y="282" fill="#0b1f44" font-family="Segoe UI, Arial, sans-serif" font-size="67" font-weight="750" letter-spacing="-2.4">Your files.</text>
+  <text x="56" y="358" fill="#0b1f44" font-family="Segoe UI, Arial, sans-serif" font-size="67" font-weight="750" letter-spacing="-2.4">Your server.</text>
+  <text x="60" y="408" fill="#31405c" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400">
+    <tspan x="60" dy="0">A free, open-source and private</tspan>
+    <tspan x="60" dy="32">alternative to iLovePDF and iLoveIMG.</tspan>
+  </text>
+  <text x="60" y="476" fill="#68758a" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="500">No sign-up. No third-party analytics or telemetry.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="353" y="528" width="674" height="454" rx="25" fill="#fff"/>
+    <image href="../../../screenshots/image-compress-result.jpg" x="360" y="535" width="660" height="440" preserveAspectRatio="xMidYMid slice" clip-path="url(#screen)"/>
+    <rect x="360.5" y="535.5" width="659" height="439" rx="18" fill="none" stroke="#dcdfe6"/>
+  </g>
+
+</svg>

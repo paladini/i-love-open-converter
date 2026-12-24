@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-labelledby="title description">
+  <title id="title">One page, kept in two formats</title>
+  <desc id="description">The same carefully typeset field note appears first as a PDF page and then as a JPG image. No arrow or interface mockup.</desc>
+  <defs>
+    <clipPath id="landscape"><rect x="25" y="156" width="250" height="136"/></clipPath>
+    <filter id="paper-shadow" x="-10%" y="-8%" width="120%" height="122%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#09051b" flood-opacity=".2"/>
+    </filter>
+    <g id="page">
+      <rect width="300" height="424" fill="#fcf9f4"/>
+      <rect x="22" y="21" width="256" height="1" fill="#d8d1df"/>
+      <text x="25" y="44" fill="#4b4560" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="700" letter-spacing="1.25">FIELD NOTES</text>
+      <text x="275" y="44" text-anchor="end" fill="#817b91" font-family="Arial, Helvetica, sans-serif" font-size="9" letter-spacing=".5">ISSUE 01 / 2026</text>
+      <text x="25" y="87" fill="#221640" font-family="Georgia, 'Times New Roman', serif" font-size="28">A room for</text>
+      <text x="25" y="119" fill="#221640" font-family="Georgia, 'Times New Roman', serif" font-size="28">what matters.</text>
+      <rect x="25" y="156" width="250" height="136" fill="#d9cde8"/>
+      <g clip-path="url(#landscape)">
+        <rect x="25" y="156" width="250" height="136" fill="#b8b4d4"/>
+        <rect x="25" y="156" width="250" height="71" fill="#c8c7db"/>
+        <circle cx="222" cy="187" r="17" fill="#f1c898"/>
+        <path d="M25 248 83 194 121 227 159 182 211 232 244 203 275 231V292H25Z" fill="#7667a9"/>
+        <path d="M25 265 76 227 113 248 160 217 202 252 242 224 275 244V292H25Z" fill="#40386f"/>
+        <path d="M25 273 77 255 126 270 170 251 221 270 275 253V292H25Z" fill="#2e2c59"/>
+      </g>
+      <text x="25" y="314" fill="#6a5aa1" font-family="Arial, Helvetica, sans-serif" font-size="8" font-weight="700" letter-spacing="1.15">A NOTE ON PRIVACY</text>
+      <text x="25" y="341" fill="#29213e" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700">Keep the tools. Keep the files.</text>
+      <text x="25" y="361" fill="#565165" font-family="Arial, Helvetica, sans-serif" font-size="9.5">Everyday PDF and image work, on a</text>
+      <text x="25" y="376" fill="#565165" font-family="Arial, Helvetica, sans-serif" font-size="9.5">server you control.</text>
+      <rect x="25" y="393" width="250" height="1" fill="#d8d1df"/>
+      <text x="25" y="411" fill="#817b91" font-family="Arial, Helvetica, sans-serif" font-size="8" letter-spacing=".5">OPEN SOURCE / SELF-HOSTED</text>
+      <text x="275" y="411" text-anchor="end" fill="#817b91" font-family="Arial, Helvetica, sans-serif" font-size="8">01</text>
+    </g>
+  </defs>
+
+  <g filter="url(#paper-shadow)" transform="translate(42 78)">
+    <use href="#page"/>
+  </g>
+  <g filter="url(#paper-shadow)" transform="translate(658 78)">
+    <use href="#page"/>
+  </g>
+
+  <text x="192" y="53" text-anchor="middle" fill="#ded7f0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" letter-spacing="1.35">INPUT / PDF</text>
+  <text x="808" y="53" text-anchor="middle" fill="#ded7f0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" letter-spacing="1.35">OUTPUT / JPG</text>
+  <text x="192" y="544" text-anchor="middle" fill="#fbf8ff" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600">field-notes.pdf</text>
+  <text x="808" y="544" text-anchor="middle" fill="#fbf8ff" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600">field-notes.jpg</text>
+</svg>

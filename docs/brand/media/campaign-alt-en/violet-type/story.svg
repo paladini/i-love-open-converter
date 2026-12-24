@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" aria-labelledby="title description">
+  <title id="title">Your files. Your server.</title>
+  <desc id="description">Free, open-source and private alternative to iLovePDF and iLoveIMG. The same file name is shown as a PDF input and JPG output.</desc>
+  <rect width="1080" height="1920" fill="#50318f"/>
+  <image href="../../../../../src/i_love_open_converter/static/brand/exports/logo-horizontal-dark.png" x="58" y="58" width="360" height="120" preserveAspectRatio="xMinYMid meet"/>
+  <rect x="78" y="294" width="72" height="6" fill="#ffbc91"/>
+  <text x="78" y="339" fill="#e2d8f4" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" letter-spacing="1.8">FREE FOREVER · OPEN SOURCE · SELF-HOSTED</text>
+  <text x="72" y="465" fill="#fffaf6" font-family="Arial, Helvetica, sans-serif" font-size="100" font-weight="700" letter-spacing="-3.5">Your files.</text>
+  <text x="72" y="575" fill="#fffaf6" font-family="Arial, Helvetica, sans-serif" font-size="100" font-weight="700" letter-spacing="-3.5">Your server.</text>
+  <text x="78" y="680" fill="#f4effb" font-family="Arial, Helvetica, sans-serif" font-size="31">
+    <tspan x="78" dy="0">Free, open-source and private</tspan>
+    <tspan x="78" dy="45">alternative to iLovePDF and</tspan>
+    <tspan x="78" dy="45">iLoveIMG.</tspan>
+  </text>
+  <text x="78" y="866" fill="#e2d8f4" font-family="Arial, Helvetica, sans-serif" font-size="24">
+    <tspan x="78" dy="0">No sign-up. No usage analytics.</tspan>
+    <tspan x="78" dy="34">No third-party telemetry.</tspan>
+  </text>
+  <image href="artwork.svg" x="30" y="1040" width="1020" height="632" preserveAspectRatio="xMidYMid meet"/>
+</svg>

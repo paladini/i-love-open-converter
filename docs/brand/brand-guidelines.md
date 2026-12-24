@@ -18,6 +18,8 @@ O documento usa uma dobra de página e a fotografia usa uma moldura com paisagem
 - `docs/brand/identity-preview.html` — prancha responsiva com demonstração, variações e paleta.
 - `docs/brand/asset-kit.html` — catálogo visual com prévias e links para baixar os arquivos.
 - `docs/brand/media/` — fundos originais sem texto e peças de divulgação em PNG.
+- `docs/brand/media/campaign-en/` — fontes SVG em inglês, compostas com a marca aprovada e screenshots reais da interface. `docs/brand/render-campaign-en.ps1` exporta as quatro novas peças sem regenerar nem substituir os arquivos anteriores.
+- `docs/brand/media/campaign-alt-en/` — duas direções em inglês, sem screenshot do produto e sem setas: `violet-editorial/` mostra a mesma página tipografada como entrada PDF e saída JPG; `violet-type/` usa o mesmo nome de arquivo com extensões diferentes. Cada direção inclui hero, Open Graph, quadrado e story em SVG, além de PNGs renderizados por `docs/brand/render-campaign-alternatives-en.ps1`.
 - `docs/brand/build-assets.ps1` — gera as assinaturas compostas, os ícones e as peças a partir do símbolo, lockup e fundos que estão no repositório.
 
 ### Assinaturas e fundos
@@ -56,4 +58,4 @@ Manter a família já usada na interface: **Plus Jakarta Sans**, com `Segoe UI` 
 
 ## Tom visual
 
-Claro, direto e acolhedor. Usar superfícies quentes, linhas discretas e cor de destaque com parcimônia. Nos exemplos de produto, mostrar um formato de entrada e outro de saída ligados por uma transformação, sem acrescentar ornamentos que compitam com os arquivos.
+Claro, direto e acolhedor. Usar superfícies quentes, linhas discretas e cor de destaque com parcimônia. Nos exemplos de conversão, mostrar um arquivo de entrada e a saída correspondente. Tornar a relação clara pelo conteúdo repetido ou pelo nome do arquivo, sem usar setas decorativas.

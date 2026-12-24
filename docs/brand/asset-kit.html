@@ -35,7 +35,11 @@
       .favicon-row img { object-fit: contain; image-rendering: auto; }
       .media-grid { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
       .media-preview { min-height: 190px; padding: 0; background: #ece8e5; }
-      .media-preview img { width: 100%; height: 100%; max-height: 360px; object-fit: cover; }
+      .media-preview img { width: 100%; height: auto; max-height: 360px; object-fit: contain; }
+      .asset-downloads { display: grid; gap: 7px; margin-top: 14px; }
+      .asset-downloads div { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 7px; padding-top: 7px; border-top: 1px solid #ece7e2; }
+      .asset-downloads span { color: #43516a; font-size: .86rem; font-weight: 650; }
+      .asset-downloads a.download { min-height: 32px; padding: 4px 9px; font-size: .78rem; }
       .background-preview img { width: 100%; max-height: 220px; object-fit: cover; }
       footer { padding-top: 20px; border-top: 1px solid #ddd5ce; color: #657086; font-size: .9rem; }
       @media (max-width: 620px) { header { padding-top: 38px; padding-bottom: 38px; } main { padding-inline: 16px; } .grid { grid-template-columns: 1fr; } }
@@ -100,6 +104,22 @@
         <h2>Peças de divulgação</h2>
         <div class="grid media-grid">
           <article class="card">
+            <div class="preview media-preview"><img src="media/exports/campaign-hero-en.png" alt="English campaign hero: Your files. Your server."></div>
+            <div class="details"><h3>Campaign hero · 1920 × 1080 · EN</h3><p>Product screenshot, open-source alternative positioning, and privacy proof points.</p><a class="download" download href="media/campaign-en/hero.svg">Source SVG</a> <a class="download" download href="media/exports/campaign-hero-en.png">PNG</a></div>
+          </article>
+          <article class="card">
+            <div class="preview media-preview"><img src="media/exports/campaign-open-graph-en.png" alt="English Open Graph image for the self-hosted PDF and image toolkit"></div>
+            <div class="details"><h3>Open Graph · 1200 × 630 · EN</h3><p>For GitHub previews and shared links.</p><a class="download" download href="media/campaign-en/open-graph.svg">Source SVG</a> <a class="download" download href="media/exports/campaign-open-graph-en.png">PNG</a></div>
+          </article>
+          <article class="card">
+            <div class="preview media-preview"><img src="media/exports/campaign-social-post-en.png" alt="English square campaign post with a real image compression screen"></div>
+            <div class="details"><h3>Social post · 1080 × 1080 · EN</h3><p>Square campaign graphic featuring the real image compression interface.</p><a class="download" download href="media/campaign-en/social-post.svg">Source SVG</a> <a class="download" download href="media/exports/campaign-social-post-en.png">PNG</a></div>
+          </article>
+          <article class="card">
+            <div class="preview media-preview"><img src="media/exports/campaign-social-story-en.png" alt="English vertical campaign story with a real PDF page numbering screen"></div>
+            <div class="details"><h3>Social story · 1080 × 1920 · EN</h3><p>Vertical campaign graphic featuring the real PDF page numbering interface.</p><a class="download" download href="media/campaign-en/social-story.svg">Source SVG</a> <a class="download" download href="media/exports/campaign-social-story-en.png">PNG</a></div>
+          </article>
+          <article class="card">
             <div class="preview media-preview"><img src="media/exports/cover-wide-en.png" alt="Capa larga em fundo escuro"></div>
             <div class="details"><h3>Capa ampla · 1920 × 1080 · EN</h3><p>Fundo escuro, logo claro e mensagem self-hosted.</p><a class="download" download href="media/exports/cover-wide-en.png">Baixar PNG</a></div>
           </article>
@@ -114,6 +134,40 @@
           <article class="card">
             <div class="preview media-preview"><img src="media/exports/social-story-en.png" alt="Vertical social story in English"></div>
             <div class="details"><h3>Social story · 1080 × 1920 · EN</h3><p>Vertical promotional graphic for stories and phone backgrounds.</p><a class="download" download href="media/exports/social-story-en.png">Download PNG</a></div>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Alternative visual directions · EN</h2>
+        <div class="grid media-grid">
+          <article class="card">
+            <div class="preview media-preview"><img src="media/campaign-alt-en/violet-editorial/hero.png" alt="Violet editorial campaign: one typeset PDF page shown again as a JPG output, with no arrow"></div>
+            <div class="details">
+              <h3>Violet editorial · One page, two formats</h3>
+              <p>A carefully typeset page appears as both the PDF input and JPG output. The content is identical.</p>
+              <div class="asset-downloads">
+                <div><span>Hero · 1920 × 1080</span><a class="download" download href="media/campaign-alt-en/violet-editorial/hero.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-editorial/hero.png">PNG</a></div>
+                <div><span>Open Graph · 1200 × 630</span><a class="download" download href="media/campaign-alt-en/violet-editorial/open-graph.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-editorial/open-graph.png">PNG</a></div>
+                <div><span>Square · 1080 × 1080</span><a class="download" download href="media/campaign-alt-en/violet-editorial/square.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-editorial/square.png">PNG</a></div>
+                <div><span>Story · 1080 × 1920</span><a class="download" download href="media/campaign-alt-en/violet-editorial/story.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-editorial/story.png">PNG</a></div>
+              </div>
+              <p><a href="media/campaign-alt-en/violet-editorial/artwork.svg">View the reusable artwork source</a></p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="preview media-preview"><img src="media/campaign-alt-en/violet-type/hero.png" alt="Type-led violet campaign comparing the same filename as PDF input and JPG output"></div>
+            <div class="details">
+              <h3>Violet type · Same name, new format</h3>
+              <p>A simple filename comparison carries the conversion idea through typography, without document mockups.</p>
+              <div class="asset-downloads">
+                <div><span>Hero · 1920 × 1080</span><a class="download" download href="media/campaign-alt-en/violet-type/hero.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-type/hero.png">PNG</a></div>
+                <div><span>Open Graph · 1200 × 630</span><a class="download" download href="media/campaign-alt-en/violet-type/open-graph.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-type/open-graph.png">PNG</a></div>
+                <div><span>Square · 1080 × 1080</span><a class="download" download href="media/campaign-alt-en/violet-type/square.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-type/square.png">PNG</a></div>
+                <div><span>Story · 1080 × 1920</span><a class="download" download href="media/campaign-alt-en/violet-type/story.svg">SVG</a><a class="download" download href="media/campaign-alt-en/violet-type/story.png">PNG</a></div>
+              </div>
+              <p><a href="media/campaign-alt-en/violet-type/artwork.svg">View the reusable artwork source</a></p>
+            </div>
           </article>
         </div>
       </section>
