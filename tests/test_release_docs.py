@@ -81,9 +81,24 @@ def test_inventory_marks_raw_and_offline_translation_as_implemented():
     assert "planned" not in raw.lower()
 
 
-def _env_file_values() -> dict[str, str]:
-    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+def _env_file_values(filename: str = ".env.example") -> dict[str, str]:
+    lines = (ROOT / filename).read_text(encoding="utf-8").splitlines()
     return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
+
+
+def test_essentials_changes_only_the_profile_on_fresh_installs():
+    fallback = _env_file_values()
+    version = fallback["IMAGE_TAG"]
+    expected_tag = (
+        "local-essentials"
+        if tuple(map(int, version.split("."))) < (1, 9, 0)
+        else f"{version}-essentials"
+    )
+    assert _env_file_values(".env.essentials") == {**fallback, "IMAGE_TAG": expected_tag}
+    for name in READMES:
+        readme = (ROOT / name).read_text(encoding="utf-8")
+        assert "cp .env.essentials .env" in readme
+        assert "Start.cmd" in readme and "Stop.cmd" in readme
 
 
 def _documented_configuration(content: str) -> dict[str, str]:

@@ -1,21 +1,30 @@
-# Opt-in Windows integration test using Docker Desktop and the published PDF image.
+# Opt-in Windows integration test using Docker Desktop. Build local-essentials first for development checkouts.
+param([switch]$ExistingInstall)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $project = 'iloc-test-' + [guid]::NewGuid().ToString('N')
 $folder = Join-Path $env:TEMP "$project with spaces"
 New-Item -ItemType Directory -Path $folder | Out-Null
-foreach ($file in 'Start.cmd', 'Stop.cmd', 'compose.yaml', '.env.example') {
+foreach ($file in 'Start.cmd', 'Stop.cmd', 'compose.yaml', '.env.example', '.env.essentials') {
     Copy-Item (Join-Path $root $file) $folder
 }
 $previous = $env:COMPOSE_PROJECT_NAME, $env:IMAGE_TAG, $env:APP_PORT, $env:APP_BIND_ADDRESS
 $env:COMPOSE_PROJECT_NAME = $project
-$env:IMAGE_TAG = ((Get-Content "$folder\.env.example" | Where-Object { $_ -match '^IMAGE_TAG=' }) -split '=')[1] + '-pdf'
+$env:IMAGE_TAG = $null
+$template = '.env.essentials'
+if ($ExistingInstall) {
+    New-Item -ItemType Directory -Path "$folder\data" | Out-Null
+    New-Item -ItemType File -Path "$folder\data\i-love-open-converter.sqlite3" | Out-Null
+    $template = '.env.example'
+    # Check the legacy template without downloading the full profile for this smoke test.
+    $env:IMAGE_TAG = ((Get-Content "$folder\.env.example" | Where-Object { $_ -match '^IMAGE_TAG=' }) -split '=')[1] + '-pdf'
+}
 $env:APP_PORT = '18083'
 $env:APP_BIND_ADDRESS = '0.0.0.0'
 try {
     & "$folder\Start.cmd" --no-browser
     if ($LASTEXITCODE -ne 0) { throw 'First launch failed' }
-    if ((Get-Content "$folder\.env" -Raw) -ne (Get-Content "$folder\.env.example" -Raw)) {
+    if ((Get-Content "$folder\.env" -Raw) -ne (Get-Content "$folder\$template" -Raw)) {
         throw 'Unexpected defaults'
     }
     Add-Content "$folder\.env" '# preserve this customization'

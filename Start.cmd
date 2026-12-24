@@ -10,13 +10,33 @@ if errorlevel 1 (
     echo Install or start Docker Desktop in Linux containers mode and try again.
     goto failed
 )
-if not exist ".env" copy /-y ".env.example" ".env" >nul
+if not exist ".env" (
+    if exist "data\i-love-open-converter.sqlite3" (
+        echo Existing installation detected. Keeping the full compatibility profile.
+        copy /-y ".env.example" ".env" >nul
+    ) else (
+        echo New installation. Using Essentials without AI models or URL capture.
+        copy /-y ".env.essentials" ".env" >nul
+    )
+)
 if not exist ".env" goto failed
 if not exist "data\" mkdir "data"
 if not exist "data\" goto failed
 
+set "local_image=ghcr.io/paladini/i-love-open-converter:local-essentials"
+set "pull=missing"
+%compose% config --images | findstr /l /c:"%local_image%" >nul
+if not errorlevel 1 (
+    set "pull=never"
+    docker --context desktop-linux image inspect "%local_image%" >nul 2>&1
+    if errorlevel 1 (
+        echo Building Essentials locally. Docker will download base images and dependencies.
+        docker --context desktop-linux build --build-arg PROFILE=essentials -t "%local_image%" .
+        if errorlevel 1 goto failed
+    )
+)
 echo Waiting for the web app and worker. The first download can take several minutes.
-%compose% up -d --wait --wait-timeout 180
+%compose% up -d --pull %pull% --wait --wait-timeout 180
 if errorlevel 1 (
     echo Check Docker Desktop, available disk space and APP_PORT in .env.
     echo Run Stop.cmd to stop any services that started.
