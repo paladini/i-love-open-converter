@@ -26,7 +26,7 @@ The core web, API, queue, and worker runtime is common to all profiles.
 | --- | --- | --- |
 | `full` | All packs in the manifest, including the shared `document-runtime` pack. | None; all dependencies are already selected. |
 | `images` | All packs with `product: images`, including `image-to-pdf`. | `document-runtime` and `html-render`; SVG needs the HTML rendering runtime, but the HTML operations are not enabled by that dependency alone. |
-| `essentials` | Local build of `image-raster`, `image-to-pdf`, `pdf-core`. | `document-runtime` only. |
+| `essentials` | Local build of `image-raster` and `pdf-core`. | `document-runtime` only. |
 | `pdf` | All packs with `product: pdf`, plus `image-to-pdf` for the cross-product scan workflow. | `document-runtime`. Other required PDF packs, including `pdf-core` and `pdf-ocr`, are selected as PDF product packs. |
 | `custom` | The explicitly named operation packs. | The transitive dependency closure from `requires`; dependency packs do not expose their own operations unless explicitly selected. |
 

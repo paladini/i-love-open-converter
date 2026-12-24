@@ -199,7 +199,6 @@ def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, a
     selection = resolve_profile(source_manifest, "essentials", architecture=architecture)
     assert set(selection["included_packs"]) == {
         "image-raster",
-        "image-to-pdf",
         "pdf-core",
         "document-runtime",
     }
@@ -208,9 +207,10 @@ def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, a
     path = tmp_path / "capabilities.json"
     path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
     built = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
-    assert {"image.compress", "image.to_pdf", "pdf.merge"} <= built.implemented_operation_ids
+    assert {"image.compress", "pdf.merge"} <= built.implemented_operation_ids
     assert built.implemented_operation_ids.isdisjoint(
         {
+            "image.to_pdf",
             "pdf.forms",
             "pdf.ocr",
             "pdf.summary",

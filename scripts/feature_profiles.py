@@ -122,7 +122,7 @@ def resolve_profile(
     elif custom_packs:
         raise ProfileError("--packs is only valid with the custom profile.")
     elif profile == "essentials":
-        selected = {"image-raster", "image-to-pdf", "pdf-core"}
+        selected = {"image-raster", "pdf-core"}
     elif profile == "full":
         selected = set(packs_by_id)
     else:
