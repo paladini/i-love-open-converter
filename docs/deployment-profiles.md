@@ -11,10 +11,31 @@ Compose reads one `IMAGE_TAG` value for both services. Each image is built with
 its own packaged capability manifest, so the catalog and API accept only the
 operations included in that image.
 
+## Build Essentials locally
+
+For conversions without AI models, build from this checkout with Docker
+using Linux containers. The build downloads dependencies. No registry tag
+for Essentials is required. From a fresh checkout run
+
+```sh
+docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials .
+```
+
+Set `IMAGE_TAG=local-essentials` in `.env`, then run
+`docker compose up -d --pull never` and visit http://127.0.0.1:8080.
+Follow the migration instructions below before switching existing installs.
+Keep the default loopback binding. This preset omits HTML and URL capture,
+background removal, form suggestions and filling, OCR, summaries and translation.
+It does not impose a firewall on the web service.
+
+For compatibility, explicitly selecting `pdf-core` in a **custom** build still
+selects `pdf-forms` and installs OCR. Essentials selects the core tools alone.
+
 ## Choose a profile
 
 | Profile | What it includes | Models and language data |
 | --- | --- | --- |
+| `essentials` | Local build for everyday image and PDF tasks, including compression, image-to-PDF, merge and split. | No models or OCR language data. |
 | `full` | Every currently implemented image, PDF, Office, and HTML operation. This is the compatibility profile and remains the target for `latest`. | Background removal, PDF summaries, English↔Brazilian Portuguese translation, and the OCR language data required by the included tools. |
 | `images` | The complete image tool set, including image-to-PDF scanning. SVG conversion includes its HTML-rendering dependencies; it does not add the separate HTML-to-PDF or HTML-to-image operations. | The U-2-Net model used by background removal. |
 | `pdf` | PDF and document workflows, including image-to-PDF scanning, Office-to-PDF, and HTML rendering. It includes the dependencies for OCR, summaries, translation, PDF/A, and certificate-backed signatures. | English and Portuguese OCR data, the FLAN-T5 summary model, and both Argos translation models. |
@@ -122,6 +143,7 @@ image-svg
 image-to-pdf
 office-import
 pdf-core
+pdf-forms
 pdf-markdown
 pdf-ocr
 pdf-office-export

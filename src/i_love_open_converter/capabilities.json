@@ -190,7 +190,26 @@
       ],
       "worker_network": "none",
       "requires": [
-        "document-runtime",
+        "document-runtime"
+      ],
+      "apt_packages": [],
+      "included": true
+    },
+    {
+      "id": "pdf-forms",
+      "product": "pdf",
+      "python_packages": [],
+      "system_packages": [],
+      "executables": [],
+      "models": [],
+      "assets": [],
+      "architectures": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "worker_network": "none",
+      "requires": [
+        "pdf-core",
         "pdf-ocr"
       ],
       "apt_packages": [],
@@ -1335,7 +1354,7 @@
     {
       "id": "pdf.forms",
       "product": "pdf",
-      "pack": "pdf-core",
+      "pack": "pdf-forms",
       "status": "implemented",
       "handler": "pdf",
       "modules": [
@@ -1796,6 +1815,7 @@
     "image-to-pdf",
     "office-import",
     "pdf-core",
+    "pdf-forms",
     "pdf-markdown",
     "pdf-ocr",
     "pdf-office-export",

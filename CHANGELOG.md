@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Added
+
+- Build Essentials locally for everyday PDF and image conversions without AI models, OCR or URL capture.
+
 ## [1.8.0] - 2026-12-24
 
 ### Changed

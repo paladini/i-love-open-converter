@@ -16,7 +16,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "src/i_love_open_converter/capabilities.json"
 PYPROJECT_PATH = ROOT / "pyproject.toml"
-SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "custom"})
+SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "essentials", "custom"})
 PROFILE_SHARED_PACKS = {"images": ("image-to-pdf",), "pdf": ("image-to-pdf",)}
 STATIC_REFERENCE = re.compile(r"(?:/static/|path=)\s*['\"]/?([^'\"?\s]+)")
 
@@ -95,7 +95,9 @@ def resolve_profile(
     architecture: str | None = None,
 ) -> dict[str, Any]:
     if profile not in SUPPORTED_PROFILES:
-        raise ProfileError(f"Unsupported profile {profile!r}; choose full, images, pdf, or custom.")
+        raise ProfileError(
+            f"Unsupported profile {profile!r}; choose full, images, pdf, essentials, or custom."
+        )
     packs = manifest["packs"]
     packs_by_id = {pack["id"]: pack for pack in packs}
     operation_pack_ids = {operation["pack"] for operation in manifest["operations"]}
@@ -114,8 +116,13 @@ def resolve_profile(
                 f"selected directly: {', '.join(dependency_only)}."
             )
         selected = set(custom_packs)
+        # Existing custom pdf-core installations include OCR-assisted forms.
+        if "pdf-core" in selected:
+            selected.add("pdf-forms")
     elif custom_packs:
         raise ProfileError("--packs is only valid with the custom profile.")
+    elif profile == "essentials":
+        selected = {"image-raster", "image-to-pdf", "pdf-core"}
     elif profile == "full":
         selected = set(packs_by_id)
     else:

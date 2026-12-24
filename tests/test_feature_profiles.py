@@ -192,3 +192,38 @@ def test_prepare_prunes_optional_assets_for_a_small_custom_profile(tmp_path):
         "js/watermark-preview.js",
     ):
         assert not (static / asset).exists()
+
+
+@pytest.mark.parametrize("architecture", ["linux/amd64", "linux/arm64"])
+def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, architecture):
+    selection = resolve_profile(source_manifest, "essentials", architecture=architecture)
+    assert set(selection["included_packs"]) == {
+        "image-raster",
+        "image-to-pdf",
+        "pdf-core",
+        "document-runtime",
+    }
+    assert selection["models"] == []
+    assert selection["executables"] == []
+    path = tmp_path / "capabilities.json"
+    path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
+    built = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+    assert {"image.compress", "image.to_pdf", "pdf.merge"} <= built.implemented_operation_ids
+    assert built.implemented_operation_ids.isdisjoint(
+        {
+            "pdf.forms",
+            "pdf.ocr",
+            "pdf.summary",
+            "pdf.translate",
+            "image.remove_background",
+            "html.to_pdf",
+            "html.to_image",
+        }
+    )
+
+
+def test_custom_pdf_core_preserves_form_suggestions(source_manifest):
+    selection = resolve_profile(source_manifest, "custom", ("pdf-core",))
+    assert "pdf.forms" in selection["operations"]
+    assert "pdf-ocr" in selection["included_packs"]
+    assert "pdf.ocr" not in selection["operations"]
