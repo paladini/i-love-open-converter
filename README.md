@@ -133,6 +133,8 @@ The shortcuts use Docker Desktop's `desktop-linux` context and force local acces
 
 ### Terminal (Linux, macOS or WSL)
 
+From the extracted release folder, run `sh converter.sh`. It starts Docker Compose on loopback and opens your browser when ready. Run `sh converter.sh stop` to stop both services while keeping files. Use a local Docker socket and your regular user. Existing `.env` settings are preserved. For a headless machine set `ILOC_NO_BROWSER=1`.
+
 Requirements: Docker Engine and Docker Compose v2.
 
 ```sh
