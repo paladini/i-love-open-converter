@@ -35,6 +35,11 @@ def initialize(database_path: Path) -> None:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(
             """
+            CREATE TABLE IF NOT EXISTS operation_policy (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                enabled TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS conversion_jobs (
                 id TEXT PRIMARY KEY,
                 operation TEXT NOT NULL,
@@ -64,11 +69,6 @@ def initialize(database_path: Path) -> None:
                 size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0)
             );
             CREATE INDEX IF NOT EXISTS ix_job_artifacts_job ON job_artifacts(job_id, role);
-
-            CREATE TABLE IF NOT EXISTS operation_policy (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                enabled TEXT NOT NULL
-            );
 
             CREATE TABLE IF NOT EXISTS worker_heartbeat (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
