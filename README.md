@@ -2,8 +2,8 @@
 
 <p align="center">
   <img
-    src="docs/brand/media/exports/cover-wide-en.png"
-    alt="I Love Open Converter logo with the tagline: Your files. Your server."
+    src="docs/brand/media/exports/campaign-open-graph-en.png"
+    alt="I Love Open Converter: free forever, open-source, self-hosted PDF and image tools."
     width="100%">
 </p>
 
