@@ -157,11 +157,14 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 <details>
 <summary>Configuration defaults</summary>
 
+Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATIONS=image.resize,pdf.merge` to offer only those two tools.
+
 | Setting | Default |
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.8.0` |
+| `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |

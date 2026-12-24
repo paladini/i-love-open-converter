@@ -15,7 +15,7 @@ from i_love_open_converter.capabilities import (
     CapabilityManifestError,
     load_capability_manifest,
 )
-from i_love_open_converter.database import create_job, get_job, initialize
+from i_love_open_converter.database import create_job, get_job, initialize, publish_operation_policy
 from i_love_open_converter.main import DEFAULT_CAPABILITY_MANIFEST, create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -146,6 +146,7 @@ def test_worker_fails_unavailable_persisted_job_and_continues_to_next_job(settin
     manifest = _manifest_for("image.convert")
     settings.prepare()
     initialize(settings.database_path)
+    publish_operation_policy(settings.database_path, manifest.implemented_operation_ids)
     unavailable_id = str(uuid4())
     next_id = str(uuid4())
     create_job(

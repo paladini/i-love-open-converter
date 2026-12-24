@@ -30,8 +30,7 @@
 <link rel="manifest" href="/static/brand/site.webmanifest">
 </head>
   <body
-    data-enabled-operations="{{ enabled_operations|join(',') }}"
-    data-capability-routes="{{ capability_routes|tojson|forceescape }}">
+    data-enabled-operations="{{ enabled_operations|join(',') }}">
     <header class="site-header">
       <a class="brand" href="/" aria-label="I Love Open Converter — início" data-i18n-aria="brandHome">
         <span class="brand-mark" aria-hidden="true"><img src="/static/brand/mark.png" alt=""></span>
@@ -68,6 +67,7 @@
         </div>
       </section>
 
+      {% if has_starters %}
       <section class="first-use" aria-labelledby="first-use-title">
         <div class="first-use-heading">
           <div>
@@ -78,28 +78,37 @@
           <span class="first-use-local"><span aria-hidden="true">✓</span><span data-pt="Seus arquivos ficam no seu servidor" data-en="Your files stay on your server">Your files stay on your server</span></span>
         </div>
         <div class="starter-actions">
+          {% if 'pdf.compress' in enabled_operations %}
           <button class="starter-action" type="button" data-starter-tool="pdf.compress">
             <span class="starter-action-icon starter-icon-pdf" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20H7z"/><path d="M14 3.5v4h4M10 12h5M10 15h5M10 18h3"/></svg></span>
             <span class="starter-action-copy"><strong data-pt="Comprimir PDF" data-en="Compress PDF">Compress PDF</strong><small data-pt="Reduza o tamanho do arquivo" data-en="Make the file smaller">Make the file smaller</small></span>
             <span class="starter-action-arrow" aria-hidden="true">↗</span>
           </button>
+          {% endif %}
+          {% if 'pdf.merge' in enabled_operations %}
           <button class="starter-action" type="button" data-starter-tool="pdf.merge">
             <span class="starter-action-icon starter-icon-merge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h8l3 3v5M5 4v16h8M13 20h6M16 17l3 3-3 3M8 9h4"/><path d="M13 4v4h4"/></svg></span>
             <span class="starter-action-copy"><strong data-pt="Juntar PDFs" data-en="Merge PDFs">Merge PDFs</strong><small data-pt="Combine vários arquivos em um" data-en="Combine files into one PDF">Combine files into one PDF</small></span>
             <span class="starter-action-arrow" aria-hidden="true">↗</span>
           </button>
+          {% endif %}
+          {% if '/tools/pdf-to-word' in enabled_routes %}
           <a class="starter-action" href="/tools/pdf-to-word">
             <span class="starter-action-icon starter-icon-word" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="m7.5 8 1.5 7 3-5 3 5 1.5-7"/></svg></span>
             <span class="starter-action-copy"><strong data-pt="PDF para Word" data-en="PDF to Word">PDF to Word</strong><small data-pt="Transforme o texto em documento editável" data-en="Turn PDF text into an editable document">Turn PDF text into an editable document</small></span>
             <span class="starter-action-arrow" aria-hidden="true">↗</span>
           </a>
+          {% endif %}
+          {% if 'image.compress' in enabled_operations %}
           <button class="starter-action" type="button" data-starter-tool="image.compress">
             <span class="starter-action-icon starter-icon-image" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4 3 2.5 2.5-2 4 3.5"/></svg></span>
             <span class="starter-action-copy"><strong data-pt="Comprimir imagem" data-en="Compress image">Compress image</strong><small data-pt="Diminua JPG, PNG e WebP" data-en="Shrink JPG, PNG, and WebP">Shrink JPG, PNG, and WebP</small></span>
             <span class="starter-action-arrow" aria-hidden="true">↗</span>
           </button>
+          {% endif %}
         </div>
       </section>
+      {% endif %}
 
       <section class="converter-panel" id="converter-panel" data-domain="image" aria-labelledby="converter-title" hidden>
         <div class="converter-topbar">
@@ -112,7 +121,7 @@
             <a class="catalog-jump-link" href="#tools-title"><span data-i18n="toolsNote">Escolha uma ferramenta para começar</span><span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <p id="extract-images-link" hidden><a href="/tools/pdf-extract-images" data-pt="Extrair imagens embutidas do PDF" data-en="Extract embedded images from PDF">Extrair imagens embutidas do PDF</a></p>
+        <p id="extract-images-link" hidden>{% if 'pdf.extract_images' in enabled_operations %}<a href="/tools/pdf-extract-images" data-pt="Extrair imagens embutidas do PDF" data-en="Extract embedded images from PDF">Extrair imagens embutidas do PDF</a>{% endif %}</p>
         <form id="convert-form">
           <div class="workspace-grid">
             <div class="workspace-stage">
@@ -303,28 +312,64 @@
         <section class="tool-group image-group" aria-labelledby="image-tools-heading">
           <div class="group-title"><span class="group-icon image-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4 3.2 2.7 2.3-2 4 3.3"/></svg></span><h3 id="image-tools-heading" data-i18n="imageGroup">Imagens</h3><span class="tool-count" data-i18n="imageCount">18 disponíveis</span></div>
           <div class="tool-grid">
+            {% if 'image.convert' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.convert" data-catalog-order="4" aria-describedby="convert-hint" aria-pressed="false">
               <span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 4.5h9l5 5V23H7z"/><path d="M16 4.5v5h5M10 14h8M10 18h5"/><path d="m18.8 17.4 2.1 2.1 3.5-4" class="icon-check"/></svg></span>
               <span class="tool-card-copy"><strong data-i18n="convertCardTitle">Converter para JPG</strong><small id="convert-hint" data-i18n="convertHint">PNG, WebP, BMP e TIFF em JPG</small></span>
               <span class="tool-card-arrow" aria-hidden="true">↗</span>
             </button>
+            {% endif %}
+            {% if 'image.from_jpg' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.from_jpg" data-catalog-order="5"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4" y="6" width="14" height="14" rx="2.5"/><path d="M10 22h11a3 3 0 0 0 3-3V10"/><circle cx="8.5" cy="10.5" r="1.3"/><path d="m5.5 17 3.8-3.4 2.5 2.1 2.2-1.8 2.5 2.4"/></svg></span><span class="tool-card-copy"><strong data-i18n="fromJpgTitle">Converter de JPG</strong><small data-i18n="fromJpgHint">Crie PNGs ou um GIF animado</small></span></button>
+            {% endif %}
+            {% if 'image.resize' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.resize" data-catalog-order="2"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 8h18M8 5v6m12-6v6M7 12h14v11H7z"/><path d="M11 16h6M11 19h4"/></svg></span><span class="tool-card-copy"><strong data-i18n="resizeTitle">Redimensionar imagem</strong><small data-i18n="resizeHint">Defina largura e altura</small></span></button>
+            {% endif %}
+            {% if 'image.compress' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.compress" data-catalog-order="1"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4v14m0 0 5-5m-5 5-5-5M6 22h16"/><path d="m8 7 2-2M20 7l-2-2"/></svg></span><span class="tool-card-copy"><strong data-i18n="compressImageTitle">Comprimir imagem</strong><small data-i18n="compressHint">Controle a qualidade final</small></span></button>
+            {% endif %}
+            {% if 'image.rotate' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.rotate" data-catalog-order="11"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M22 13a8 8 0 0 0-14-5L6 10"/><path d="M6 5v5h5M6 15a8 8 0 0 0 14 5l2-2"/><path d="M22 23v-5h-5"/></svg></span><span class="tool-card-copy"><strong data-i18n="rotateImageTitle">Girar imagem</strong><small data-i18n="rotateHint">90°, 180° ou 270°</small></span></button>
+            {% endif %}
+            {% if 'image.meme' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.meme" data-catalog-order="10"><span class="tool-icon icon-yellow"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4.5" y="5" width="19" height="18" rx="3"/><path d="M8.5 9.5h11M8.5 18.5h11M11 14h6"/></svg></span><span class="tool-card-copy"><strong data-i18n="memeTitle">Criar meme</strong><small data-i18n="memeHint">Adicione legendas à sua imagem</small></span></button>
+            {% endif %}
+            {% if 'image.upscale' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.upscale" data-catalog-order="7"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4.5" y="13.5" width="9" height="9" rx="2"/><path d="M11 6.5h10.5V17M14.5 13.5 21.5 6.5"/></svg></span><span class="tool-card-copy"><strong data-i18n="upscaleTitle">Melhorar imagem</strong><small data-i18n="upscaleHint">Ampliação local em 2× ou 4×; saída de até 40 MP, sem IA.</small></span></button>
+            {% endif %}
+            {% if 'image.remove_background' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.remove_background" data-catalog-order="8"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4.5" y="4.5" width="19" height="19" rx="3"/><path d="M14 4.5v19M4.5 14h19" stroke-dasharray="2.5 2.5"/><circle cx="11.5" cy="11.5" r="3.2"/></svg></span><span class="tool-card-copy"><strong data-i18n="removeBackgroundTitle">Remover fundo</strong><small data-i18n="removeBackgroundHint">Remoção local com IA; PNG transparente até 40 MP.</small></span></button>
+            {% endif %}
+            {% if 'image.blur_faces' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.blur_faces" data-catalog-category="img-security" data-catalog-order="13"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="11.5" r="4.5"/><path d="M6.5 22.5a7.5 7.5 0 0 1 15 0"/><path d="M9.5 11.5h9"/></svg></span><span class="tool-card-copy"><strong data-i18n="blurFacesTitle">Desfocar cara</strong><small data-i18n="blurFacesHint">Desfoque facial local para privacidade, até 40 MP.</small></span></button>
+            {% endif %}
+            {% if 'image.blur_plates' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.blur_plates" data-catalog-category="img-security" data-catalog-order="14"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="9" width="21" height="10" rx="2.5"/><path d="M7.5 14h4m5 0h4" stroke-width="2.2"/></svg></span><span class="tool-card-copy"><strong data-i18n="blurPlatesTitle">Desfocar placas</strong><small data-i18n="blurPlatesHint">Detecção local; revise o resultado antes de compartilhar.</small></span></button>
+            {% endif %}
+            {% if 'image.blur_regions' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.blur_regions" data-catalog-category="img-security" data-catalog-order="15"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5.5" y="5.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><path d="m9 19 10-10M9 14l5-5m0 10 5-5"/></svg></span><span class="tool-card-copy"><strong data-i18n="blurRegionsTitle">Desfocar objetos</strong><small data-i18n="blurRegionsHint">Marque manualmente as regiões na prévia.</small></span></button>
+            {% endif %}
+            {% if 'image.editor' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.editor" data-catalog-category="img-edit" data-catalog-order="6"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 9h16M6 14h16M6 19h16"/><circle cx="11" cy="9" r="2.2"/><circle cx="18" cy="14" r="2.2"/><circle cx="13" cy="19" r="2.2"/></svg></span><span class="tool-card-copy"><strong data-i18n="editorTitle">Editor de fotos</strong><small data-i18n="editorHint">Texto, filtros e molduras</small></span></button>
+            {% endif %}
+            {% if 'image.crop' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.crop" data-catalog-order="3"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M8.5 4.5v15h15"/><path d="M4.5 8.5h15v15"/></svg></span><span class="tool-card-copy"><strong data-i18n="cropImageTitle">Recortar imagem</strong><small data-i18n="cropImageHint">Defina uma área em pixels</small></span></button>
+            {% endif %}
+            {% if 'image.watermark' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.watermark" data-catalog-order="9"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 5.5c4 5 6.5 8.2 6.5 11.5a6.5 6.5 0 1 1-13 0c0-3.3 2.5-6.5 6.5-11.5Z"/><path d="M11.5 17.5a3 3 0 0 0 3 2.5"/></svg></span><span class="tool-card-copy"><strong data-i18n="watermarkImageTitle">Marcar imagem</strong><small data-i18n="watermarkImageHint">Texto ou imagem sobre suas fotos</small></span></button>
+            {% endif %}
+            {% if 'image.from_svg' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.from_svg" data-catalog-category="img-convert" data-catalog-order="16"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 20C6 11 22 17 22 8"/><circle cx="6" cy="20" r="2.2"/><circle cx="22" cy="8" r="2.2"/><path d="M6 10h10M12 18h10"/></svg></span><span class="tool-card-copy"><strong data-i18n="fromSvgTitle">Converter de SVG</strong><small data-i18n="fromSvgHint">PNG, JPG ou WebP até 40 MP</small></span></button>
+            {% endif %}
+            {% if 'image.from_psd' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.from_psd" data-catalog-category="img-convert" data-catalog-order="17"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m14 5 9 4.8-9 4.8-9-4.8Z"/><path d="m5 14.2 9 4.8 9-4.8M5 18.6l9 4.8 9-4.8"/></svg></span><span class="tool-card-copy"><strong data-i18n="fromPsdTitle">Converter de PSD</strong><small data-i18n="fromPsdHint">PNG, JPG ou WebP até 40 MP</small></span></button>
+            {% endif %}
+            {% if 'image.from_heic' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.from_heic" data-catalog-category="img-convert" data-catalog-order="18"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="6.5" y="4" width="15" height="20" rx="3"/><circle cx="14" cy="13" r="3.2"/><path d="M12 20h4"/></svg></span><span class="tool-card-copy"><strong data-i18n="fromHeicTitle">Converter de HEIC</strong><small data-i18n="fromHeicHint">JPG local · até 40 MP e 32.768 px por lado</small></span></button>
+            {% endif %}
+            {% if 'image.from_raw' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.from_raw" data-catalog-category="img-convert" data-catalog-order="19"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4.5 9.5h4l2-2.5h7l2 2.5h4v12h-19Z"/><circle cx="14" cy="15.5" r="3.8"/></svg></span><span class="tool-card-copy"><strong data-i18n="fromRawTitle">Converter de RAW</strong><small data-i18n="fromRawHint">JPG local · até 40 MP e 32.768 px por lado</small></span></button>
+            {% endif %}
             {% for title_pt, title_en, category, order in image_coming_soon %}
             <button class="tool-card coming-soon-card" type="button" disabled data-catalog-category="{{ category }}" data-catalog-order="{{ order }}"><span class="tool-icon icon-lilac" aria-hidden="true">✦</span><span class="tool-card-copy"><strong data-pt="{{ title_pt }}" data-en="{{ title_en }}">{{ title_pt }}</strong><small data-i18n="comingSoon">Em breve</small></span><span class="soon-pill" data-i18n="comingSoon">Em breve</span></button>
             {% endfor %}
@@ -334,39 +379,109 @@
         <section class="tool-group pdf-group" aria-labelledby="pdf-tools-heading">
           <div class="group-title"><span class="group-icon pdf-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h8l4 4V21h-12z"/><path d="M14.5 3.5v4h4M9 13h7M9 16h5"/></svg></span><h3 id="pdf-tools-heading" data-i18n="pdfGroup">PDF</h3><span class="tool-count" data-i18n="pdfCount">33 ferramentas</span></div>
           <div class="tool-grid">
+            {% if 'pdf.merge' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="pdf.merge" data-catalog-order="1"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4" y="5" width="8" height="17" rx="2"/><rect x="16" y="5" width="8" height="17" rx="2"/><path d="M12 13.5h4m-2-2 2 2-2 2"/></svg></span><span class="tool-card-copy"><strong data-i18n="mergeTitle">Mesclar PDF</strong><small data-i18n="mergeHint">Una arquivos na ordem desejada</small></span></button>
+            {% endif %}
+            {% if 'pdf.split' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="pdf.split" data-catalog-order="2"><span class="tool-icon icon-yellow"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 4h16v7H6zM6 17h16v7H6zM14 11v6m-2-2 2 2 2-2"/></svg></span><span class="tool-card-copy"><strong data-i18n="splitTitle">Dividir PDF</strong><small data-i18n="splitHint">Escolha intervalos de páginas</small></span></button>
+            {% endif %}
+            {% if 'pdf.rotate' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="pdf.rotate" data-catalog-order="15"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M22 13a8 8 0 0 0-14-5L6 10"/><path d="M6 5v5h5M6 15a8 8 0 0 0 14 5l2-2"/><path d="M22 23v-5h-5"/></svg></span><span class="tool-card-copy"><strong data-i18n="rotatePdfTitle">Girar PDF</strong><small data-i18n="rotatePdfHint">Gire todas as páginas</small></span></button>
+            {% endif %}
+            {% if 'pdf.compress' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="pdf.compress" data-catalog-order="3"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m7 19 5-10 3 6 2-3 4 7H7Z"/><path d="M6 6h16M6 23h16"/></svg></span><span class="tool-card-copy"><strong data-i18n="compressPdfTitle">Comprimir PDF</strong><small data-i18n="compressPdfHint">Otimização local sem perdas</small></span></button>
+            {% endif %}
+            {% if 'pdf.extract_images' in enabled_operations and 'pdf.to_image' not in enabled_operations %}
+            <a class="tool-card" href="/tools/pdf-extract-images" data-catalog-category="convert" data-catalog-order="11">
+              <span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="17" rx="3"/><circle cx="10" cy="10" r="2"/><path d="m4 18 6-4 4 2 4-5 6 6M14 19v7m-3-3 3 3 3-3"/></svg></span>
+              <span class="tool-card-copy"><strong data-pt="Extrair imagens do PDF" data-en="Extract images from PDF">Extract images from PDF</strong><small data-pt="Salve as imagens incorporadas" data-en="Save embedded images">Save embedded images</small></span>
+            </a>
+            {% endif %}
+            {% if 'pdf.to_image' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="pdf.to_image" data-catalog-order="11"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 4h9l5 5v15H7zM10 18l3-3 3 2 2-2 3 3"/></svg></span><span class="tool-card-copy"><strong data-i18n="pdfToImageTitle">PDF para JPG</strong><small data-i18n="pdfToImageHint">Uma imagem por página</small></span></button>
+            {% endif %}
+            {% if 'image.to_pdf' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.to_pdf" data-catalog-order="12"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 6h7v7H5zM16 6h7v7h-7zM5 17h7v7H5zM16 17h7v7h-7z"/></svg></span><span class="tool-card-copy"><strong data-i18n="imageToPdfTitle">JPG para PDF</strong><small data-i18n="imageToPdfHint">Uma página para cada imagem</small></span></button>
+            {% endif %}
+            {% if '/tools/pdf-watermark' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-watermark" data-catalog-order="14"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 4.5h9l5 5V23H7z"/><path d="m10.5 18 3.5-8 3.5 8M11.7 15.5h4.6"/></svg></span><span class="tool-card-copy"><strong data-i18n="watermarkTitle">Marca d’água</strong><small data-i18n="watermarkHint">Texto ou imagem em cada página</small></span><span class="tool-card-arrow" aria-hidden="true">↗</span></a>
+            {% endif %}
+            {% if '/tools/pdf-page-numbers' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-page-numbers" data-catalog-order="22"><span class="tool-icon icon-yellow"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 4.5h9l5 5V23H7z"/><path d="M10.5 13h7M10.5 17h7M12.5 10.5l-1 9M16.5 10.5l-1 9"/></svg></span><span class="tool-card-copy"><strong data-i18n="pageNumbersTitle">Números de página</strong><small data-i18n="pageNumbersHint">Adicione números ao seu PDF</small></span><span class="tool-card-arrow" aria-hidden="true">↗</span></a>
+            {% endif %}
+            {% if '/tools/pdf-organize' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-organize" data-catalog-category="organize" data-catalog-order="19"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4.5" y="5" width="8" height="8" rx="1.8"/><rect x="15.5" y="5" width="8" height="8" rx="1.8"/><rect x="4.5" y="15.5" width="8" height="8" rx="1.8"/><path d="M16.5 19.5h6m-3-3v6"/></svg></span><span class="tool-card-copy"><strong data-pt="Organizar PDF" data-en="Organize PDF">Organizar PDF</strong><small data-pt="Ordene, remova ou insira páginas" data-en="Reorder, remove or insert pages">Ordene, remova ou insira páginas</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-crop' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-crop" data-catalog-category="edit" data-catalog-order="27"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M8.5 4.5v15h15"/><path d="M4.5 8.5h15v15"/></svg></span><span class="tool-card-copy"><strong data-pt="Recortar PDF" data-en="Crop PDF">Recortar PDF</strong><small data-pt="Selecione a área visível das páginas" data-en="Select the visible page area">Selecione a área visível das páginas</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-edit' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-edit" data-catalog-category="edit" data-catalog-order="10"><span class="tool-icon icon-yellow"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6.5 4.5h9l4.5 4.5V23h-13.5z"/><path d="m14.5 18.5 6.2-6.2 2.3 2.3-6.2 6.2-2.8.5Z"/></svg></span><span class="tool-card-copy"><strong data-pt="Editar PDF" data-en="Edit PDF">Editar PDF</strong><small data-pt="Adicione texto, imagens, formas e notas" data-en="Add text, images, shapes and notes">Adicione texto, imagens, formas e notas</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-sign' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-sign" data-catalog-category="security" data-catalog-order="13"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m18.5 5.5 4 4-10.5 10.5-4.8.8.8-4.8Z"/><path d="M5.5 23.5c3-2 5.2 1 8-.8 1.8-1.1 3.2-.2 5.5-.2"/></svg></span><span class="tool-card-copy"><strong data-pt="Assinar PDF" data-en="Sign PDF">Assinar PDF</strong><small data-pt="Adicione sua assinatura visual" data-en="Add your visual signature">Adicione sua assinatura visual</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-sign-certificate' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-sign-certificate" data-catalog-category="security" data-catalog-order="31"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 4.5h14v19H7z"/><path d="M10 9h8m-8 4h8m-8 4h4"/><circle cx="19" cy="19" r="4"/><path d="m17.2 22.5-.7 3 2.5-1 2.5 1-.7-3"/></svg></span><span class="tool-card-copy"><strong data-pt="Assinar com certificado" data-en="Sign with certificate">Assinar com certificado</strong><small data-pt="Assinatura criptográfica PKCS#12" data-en="PKCS#12 cryptographic signature">Assinatura criptográfica PKCS#12</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-verify-signature' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-verify-signature" data-catalog-category="security" data-catalog-order="32"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 4.5h14v19H7z"/><path d="M10 9h8m-8 4h5"/><path d="m11 18 2.2 2.2 4.8-5"/></svg></span><span class="tool-card-copy"><strong data-pt="Verificar assinaturas" data-en="Verify signatures">Verificar assinaturas</strong><small data-pt="Confira integridade e alterações detectáveis" data-en="Check integrity and detectable changes">Confira integridade e alterações detectáveis</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-redact' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-redact" data-catalog-category="security" data-catalog-order="26"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6.5 4.5h10l5 5V23.5h-15z"/><rect x="9.5" y="12" width="9" height="3" rx="1" fill="currentColor"/><rect x="9.5" y="17" width="6.5" height="3" rx="1" fill="currentColor"/></svg></span><span class="tool-card-copy"><strong data-pt="Ocultar PDF" data-en="Redact PDF">Ocultar PDF</strong><small data-pt="Remova conteúdo de áreas selecionadas" data-en="Remove content from selected areas">Remova conteúdo de áreas selecionadas</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-forms' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-forms" data-catalog-category="edit" data-catalog-order="28"><span class="tool-icon icon-yellow"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5.5" y="4.5" width="17" height="19" rx="2.5"/><path d="m9 10.5 1.6 1.6 3-3M16 10.5h3.5M9 16.5h10"/></svg></span><span class="tool-card-copy"><strong data-pt="Formulários PDF" data-en="PDF forms">PDF forms</strong><small data-pt="Crie e preencha formulários" data-en="Create and fill forms">Create and fill forms</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-repair' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-repair" data-catalog-category="organize" data-catalog-order="21"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6.5 4.5h9.5l4.5 4.5v4"/><path d="M6.5 4.5V23h8"/><path d="M18.5 15.5v6m-3-3h6"/></svg></span><span class="tool-card-copy"><strong data-pt="Reparar PDF" data-en="Repair PDF">Reparar PDF</strong><small data-pt="Tente recuperar um PDF danificado" data-en="Try to recover a damaged PDF">Tente recuperar um PDF danificado</small></span></a>
-            {% if pdfa_available %}<a class="tool-card" href="/tools/pdf-pdfa" data-catalog-category="convert" data-catalog-order="20"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4.5 22 8v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V8Z"/><path d="m10.8 14.2 2.2 2.2 4.4-4.4"/></svg></span><span class="tool-card-copy"><strong data-pt="PDF para PDF/A" data-en="PDF to PDF/A">PDF para PDF/A</strong><small data-pt="Converter e validar PDF/A-2b" data-en="Convert and validate PDF/A-2b">Converter e validar PDF/A-2b</small></span></a>{% endif %}
+            {% endif %}
+            {% if pdfa_available %}
+            <a class="tool-card" href="/tools/pdf-pdfa" data-catalog-category="convert" data-catalog-order="20"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4.5 22 8v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V8Z"/><path d="m10.8 14.2 2.2 2.2 4.4-4.4"/></svg></span><span class="tool-card-copy"><strong data-pt="PDF para PDF/A" data-en="PDF to PDF/A">PDF para PDF/A</strong><small data-pt="Converter e validar PDF/A-2b" data-en="Convert and validate PDF/A-2b">Converter e validar PDF/A-2b</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-compare' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-compare" data-catalog-category="edit" data-catalog-order="25"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4" y="5.5" width="8.5" height="17" rx="1.8"/><rect x="15.5" y="5.5" width="8.5" height="17" rx="1.8"/><path d="M7 10.5h3M18 10.5h3M7 14.5h3M18 14.5h3"/></svg></span><span class="tool-card-copy"><strong data-pt="Comparar PDF" data-en="Compare PDF">Comparar PDF</strong><small data-pt="Compare páginas lado a lado" data-en="Compare pages side by side">Compare páginas lado a lado</small></span></a>
+            {% endif %}
+            {% if 'pdf.unlock' in enabled_operations %}
             <a class="tool-card" href="/tools/pdf-unlock" data-catalog-category="security" data-catalog-order="17"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="6.5" y="12.5" width="15" height="10.5" rx="2.5"/><path d="M10 12.5V9a4 4 0 0 1 7.6-1.7"/></svg></span><span class="tool-card-copy"><strong data-pt="Desbloquear PDF" data-en="Unlock PDF">Desbloquear PDF</strong><small data-pt="Remova a proteção com a senha atual" data-en="Remove protection using the current password">Remova a proteção com a senha atual</small></span></a>
+            {% endif %}
+            {% if 'pdf.protect' in enabled_operations %}
             <a class="tool-card" href="/tools/pdf-protect" data-catalog-category="security" data-catalog-order="18"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="6.5" y="12.5" width="15" height="10.5" rx="2.5"/><path d="M10 12.5V9a4 4 0 0 1 8 0v3.5"/><circle cx="14" cy="17.5" r="1.3"/></svg></span><span class="tool-card-copy"><strong data-pt="Proteger PDF" data-en="Protect PDF">Proteger PDF</strong><small data-pt="Proteja seu PDF com senha" data-en="Protect your PDF with a password">Proteja seu PDF com senha</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-to-word' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-to-word" data-catalog-category="convert" data-catalog-order="4"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5.5" y="4.5" width="17" height="19" rx="2.5"/><path d="m9.5 10.5 2 7 2.5-5.2 2.5 5.2 2-7"/></svg></span><span class="tool-card-copy"><strong data-pt="PDF para Word" data-en="PDF to Word">PDF para Word</strong><small data-pt="Crie um documento editável" data-en="Create an editable document">Crie um documento editável</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-to-powerpoint' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-to-powerpoint" data-catalog-category="convert" data-catalog-order="5"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4.5" y="5.5" width="19" height="14" rx="2.5"/><path d="M14 19.5v4M10 23.5h8"/><path d="M11 10v5m0-5h3a2 2 0 0 1 0 4h-3"/></svg></span><span class="tool-card-copy"><strong data-pt="PDF para PowerPoint" data-en="PDF to PowerPoint">PDF para PowerPoint</strong><small data-pt="Crie slides com texto e imagens editáveis" data-en="Create slides with editable text and images">Crie slides com texto e imagens editáveis</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-to-excel' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-to-excel" data-catalog-category="convert" data-catalog-order="6"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="5" width="18" height="18" rx="2.5"/><path d="M5 11h18M5 17h18M12 5v18"/></svg></span><span class="tool-card-copy"><strong data-pt="PDF para Excel" data-en="PDF to Excel">PDF para Excel</strong><small data-pt="Extraia tabelas e texto para uma planilha" data-en="Extract tables and text into a spreadsheet">Extraia tabelas e texto para uma planilha</small></span></a>
+            {% endif %}
+            {% if '/tools/html-to-pdf' in enabled_routes %}
             <a class="tool-card" href="/tools/html-to-pdf" data-catalog-category="convert" data-catalog-order="16"><span class="tool-icon icon-rose"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4" y="5.5" width="20" height="17" rx="2.5"/><path d="M4 10h20M11 14l-2.5 2.5L11 19m6-5 2.5 2.5L17 19"/></svg></span><span class="tool-card-copy"><strong data-pt="HTML para PDF" data-en="HTML to PDF">HTML para PDF</strong><small data-pt="HTML local ou URL pública" data-en="Local HTML or public URL">HTML local ou URL pública</small></span></a>
+            {% endif %}
+            {% if '/tools/html-to-image' in enabled_routes %}
             <a class="tool-card" href="/tools/html-to-image" data-catalog-category="convert" data-catalog-order="17"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4" y="5.5" width="20" height="17" rx="2.5"/><path d="M4 10h20"/><circle cx="9.5" cy="14" r="1.4"/><path d="m7 20 4.5-4 3 2.5 2.5-2 4 3.5"/></svg></span><span class="tool-card-copy"><strong data-pt="HTML para imagem" data-en="HTML to image">HTML para imagem</strong><small data-pt="HTML local ou URL pública para JPG/SVG" data-en="Local HTML or public URL to JPG/SVG">HTML local ou URL pública para JPG/SVG</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-to-markdown' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-to-markdown" data-catalog-category="convert" data-catalog-order="31"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="7" width="21" height="14" rx="2.5"/><path d="M7.5 17v-6l2.5 3 2.5-3v6m6-6v6m-2.2-2.2 2.2 2.2 2.2-2.2"/></svg></span><span class="tool-card-copy"><strong data-pt="PDF para Markdown" data-en="PDF to Markdown">PDF para Markdown</strong><small data-pt="Extraia texto e imagens" data-en="Extract text and images">Extraia texto e imagens</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-ocr' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-ocr" data-catalog-category="intelligence" data-catalog-order="24"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 9V5h4M19 5h4v4M5 19v4h4M19 23h4v-4"/><path d="M9 11h10M9 14.5h10M9 18h6"/></svg></span><span class="tool-card-copy"><strong data-pt="OCR PDF" data-en="OCR PDF">OCR PDF</strong><small data-pt="Torne digitalizações pesquisáveis" data-en="Make scanned PDFs searchable">Torne digitalizações pesquisáveis</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-summary' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-summary" data-catalog-category="intelligence" data-catalog-order="29"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 5h11l5 5v13H6z"/><path d="M9.5 13h9M9.5 16.5h6"/><path d="m19 5.5 1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1Z"/></svg></span><span class="tool-card-copy"><strong data-pt="Resumir PDF" data-en="Summarize PDF">Resumir PDF</strong><small data-pt="Resumo conciso com modelo de IA local" data-en="Concise summary with a local AI model">Resumo conciso com modelo de IA local</small></span></a>
+            {% endif %}
+            {% if '/tools/pdf-translate' in enabled_routes %}
             <a class="tool-card" href="/tools/pdf-translate" data-catalog-category="intelligence" data-catalog-order="30"><span class="tool-icon icon-lilac"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 8h10M10 5.5V8m-3 0c.5 4 2.5 6.5 6 8m-6 0c3-1.5 5-4 5.5-8"/><path d="m15.5 22 3.8-9 3.7 9m-6.3-2.6h5.1"/></svg></span><span class="tool-card-copy"><strong data-pt="Traduzir PDF" data-en="Translate PDF">Traduzir PDF</strong><small data-pt="Tradução local entre português e inglês" data-en="Local translation between Portuguese and English">Tradução local entre português e inglês</small></span></a>
+            {% endif %}
+            {% if '/tools/scan-to-pdf' in enabled_routes %}
             <a class="tool-card" href="/tools/scan-to-pdf" data-catalog-category="workflows" data-catalog-order="23"><span class="tool-icon icon-peach"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="6.5" y="4" width="15" height="20" rx="2.8"/><path d="M4 14h20"/><path d="M10 9.5h8M10 18.5h5"/></svg></span><span class="tool-card-copy"><strong data-pt="Digitalize e transforme em PDF" data-en="Scan to PDF">Digitalize e transforme em PDF</strong><small data-pt="Capture, organize e gire páginas" data-en="Capture, organize, and rotate pages">Capture, organize e gire páginas</small></span></a>
+            {% endif %}
             {% for family, label, order in [('word', 'Word', 7), ('powerpoint', 'PowerPoint', 8), ('excel', 'Excel', 9)] %}
+            {% if 'office.' ~ family ~ '_to_pdf' in enabled_operations %}
             <a class="tool-card" href="/tools/office-to-pdf/{{ family }}" data-catalog-category="convert" data-catalog-order="{{ order }}"><span class="tool-icon {% if family == 'word' %}icon-blue{% elif family == 'powerpoint' %}icon-peach{% else %}icon-mint{% endif %}"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6.5 4.5h9.5l5 5V23.5h-14.5z"/><path d="M16 4.5v5h5M10 14.5h8m-3-3 3 3-3 3"/></svg></span><span class="tool-card-copy"><strong data-pt="{{ label }} para PDF" data-en="{{ label }} to PDF">{{ label }} para PDF</strong><small data-pt="Converta documentos localmente" data-en="Convert documents locally">Converta documentos localmente</small></span></a>
+            {% endif %}
             {% endfor %}
             {% for title_pt, title_en, category, order in pdf_coming_soon %}
             <button class="tool-card coming-soon-card" type="button" disabled data-catalog-category="{{ category }}" data-catalog-order="{{ order }}"><span class="tool-icon icon-lilac" aria-hidden="true">✦</span><span class="tool-card-copy"><strong data-pt="{{ title_pt }}" data-en="{{ title_en }}">{{ title_pt }}</strong><small data-i18n="comingSoon">Em breve</small></span><span class="soon-pill" data-i18n="comingSoon">Em breve</span></button>

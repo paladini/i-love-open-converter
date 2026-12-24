@@ -13,7 +13,7 @@ from .api.pages import register_pages
 from .api.previews import register_previews
 from .capabilities import CapabilityManifest, CapabilityManifestError
 from .config import Settings, get_settings
-from .database import initialize
+from .database import initialize, publish_operation_policy
 from .feature_runtime import load_feature_symbols
 from .http_runtime import (
     BASE_DIR,
@@ -28,7 +28,9 @@ def create_app(
     capability_manifest: CapabilityManifest | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    manifest = capability_manifest or DEFAULT_CAPABILITY_MANIFEST
+    manifest = (capability_manifest or DEFAULT_CAPABILITY_MANIFEST).restrict_operations(
+        settings.allowed_operations
+    )
     enabled_operations = manifest.implemented_operation_ids
     raw_operation = manifest.operation("image.from_raw")
     raw_extensions = frozenset(raw_operation.input_extensions) if raw_operation else frozenset()
@@ -53,6 +55,7 @@ def create_app(
         settings.prepare()
         remove_legacy_password_sidecars(settings.jobs_dir)
         initialize(settings.database_path)
+        publish_operation_policy(settings.database_path, enabled_operations)
         credential_broker.start()
         try:
             yield
@@ -61,6 +64,7 @@ def create_app(
 
     app = FastAPI(title="I Love Open Converter", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.settings = settings
+    app.state.enabled_operations = ",".join(sorted(enabled_operations))
     app.state.capability_manifest = manifest
     app.state.credential_broker = credential_broker
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
