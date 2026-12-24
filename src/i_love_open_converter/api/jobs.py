@@ -257,4 +257,5 @@ def register_jobs(
             path,
             filename=artifact["name"],
             media_type=media_type or "application/octet-stream",
+            headers={"Cache-Control": "no-store"},
         )
