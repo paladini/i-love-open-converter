@@ -1,0 +1,70 @@
+name: Product site
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - docs/screenshots/**
+      - docs/brand/media/exports/campaign-open-graph-en.png
+      - src/i_love_open_converter/static/brand/mark.png
+      - .github/workflows/pages.yml
+  pull_request:
+    paths:
+      - site/**
+      - .github/workflows/pages.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build preview and verify both locales
+        run: |
+          python site/build.py _site
+          python site/build.py "$RUNNER_TEMP/released" --released
+          grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/index.html"
+          grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/pt-br.html"
+          grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/index.html"
+          grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/pt-br.html"
+          grep -Fq 'cp .env.example .env' _site/index.html
+      - name: Prefer the verified Windows release once published
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if stable=$(gh release view v1.9.0 --json isDraft,isPrerelease \
+            --jq '(.isDraft or .isPrerelease) | not' 2>"$RUNNER_TEMP/release.err"); then
+            if [[ "$stable" == true ]]; then
+              python site/build.py _site --released
+            fi
+          elif ! grep -qi 'release not found' "$RUNNER_TEMP/release.err"; then
+            cat "$RUNNER_TEMP/release.err" >&2
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event.release.tag_name == 'v1.9.0')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
