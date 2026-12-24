@@ -124,6 +124,16 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 ## Início rápido com Docker
 
+### Windows sem Git
+
+1. Inicie o Docker Desktop no modo de contêineres Linux. Baixe **Source code (zip)** de uma [versão](https://github.com/paladini/i-love-open-converter/releases) que inclua os atalhos. Extraia tudo em uma pasta privada com permissão de escrita e sem sincronização na nuvem.
+2. Clique duas vezes em **Start.cmd**. Na primeira execução, o Docker baixa a imagem completa. O navegador abre quando o aplicativo e o worker estiverem prontos.
+3. Ao terminar, clique duas vezes em **Stop.cmd**. Fechar o navegador mantém os serviços ativos. A parada preserva `data` e `.env`.
+
+Os atalhos usam o contexto `desktop-linux` do Docker Desktop e limitam o acesso a `127.0.0.1`. Use uma pasta exclusiva para esta instalação. Se a porta estiver ocupada, altere `APP_PORT` no `.env` e inicie novamente. Para baixar uma imagem menor, copie `.env.example` para `.env` antes da primeira execução e escolha um [perfil](docs/deployment-profiles.pt-BR.md) em `IMAGE_TAG`. O atalho preserva as configurações existentes.
+
+### Linha de comando (todos os sistemas)
+
 Requisitos: Docker Engine e Docker Compose v2.
 
 ```sh

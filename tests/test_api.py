@@ -1804,6 +1804,7 @@ def test_meme_worker_failure_has_no_partial_download(settings, jpeg_bytes, monke
 
     assert status.json()["state"] == "failed"
     assert download.status_code == 409
+    assert not (settings.jobs_dir / submitted.json()["job_id"] / "input").exists()
     assert not list((settings.jobs_dir / submitted.json()["job_id"] / "output").glob("*"))
 
 
@@ -2459,10 +2460,13 @@ def test_convert_job_moves_from_queued_to_downloadable(settings, jpeg_bytes):
         assert succeeded.status_code == 200
         assert succeeded.json()["state"] == "succeeded"
         assert succeeded.json()["files"][0]["name"] == "paisagem.png"
+        assert succeeded.json()["input_size_bytes"] == len(jpeg_bytes)
+        assert not (settings.jobs_dir / payload["job_id"] / "input").exists()
 
         download = client.get(succeeded.json()["download_url"])
         assert download.status_code == 200
         assert download.headers["content-type"] == "image/png"
+        assert download.headers["cache-control"] == "no-store"
         with Image.open(BytesIO(download.content)) as converted:
             assert converted.format == "PNG"
             assert converted.size == (16, 12)
@@ -2644,6 +2648,42 @@ def test_pdf_merge_requires_multiple_files(settings, jpeg_bytes):
     assert response.json()["error"]["code"] == "invalid_options"
 
 
+def test_input_cleanup_failure_preserves_download_and_retries_at_expiry(
+    settings, jpeg_bytes, monkeypatch, caplog
+):
+    import shutil
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.convert", "options": '{"format":"PNG"}'},
+            files=_multipart("private-upload.jpg", jpeg_bytes),
+        )
+        job_id = submitted.json()["job_id"]
+        inputs = settings.jobs_dir / job_id / "input"
+        remove_tree = shutil.rmtree
+
+        def locked(path, *, ignore_errors=False):
+            if path == inputs:
+                raise PermissionError("private-upload.jpg")
+            return remove_tree(path, ignore_errors=ignore_errors)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(shutil, "rmtree", locked)
+            assert process_one_job(settings)
+        assert inputs.exists()
+        assert "Could not discard input files" in caplog.text
+        assert "private-upload.jpg" not in caplog.text
+        assert client.get(f"/api/jobs/{job_id}/download").status_code == 200
+
+    with sqlite3.connect(settings.database_path) as connection:
+        connection.execute(
+            "UPDATE conversion_jobs SET expires_at = '2000-01-01' WHERE id = ?", (job_id,)
+        )
+    assert cleanup_expired_jobs(settings) == 1
+    assert not inputs.exists()
+
+
 def test_expired_terminal_job_is_removed_with_its_files(settings, jpeg_bytes):
     with TestClient(create_app(settings)) as client:
         submitted = client.post(
@@ -2666,6 +2706,38 @@ def test_expired_terminal_job_is_removed_with_its_files(settings, jpeg_bytes):
     assert not job_dir.exists()
     with TestClient(create_app(settings)) as client:
         assert client.get(f"/api/jobs/{job_id}").status_code == 404
+
+
+def test_batch_conversion_disambiguates_existing_suffixes_and_case(settings):
+    names = ["photo.png", "photo-3.png", "photo.png", "PHOTO.png", "photo-4.png"]
+    files = []
+    for width, name in enumerate(names, start=1):
+        image = BytesIO()
+        Image.new("RGB", (width, 8), "red").save(image, format="PNG")
+        files.append(("files", (name, image.getvalue(), "image/png")))
+
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.convert", "options": '{"format":"JPEG"}'},
+            files=files,
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings)
+        result = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+
+    assert result.status_code == 200
+    with ZipFile(BytesIO(result.content)) as archive:
+        assert archive.namelist() == [
+            "photo.jpg",
+            "photo-3.jpg",
+            "photo-4.jpg",
+            "PHOTO-5.jpg",
+            "photo-4-5.jpg",
+        ]
+        for width, name in enumerate(archive.namelist(), start=1):
+            with Image.open(BytesIO(archive.read(name))) as converted:
+                assert converted.size == (width, 8)
 
 
 def test_batch_resize_returns_zip_with_aspect_ratio_preserved(settings, jpeg_bytes):
@@ -3678,6 +3750,9 @@ def test_interrupted_processing_job_is_requeued_and_partial_output_removed(setti
     assert not output_dir.exists()
     with TestClient(create_app(settings)) as client:
         assert client.get(f"/api/jobs/{job_id}").json()["state"] == "queued"
+        assert process_one_job(settings)
+        assert client.get(f"/api/jobs/{job_id}/download").status_code == 200
+        assert not (settings.jobs_dir / job_id / "input").exists()
 
 
 @pytest.mark.parametrize("output_format", ["PNG", "JPEG", "WEBP"])

@@ -174,7 +174,13 @@ def test_worker_fails_unavailable_persisted_job_and_continues_to_next_job(settin
             ("2026-01-01T00:00:00.000002+00:00", next_id),
         )
 
+    for job_id in (unavailable_id, next_id):
+        inputs = settings.jobs_dir / job_id / "input"
+        inputs.mkdir(parents=True)
+        (inputs / "original").write_bytes(b"original")
     assert process_one_job(settings, manifest)
+    assert not (settings.jobs_dir / unavailable_id / "input").exists()
+    assert (settings.jobs_dir / next_id / "input" / "original").is_file()
     unavailable = get_job(settings.database_path, unavailable_id)
     assert unavailable is not None
     assert unavailable["state"] == "failed"

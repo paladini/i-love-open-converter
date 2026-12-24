@@ -119,6 +119,16 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
+### Windows without Git
+
+1. Start Docker Desktop in Linux containers mode. Download the **Source code (zip)** from a [release](https://github.com/paladini/i-love-open-converter/releases) that includes the launchers. Extract everything to a private, writable folder outside cloud sync.
+2. Double-click **Start.cmd**. The first run downloads the full image. Once the web app and worker are healthy, your browser opens automatically.
+3. Double-click **Stop.cmd** when done. Closing the browser leaves the services running. Stopping preserves `data` and `.env`.
+
+The shortcuts use Docker Desktop's `desktop-linux` context and force local access on `127.0.0.1`. Use a dedicated folder for this installation. To change a busy port, edit `APP_PORT` in `.env` and start again. For a smaller download, copy `.env.example` to `.env` before first launch and choose a [profile](docs/deployment-profiles.md) via `IMAGE_TAG`. Existing settings are preserved.
+
+### Command line (all platforms)
+
 Requirements: Docker Engine and Docker Compose v2.
 
 ```sh

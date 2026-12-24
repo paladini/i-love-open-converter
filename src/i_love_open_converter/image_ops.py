@@ -444,7 +444,8 @@ def process_image(
             raise UnsupportedImageError
         if getattr(opened, "n_frames", 1) != 1:
             raise UnsupportedImageError
-        image = ImageOps.exif_transpose(opened)
+        ImageOps.exif_transpose(opened, in_place=True)
+        image: Image.Image = opened
         icc_profile = image.info.get("icc_profile")
         if operation == "image.resize":
             if "percent" in options:
@@ -518,11 +519,11 @@ def process_image(
             image = _apply_image_watermark(image, options, watermark_path)
         if output_format == "JPEG":
             if image.mode in {"RGBA", "LA"} or (image.mode == "P" and "transparency" in image.info):
-                rgba = image.convert("RGBA")
+                rgba = image if image.mode == "RGBA" else image.convert("RGBA")
                 background = Image.new("RGB", rgba.size, "white")
                 background.paste(rgba, mask=rgba.getchannel("A"))
                 image = background
-            else:
+            elif image.mode != "RGB":
                 image = image.convert("RGB")
             image.save(
                 destination,

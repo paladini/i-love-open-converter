@@ -283,6 +283,21 @@ def _pdf_text_edit_error_message(code: str, language: str) -> str:
     )
 
 
+def _discard_completed_inputs(settings: Settings, job_id: str) -> None:
+    try:
+        if not job_id or Path(job_id).name != job_id or job_id == "..":
+            return
+        inputs = settings.jobs_dir.resolve() / job_id / "input"
+        if inputs.resolve() != inputs:
+            return
+        shutil.rmtree(inputs)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        # Expiry cleanup retries the entire directory. Avoid logging filenames.
+        logger.warning("Could not discard input files for completed job %s", job_id)
+
+
 def process_one_job(
     settings: Settings, capability_manifest: CapabilityManifest | None = None
 ) -> bool:
@@ -311,6 +326,7 @@ def process_one_job(
             message,
             settings.job_retention_hours,
         )
+        _discard_completed_inputs(settings, job_id)
         return True
 
     load_feature_symbols(operation_capability.modules, globals(), package="i_love_open_converter")
@@ -801,6 +817,8 @@ def process_one_job(
     finally:
         if job["operation"] == "pdf.sign_certificate":
             _remove_signing_certificate_input(settings, job)
+    # Interrupted jobs need their inputs until a terminal state has been persisted.
+    _discard_completed_inputs(settings, job_id)
     return True
 
 
