@@ -154,6 +154,15 @@
   }) {
     if (!container) return;
     container.replaceChildren();
+    if (downloadUrl && /\.zip$/i.test(filename)) {
+      const message = document.createElement("p");
+      message.textContent = lang === "en"
+        ? "Download the ZIP and extract it on your device. In the next tool, select the extracted files you want to use."
+        : "Baixe o ZIP e extraia os arquivos no seu dispositivo. Na próxima ferramenta, selecione os arquivos extraídos que deseja usar.";
+      container.append(message);
+      container.hidden = false;
+      return;
+    }
     const suggestions = suggestNextTools(filename, currentTool);
     if (!suggestions.length || !downloadUrl) {
       container.hidden = true;

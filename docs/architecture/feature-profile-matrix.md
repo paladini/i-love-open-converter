@@ -211,6 +211,22 @@ guides provide the full procedure.
 
 ## CI image-size measurements
 
+### Version 1.9.0 candidate
+
+The README and deployment guides use these compressed OCI payloads from
+[CI run 51728415035](https://github.com/paladini/i-love-open-converter/actions/runs/51728415035)
+at `1dade2d`. Each figure sums the compressed layers, configuration and
+platform manifest. Published tags can differ after subsequent changes.
+
+| Profile | linux/amd64 bytes | linux/arm64 bytes |
+| --- | ---: | ---: |
+| `essentials` | 108,156,960 | 107,099,094 |
+| `full` | 1,062,500,509 | 996,875,718 |
+| `images` | 407,393,076 | 375,373,317 |
+| `pdf` | 867,002,079 | 808,744,104 |
+
+### Historical comparison
+
 The previous published full image at v1.6.2 (`main`,
 `e07948c0c329d10619bce82772e25c93108010a7`) is the versioned comparison
 baseline. Its historical native CI measurements are:

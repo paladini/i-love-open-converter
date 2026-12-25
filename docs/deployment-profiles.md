@@ -15,7 +15,7 @@ operations included in that image.
 
 For a new installation, copy [`.env.essentials`](../.env.essentials) to `.env`.
 If it says `local-essentials`, follow the local build below. Release bundles
-starting with 1.9.0 will pin `<version>-essentials`. After verifying the
+starting with 1.9.0 pin `<version>-essentials`. After verifying the
 release in both registries, run `docker compose up -d`. Both services use
 the same image. The Windows launcher prepares this file on a fresh install
 and preserves an existing `.env`. If only the SQLite database exists, it
@@ -111,9 +111,12 @@ megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1,062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1,063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+In this 1.9.0 candidate build, Essentials was about 89–90% smaller than Full.
 
 For these builds, the `images` profile is about 62% smaller than `full`, and
 `pdf` is about 18–19% smaller. These figures describe the compressed image
