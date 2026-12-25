@@ -138,6 +138,8 @@ Os atalhos usam o contexto `desktop-linux` do Docker Desktop e limitam o acesso 
 
 ### Terminal (Linux, macOS ou WSL)
 
+Na pasta extraída da versão, execute `sh converter.sh`. Ele inicia o Docker Compose com acesso local e abre o navegador quando os serviços estiverem prontos. Use `sh converter.sh stop` para parar os serviços mantendo seus arquivos. Use um socket Docker local e seu usuário comum. O arquivo `.env` existente é preservado. Em servidores sem navegador, defina `ILOC_NO_BROWSER=1`.
+
 Requisitos: Docker Engine e Docker Compose v2.
 
 ```sh
