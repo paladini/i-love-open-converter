@@ -15,14 +15,18 @@ This changelog records user-facing changes included in each release.
 - Explore the bilingual product site with local screenshots and installation instructions. (#154, @paladini)
 - Exercise offline workflows and measure memory, disk use and latency with synthetic inputs. (#159, #166, @paladini)
 - Start and stop the local Docker Compose deployment on Windows with a double click. (#148, @paladini)
+- Follow the bilingual Essentials walkthrough and compare tested image and PDF workflows. (#170, #171, @paladini)
+- See how to continue editing files from a downloaded ZIP. (#176, @paladini)
 
 ### Changed
 
 - Discard uploaded inputs after processing and discourage caching of downloads. (#137, @paladini)
 - Reuse decoded image buffers to reduce peak memory during photo conversion. (#152, @paladini)
+- Observe worker heartbeats without timing races and cancel superseded CI builds on the same ref. (#175, @paladini)
 
 ### Fixed
 
+- Select JPEG when opening Convert to JPG, while preserving explicit format choices. (#173, @paladini)
 - Restore scripts on packaged tool pages and bundle missing local assets. (#159, #165, @paladini)
 - Keep tools usable when browser storage is disabled. (#164, @paladini)
 - Report insufficient upload space and clean partial jobs. (#162, @paladini)

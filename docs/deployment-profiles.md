@@ -111,9 +111,12 @@ megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1,062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1,063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+In this 1.9.0 candidate build, Essentials was about 89–90% smaller than Full.
 
 For these builds, the `images` profile is about 62% smaller than `full`, and
 `pdf` is about 18–19% smaller. These figures describe the compressed image

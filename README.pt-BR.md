@@ -87,9 +87,12 @@ comprimido em megabytes decimais:
 
 | Perfil | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1.062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1.063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+Nesta medição do candidato à versão 1.9.0, o Essentials foi cerca de 89–90% menor que o Full.
 
 Nessas compilações, `images` é cerca de 62% menor que `full`; `pdf` é cerca
 de 18–19% menor. Consulte a
