@@ -23,7 +23,7 @@ dev = [
 image-raster = ["pillow==13.0.0"]
 image-to-pdf = ["opencv-python-headless==4.14.0.94"]
 image-privacy = ["opencv-python-headless==4.14.0.94"]
-image-background = ["rembg[cpu]==2.0.92", "onnxruntime==1.32.0"]
+image-background = ["rembg[cpu]==2.0.94", "onnxruntime==1.32.0"]
 image-raw = ["rawpy==0.28.0"]
 image-psd = ["psd-tools[composite]==1.28.0", "olefile==0.47"]
 office-import = ["olefile==0.47"]
