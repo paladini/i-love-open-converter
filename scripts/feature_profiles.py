@@ -18,7 +18,8 @@ MANIFEST_PATH = ROOT / "src/i_love_open_converter/capabilities.json"
 PYPROJECT_PATH = ROOT / "pyproject.toml"
 SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "essentials", "custom"})
 PROFILE_SHARED_PACKS = {"images": ("image-to-pdf",), "pdf": ("image-to-pdf",)}
-STATIC_REFERENCE = re.compile(r"(?:/static/|path=)\s*['\"]/?([^'\"?\s]+)")
+# Literal /static/ URLs put the quote before the prefix. Jinja's path argument puts it after '='.
+STATIC_REFERENCE = re.compile(r"""(?:["']/static/|\bpath\s*=\s*["']/?)([^'"?#\s]+)""")
 
 
 class ProfileError(ValueError):
