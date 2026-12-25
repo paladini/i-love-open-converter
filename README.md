@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://paladini.io/i-love-open-converter/">Product tour</a> ·
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
   <a href="#quick-start-with-docker">Quick start</a> ·
   <a href="docs/alternative-to-ilovepdf-and-iloveimg.md">Alternative guide</a> ·
@@ -142,12 +143,7 @@ git clone https://github.com/paladini/i-love-open-converter.git &&
 cd i-love-open-converter &&
 cp .env.essentials .env &&
 mkdir -p data &&
-if grep -q '^IMAGE_TAG=local-essentials' .env; then
-  docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials . &&
-    docker compose up -d --pull never
-else
-  docker compose up -d
-fi
+docker compose up -d --wait
 ```
 
 Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`.
@@ -174,7 +170,7 @@ Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATION
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.8.0` |
+| `IMAGE_TAG` | `1.9.0` |
 | `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |

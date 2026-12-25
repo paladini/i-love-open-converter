@@ -4,9 +4,16 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-25
+
 ### Added
 
-- Build Essentials locally for everyday PDF and image conversions without AI models, OCR or URL capture. (#146, @paladini)
+- Start with Essentials for everyday PDF and image conversions without AI models, OCR or URL capture. Existing unqualified tags continue to select Full. (#146, #156, @paladini)
+- Limit available operations with `ALLOWED_OPERATIONS` on both the web service and worker. (#157, @paladini)
+- See when a result expires and delete it early from the submitting browser. (#155, @paladini)
+- Run `sh converter.sh` to start the local app on macOS and Linux. (#160, @paladini)
+- Explore the bilingual product site with local screenshots and installation instructions. (#154, @paladini)
+- Exercise offline workflows and measure memory, disk use and latency with synthetic inputs. (#159, #166, @paladini)
 - Start and stop the local Docker Compose deployment on Windows with a double click. (#148, @paladini)
 
 ### Changed
@@ -16,6 +23,10 @@ This changelog records user-facing changes included in each release.
 
 ### Fixed
 
+- Restore scripts on packaged tool pages and bundle missing local assets. (#159, #165, @paladini)
+- Keep tools usable when browser storage is disabled. (#164, @paladini)
+- Report insufficient upload space and clean partial jobs. (#162, @paladini)
+- Install the scan runtime in custom image-to-PDF builds. (#158, @paladini)
 - Preserve batch ZIP entries when filenames collide, including case differences. (#150, @paladini)
 
 ## [1.8.0] - 2026-12-24

@@ -144,7 +144,7 @@ for ($index = 0; $index -lt $creates.Count; $index++) {
 # The previous release has no Essentials manifest.
 Reset-DockerMock
 & $script -Version "1.8.0"
-if ((Get-CreateCalls).Count -ne 6 -or ($global:dockerCalls.Args -match 'essentials')) {
+if (@(Get-CreateCalls).Count -ne 6 -or ($global:dockerCalls.Args -match 'essentials')) {
     throw "Legacy releases must retain their three-profile layout."
 }
 
@@ -153,7 +153,7 @@ foreach ($mode in @("missing-arm", "missing-pdf-arm", "missing-essentials-arm", 
     Reset-DockerMock -Mode $mode
     $failed = $false
     try { & $script -Version "1.9.0" } catch { $failed = $true }
-    if (-not $failed -or (Get-CreateCalls).Count -ne 0) {
+    if (-not $failed -or @(Get-CreateCalls).Count -ne 0) {
         throw "Expected $mode to fail before any Docker Hub write."
     }
 }
@@ -161,14 +161,14 @@ foreach ($mode in @("missing-arm", "missing-pdf-arm", "missing-essentials-arm", 
 # Attestation descriptors are not runnable platforms and remain acceptable.
 Reset-DockerMock -Mode "attestation"
 & $script -Version "1.9.0"
-if ((Get-CreateCalls).Count -ne 8) { throw "Expected attestation descriptors to be ignored." }
+if (@(Get-CreateCalls).Count -ne 8) { throw "Expected attestation descriptors to be ignored." }
 
 # All version tags are copied before they are validated; aliases must wait for
 # every profile's copied version manifests to match GHCR.
 Reset-DockerMock -Mode "version-mismatch"
 $failed = $false
 try { & $script -Version "1.9.0" } catch { $failed = $true }
-if (-not $failed -or (Get-CreateCalls).Count -ne 4) {
+if (-not $failed -or @(Get-CreateCalls).Count -ne 4) {
     throw "A mismatched version profile must fail before moving aliases are promoted."
 }
 $versionCalls = @(Get-CreateCalls)
@@ -197,9 +197,9 @@ foreach ($mode in @("copy-fails")) {
     Reset-DockerMock -Mode $mode
     $failed = $false
     try { & $script -Version "1.9.0" } catch { $failed = $true }
-    if (-not $failed -or (Get-CreateCalls).Count -ne 1) {
+    if (-not $failed -or @(Get-CreateCalls).Count -ne 1) {
         $callsText = @($global:dockerCalls | ForEach-Object { $_.Args -join " " }) -join "`n"
-        throw "Expected $mode to stop after its failing Docker Hub copy (failed=$failed, creates=$((Get-CreateCalls).Count), mode=$global:dockerMode).`n$callsText"
+        throw "Expected $mode to stop after its failing Docker Hub copy (failed=$failed, creates=$(@(Get-CreateCalls).Count), mode=$global:dockerMode).`n$callsText"
     }
 }
 

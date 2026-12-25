@@ -15,7 +15,7 @@ aceitam somente as operações incluídas nela.
 
 Para uma instalação nova, copie [`.env.essentials`](../.env.essentials) para
 `.env`. Se a tag for `local-essentials`, siga as instruções de compilação abaixo.
-A partir da versão 1.9.0, os pacotes usarão `<versão>-essentials`. Após
+A partir da versão 1.9.0, os pacotes usam `<versão>-essentials`. Após
 confirmar a publicação nos dois registros, execute `docker compose up -d`.
 Os dois serviços usam a mesma imagem. No Windows, o atalho prepara o arquivo
 em instalações novas e preserva o `.env` existente. Se encontrar apenas o

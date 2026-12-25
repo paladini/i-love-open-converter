@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://paladini.io/i-love-open-converter/pt-br.html">Conheça o projeto</a> ·
   <a href="README.md">English</a> ·
   <a href="#início-rápido-com-docker">Início rápido</a> ·
   <a href="docs/alternative-to-ilovepdf-and-iloveimg.pt-BR.md">Guia de alternativa</a> ·
@@ -147,12 +148,7 @@ git clone https://github.com/paladini/i-love-open-converter.git &&
 cd i-love-open-converter &&
 cp .env.essentials .env &&
 mkdir -p data &&
-if grep -q '^IMAGE_TAG=local-essentials' .env; then
-  docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials . &&
-    docker compose up -d --pull never
-else
-  docker compose up -d
-fi
+docker compose up -d --wait
 ```
 
 Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o serviço web, que não tem autenticação, ao endereço de loopback do host Docker. O aplicativo web e o worker são serviços separados, e os dados ficam em `./data`.
@@ -179,7 +175,7 @@ Deixe `ALLOWED_OPERATIONS` em branco para permitir todas as ferramentas instalad
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.8.0` |
+| `IMAGE_TAG` | `1.9.0` |
 | `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
