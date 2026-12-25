@@ -43,20 +43,21 @@
       </div>
       <fieldset class="gallery">
         <legend class="sr">$gallery</legend>
+        <p class="small">Essentials · $version · <a href="#tour">$walkthrough</a></p>
         <label><input name="example" type="radio" checked><span>$images</span></label>
         <label><input name="example" type="radio"><span>PDF</span></label>
         <label><input name="example" type="radio"><span>$catalog</span></label>
         <figure>
-          <a class="shot photo" href="image-compress-result.jpg"><img src="image-compress-result.jpg" alt="$imageAlt"></a>
-          <figcaption>$imageCaption <a href="image-compress-result.jpg">$view ↗</a></figcaption>
+          <a class="shot photo" href="compress-$locale.jpg"><img src="compress-$locale.jpg" alt="$imageAlt"></a>
+          <figcaption>$imageCaption <a href="compress-$locale.jpg">$view ↗</a></figcaption>
         </figure>
         <figure>
-          <a class="shot pdf" href="pdf-page-numbers-result.jpg"><img src="pdf-page-numbers-result.jpg" alt="$pdfAlt"></a>
-          <figcaption>$pdfCaption <a href="pdf-page-numbers-result.jpg">$view ↗</a></figcaption>
+          <a class="shot pdf" href="merge-$locale.jpg"><img src="merge-$locale.jpg" alt="$pdfAlt"></a>
+          <figcaption>$pdfCaption <a href="merge-$locale.jpg">$view ↗</a></figcaption>
         </figure>
         <figure>
-          <a class="shot home" href="home.jpg"><img src="home.jpg" alt="$homeAlt"></a>
-          <figcaption>$homeCaption <a href="home.jpg">$view ↗</a></figcaption>
+          <a class="shot home" href="catalog-$locale.jpg"><img src="catalog-$locale.jpg" alt="$homeAlt"></a>
+          <figcaption>$homeCaption <a href="catalog-$locale.jpg">$view ↗</a></figcaption>
         </figure>
       </fieldset>
     </section>
@@ -82,9 +83,14 @@
           <details>
             <summary>Docker Compose</summary>
             <p>$cli</p>
-            <pre><code>cp $env_file .env &amp;&amp;
+            <pre><code>sh converter.sh</code></pre>
+            <p>$stopCli <code>sh converter.sh stop</code></p>
+            <div $manual_hidden>
+              <p>$manualSteps</p>
+              <pre><code>cp .env.essentials .env &amp;&amp;
 mkdir -p data &amp;&amp;
 docker compose up -d</code></pre>
+            </div>
             <p>$visit <code>http://127.0.0.1:8080</code></p>
             <a href="https://github.com/paladini/i-love-open-converter/blob/$ref/$readme">$guide ↗</a>
           </details>
@@ -92,9 +98,36 @@ docker compose up -d</code></pre>
             <summary>$profiles</summary>
             <p>$packs</p>
             <p>$essential</p>
-            <a href="https://github.com/paladini/i-love-open-converter/blob/$guide_ref/docs/$profileDoc">$compare ↗</a>
+            <a href="https://github.com/paladini/i-love-open-converter/blob/$ref/docs/$profileDoc">$compare ↗</a>
           </details>
         </div>
+      </div>
+    </section>
+    <section class="wrap split tour" id="tour" aria-labelledby="tour-title">
+      <div>
+        <p class="kicker">Essentials · $version</p>
+        <h2 id="tour-title">$walkthrough</h2>
+        <p>$tourIntro</p>
+        <table>
+          <caption>$matrix</caption>
+          <thead><tr><th scope="col">$task</th><th scope="col">Essentials</th><th scope="col">Full</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">$basic</th><td>$yes</td><td>$yes</td></tr>
+            <tr><th scope="row">$photos</th><td>$yes</td><td>$yes</td></tr>
+            <tr><th scope="row">$scan</th><td>$no</td><td>$yes</td></tr>
+            <tr><th scope="row">$models</th><td>$no</td><td>$yes</td></tr>
+            <tr><th scope="row">$capture</th><td>$no</td><td>$yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <ol>
+          <li><a href="catalog-$locale.jpg">$first</a><p>$firstBody</p></li>
+          <li><a href="compress-$locale.jpg">$compress</a><p>$compressBody</p></li>
+          <li><a href="merge-$locale.jpg">$merge</a><p>$mergeBody</p></li>
+          <li><a href="deleted-$locale.jpg">$delete</a><p>$deleteBody</p></li>
+        </ol>
+        <img src="deleted-$locale.jpg" loading="lazy" alt="$deleteAlt" width="429">
       </div>
     </section>
     <section class="wrap split privacy" id="privacy" aria-labelledby="privacy-title">

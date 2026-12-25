@@ -21,7 +21,7 @@ under [SIL OFL 1.1](OFL.txt).
 
 In GitHub Pages settings use GitHub Actions. The Product site workflow builds
 both versions on pull requests and deploys from main. Before v1.9.0, the ZIP
-points at the first revision with both Windows launchers. The workflow checks
+points at the Essentials walkthrough candidate (7654b44). The workflow checks
 for the published stable release before using the pinned release ZIP.
 Run the workflow manually on main if the release tag predates this site or
 the deployment environment only permits main. To preview that ZIP link locally,

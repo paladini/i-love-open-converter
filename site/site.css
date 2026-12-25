@@ -80,6 +80,7 @@ h2 { font-size: clamp(2.6rem, 4.6vw, 4.3rem); margin-bottom: 1.6rem }
   background: radial-gradient(#d4cfc7 1px, transparent 1.2px) center / 15px 15px;
   z-index: -1;
 }
+.gallery .small { margin: 0 0 1rem; background: var(--paper) }
 label { cursor: pointer; display: inline-block }
 label span { padding: .7rem 1rem; display: block; font-size: .92rem; font-weight: 700; color: var(--muted); background: var(--paper) }
 label:hover span { color: var(--ink); text-decoration: underline }
@@ -103,8 +104,9 @@ figure { display: none; margin-top: 1.5rem }
   cursor: zoom-in;
 }
 .shot img { position: absolute; max-width: none; height: auto }
-.photo img { width: 315%; left: -190%; top: -110% }
-.pdf img { width: 162%; left: -30%; top: -25% }
+.photo img { width: 100%; left: 0; top: -26% }
+.pdf { width: 100%; aspect-ratio: 1.89 }
+.pdf img { width: 100%; left: 0; top: 0 }
 .home { aspect-ratio: 1.47; margin-block: 1.5rem }
 .home img { width: 100%; left: 0; top: 0 }
 figcaption { margin-top: 1.75rem; text-wrap: balance }
@@ -124,6 +126,18 @@ ol { padding-left: 1.3rem }
 li { padding-left: .55rem; margin-block: .6rem }
 pre { padding: 1rem; background: #1d355b; border-radius: .5rem; white-space: pre-wrap }
 code { overflow-wrap: anywhere }
+.tour { border-bottom: 1px solid var(--rule) }
+.tour .kicker { color: var(--coral) }
+.tour ol { margin: 0 }
+.tour li { margin: 0 0 1.5rem }
+.tour li::marker { color: var(--indigo); font-weight: 800 }
+.tour li p { margin-top: .35rem; color: var(--muted) }
+.tour img { display: block; max-width: 100%; height: auto; border-radius: .6rem }
+table { width: 100%; border-collapse: collapse; font-size: .925rem }
+caption { margin-block: 1.7rem .65rem; text-align: left; font-size: 1.12rem; font-weight: 800 }
+th, td { padding-block: .8rem; border-bottom: 1px solid var(--rule) }
+th { text-align: left; text-wrap: balance }
+th:not(:first-child), td { padding-inline: .4rem; text-align: center }
 .privacy .kicker { color: var(--indigo) }
 footer { border-top: 1px solid var(--rule); padding-block: 2rem; gap: 1.25rem }
 footer span { margin-right: auto }
