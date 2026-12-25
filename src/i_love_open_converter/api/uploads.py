@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import subprocess
@@ -55,11 +56,17 @@ async def process_upload_form(
     job_id = str(uuid4())
     job_dir = settings.jobs_dir / job_id
     input_dir = job_dir / "input"
-    input_dir.mkdir(parents=True, exist_ok=False)
+    # Leave headroom for SQLite metadata and cleanup even on small volumes.
+    # This is a preflight only. Concurrent writes can still exhaust the disk.
+    upload_size = sum(upload.size or 0 for upload in files)
+    if shutil.disk_usage(settings.jobs_dir).free < upload_size + 1024 * 1024:
+        raise OSError(errno.ENOSPC, "Insufficient job storage")
+    job_dir.mkdir()
     stored: list[dict[str, Any]] = []
     pdf_page_counts: list[int] = []
     total_size = 0
     try:
+        input_dir.mkdir()
         if len(files) > settings.max_files_per_job:
             raise HTTPException(
                 status_code=422,

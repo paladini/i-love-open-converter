@@ -87,6 +87,7 @@ const messages = {
     compareLabel: "Comparar antes e depois", compareBeforeTag: "Antes", compareAfterTag: "Depois",
     compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "O arquivo excede o limite configurado.", requestTooLarge: "O envio excede o limite total.",
+    insufficientStorage: "Espaço insuficiente no servidor. Libere espaço e tente novamente.",
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
     conversionFailed: "A conversão falhou. Verifique o arquivo e tente novamente.",
@@ -171,6 +172,7 @@ const messages = {
     compareLabel: "Compare before and after", compareBeforeTag: "Before", compareAfterTag: "After",
     compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "The file is over the configured size limit.", requestTooLarge: "The upload is over the total size limit.",
+    insufficientStorage: "The server is low on storage. Free some space and try again.",
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
     conversionFailed: "Conversion failed. Check the file and try again.",
@@ -1169,6 +1171,7 @@ function apiErrorKey(code) {
     return "splitPageLimitExceeded";
   }
   const codes = {
+    insufficient_storage: "insufficientStorage",
     invalid_file: "invalidFile", unsupported_format: "unsupportedFormat", file_too_large: "fileTooLarge",
     request_too_large: "requestTooLarge", processing_failed: "processingFailed", invalid_options: "invalidOptions",
     too_many_files: "tooManyFiles",
