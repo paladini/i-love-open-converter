@@ -448,7 +448,7 @@ function selectTool(operation, userInitiated = false) {
   else destroyImageCropper();
   syncOutputFormats(operation);
   syncWatermarkControls();
-  if (operation === "image.meme") outputFormat.value = "JPEG";
+  if (operation === "image.convert" || operation === "image.meme") outputFormat.value = "JPEG";
   if (operation === "image.upscale") outputFormat.value = "PNG";
   if (operation === "image.remove_background") outputFormat.value = "PNG";
   if (operation === "image.blur_faces") outputFormat.value = "PNG";
