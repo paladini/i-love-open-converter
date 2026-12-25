@@ -145,3 +145,11 @@ jobs:
           path: ${{ runner.temp }}/image-size-${{ matrix.profile }}-${{ matrix.architecture }}.json
           if-no-files-found: error
           retention-days: 30
+      - name: Check Essentials offline with Chromium and traced web and worker processes
+        if: steps.changes.outputs.build == 'true' && matrix.profile == 'essentials' && matrix.architecture == 'amd64'
+        timeout-minutes: 12
+        run: |
+          # Reuse the cached BuildKit result. The test layer needs the local Docker image.
+          docker buildx build --load --build-arg PROFILE=essentials -t iloc-essentials:ci .
+          docker buildx build --builder default --load -f docker/offline/Dockerfile -t iloc-offline:ci .
+          docker run --rm --network none --shm-size=512m iloc-offline:ci
