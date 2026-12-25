@@ -159,6 +159,46 @@ def test_prepare_writes_filtered_manifest_and_only_selected_templates(tmp_path):
     assert selection["profile"] == "images"
 
 
+def test_raster_only_upload_and_worker_without_document_runtime(tmp_path, source_manifest):
+    # A fresh interpreter avoids optional modules already loaded by other tests.
+    package = tmp_path / "i_love_open_converter"
+    selection = resolve_profile(source_manifest, "custom", ("image-raster",))
+    PROFILE_TOOLS["prepare_build_context"](
+        ROOT / "src/i_love_open_converter", package, source_manifest, selection
+    )
+    script = """
+import sys
+from io import BytesIO
+from pathlib import Path
+from fastapi.testclient import TestClient
+from PIL import Image
+
+for name in ("pymupdf", "pypdf", "numpy", "weasyprint"):
+    sys.modules[name] = None
+
+from i_love_open_converter.config import Settings
+from i_love_open_converter.main import create_app
+from i_love_open_converter.worker import process_one_job
+
+settings = Settings(data_dir=Path.cwd() / "jobs-data", allowed_operations="image.convert")
+source = BytesIO()
+Image.new("RGB", (20, 10)).save(source, "PNG")
+with TestClient(create_app(settings)) as client:
+    submitted = client.post(
+        "/api/jobs",
+        data={"operation": "image.convert", "options": '{"format":"JPEG"}'},
+        files={"files": ("example.png", source.getvalue(), "image/png")},
+    )
+    assert submitted.status_code == 202, submitted.text
+    assert process_one_job(settings)
+    status = client.get(submitted.json()["status_url"]).json()
+    assert status["state"] == "succeeded", status
+    with Image.open(BytesIO(client.get(status["download_url"]).content)) as image:
+        assert image.format == "JPEG" and image.size == (20, 10)
+"""
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
+
+
 def test_prepare_prunes_optional_assets_for_a_small_custom_profile(tmp_path):
     output_package = tmp_path / "background-removal-package"
     selection_path = tmp_path / "selection.json"
