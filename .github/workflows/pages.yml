@@ -33,7 +33,10 @@ jobs:
           grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/pt-br.html"
           grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/index.html"
           grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/pt-br.html"
-          grep -Fq 'cp .env.example .env' _site/index.html
+          for page in index.html pt-br.html; do
+            grep -Fq 'sh converter.sh' "_site/$page"
+            grep -Fq 'id="tour"' "_site/$page"
+          done
       - name: Prefer the verified Windows release once published
         if: github.event_name != 'pull_request'
         env:

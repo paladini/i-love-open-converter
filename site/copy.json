@@ -76,32 +76,32 @@
     "Imagens"
   ],
   "catalog": [
-    "All tools",
-    "Ferramentas"
+    "Catalog",
+    "Catálogo"
   ],
   "imageAlt": [
-    "See the full image compression screen with a landscape before and after conversion",
-    "Abrir tela de compressão com a paisagem antes e depois da conversão"
+    "Open the full compression result for the heart logo",
+    "Abrir o resultado completo da compressão do logotipo"
   ],
   "imageCaption": [
-    "One sample photo, from 885 KB to 127 KB.",
-    "Uma imagem de exemplo, de 885 KB para 127 KB."
+    "The sample PNG shrank from 196 KB to 130 KB.",
+    "O PNG de exemplo passou de 196 KB para 130 KB."
   ],
   "view": [
     "Full screenshot",
     "Ver tela inteira"
   ],
   "pdfAlt": [
-    "View PDF numbering options for page range, position and font",
-    "Ver opções de numeração com páginas, posição e fonte"
+    "Open the full merge screen with two PDFs in order",
+    "Abrir a tela de união com dois PDFs em ordem"
   ],
   "pdfCaption": [
-    "Choose where page numbers appear.",
-    "Escolha onde inserir os números das páginas."
+    "Two PDFs in, one document ready to save.",
+    "Dois PDFs reunidos em um documento."
   ],
   "homeAlt": [
-    "View the full catalog with PDF and image shortcuts",
-    "Ver catálogo com atalhos para PDF e imagens"
+    "See the first screen of a fresh Essentials installation",
+    "Ver a tela inicial de uma instalação nova do Essentials"
   ],
   "homeCaption": [
     "Find a tool by name or task.",
@@ -110,10 +110,6 @@
   "start": [
     "Set up your workspace.",
     "Monte seu espaço."
-  ],
-  "default": [
-    "This preview starts with Full, which includes local AI models. For a model-free build, follow the Essentials build guide instead.",
-    "Esta prévia inicia com o perfil full, que inclui modelos locais de IA. Para instalar sem IA, siga o guia de compilação do Essentials."
   ],
   "download": [
     "Download ZIP",
@@ -128,16 +124,16 @@
     "Inicie o Docker Desktop no modo de contêineres Linux."
   ],
   "extract": [
-    "Extract the ZIP to a private folder outside cloud sync.",
-    "Extraia o ZIP em uma pasta privada sem sincronização na nuvem."
+    "Extract the entire ZIP to a new private folder outside cloud sync.",
+    "Extraia todo o ZIP em uma nova pasta privada sem sincronização na nuvem."
   ],
   "open": [
     "Double-click",
     "Clique duas vezes em"
   ],
   "browser": [
-    "After the first download, your browser opens automatically.",
-    "Após o primeiro download, o navegador abre automaticamente."
+    "Once both services are ready, the browser opens automatically.",
+    "Quando os dois serviços estiverem prontos, o navegador abre automaticamente."
   ],
   "stop": [
     "To stop the app, double-click",
@@ -148,8 +144,8 @@
     "As configurações e os dados ficam na pasta."
   ],
   "cli": [
-    "With Docker Engine and Compose v2 running, extract the ZIP to a new folder. In a macOS or Linux terminal, open the extracted project directory and run",
-    "Com Docker Engine e Compose v2 em execução, extraia o ZIP em uma pasta nova. No terminal do macOS ou Linux, abra a pasta do projeto extraído e execute"
+    "Start Docker Engine with Compose v2. Extract the ZIP, including hidden files, into a new folder. Open the project directory in a Linux or macOS terminal and run",
+    "Inicie o Docker Engine com Compose v2. Extraia o ZIP com os arquivos ocultos em uma pasta nova. Abra a pasta do projeto no terminal do Linux ou macOS e execute"
   ],
   "visit": [
     "Open your browser at",
@@ -164,12 +160,12 @@
     "Guia de instalação com Docker"
   ],
   "packs": [
-    "Full includes everything. The Images and PDF profiles install fewer tools and still include local models. Administrators can build a custom set of tools.",
-    "O perfil full inclui tudo. Os perfis images e pdf instalam menos ferramentas e também incluem modelos locais. Administradores podem montar um perfil personalizado."
+    "Administrators can restrict installed tools with ALLOWED_OPERATIONS in .env. For more tools, choose full, images or pdf. These optional profiles include local models.",
+    "Administradores podem restringir as ferramentas instaladas com ALLOWED_OPERATIONS no arquivo .env. Para mais ferramentas, escolha full, images ou pdf. Esses perfis opcionais incluem modelos locais."
   ],
   "essential": [
-    "Build Essentials locally for everyday image and PDF tasks without AI models. It leaves out image-to-PDF conversion, OCR, translation, summaries, background removal and URL capture.",
-    "Compile o Essentials localmente para tarefas de imagem e PDF sem modelos de IA. Ele exclui a conversão de imagens para PDF, OCR, tradução, resumos, remoção de fundo e captura de URLs."
+    "Essentials omits image-to-PDF conversion, OCR, translation, summaries, background removal and URL capture.",
+    "O Essentials exclui a conversão de imagens para PDF, OCR, tradução, resumos, remoção de fundo e captura de URLs."
   ],
   "profileDoc": [
     "deployment-profiles.md",
@@ -188,8 +184,8 @@
     "Esta página não recebe seus arquivos. Após a instalação, o navegador os envia para a máquina que executa o aplicativo. No Docker Compose, o serviço de conversão funciona sem acesso à rede."
   ],
   "retention": [
-    "The default retention period is 24 hours. Change it in the .env file. Keep the app private or use an authenticated proxy for shared access.",
-    "O prazo padrão de retenção é de 24 horas. Ajuste-o no arquivo .env. Mantenha o acesso privado ou use um proxy com autenticação para compartilhar o serviço."
+    "Results expire after 24 hours by default. Check the expiry or delete a result early in the browser session that created it. Keep access private or use an authenticated proxy.",
+    "Por padrão, os resultados expiram em 24 horas. Confira o prazo ou exclua um resultado antes disso na sessão do navegador que o criou. Mantenha o acesso privado ou use um proxy com autenticação."
   ],
   "network": [
     "When you ask a supported profile to convert a public URL, the web service contacts that site.",
@@ -211,16 +207,96 @@
     "New installations start with Essentials, without AI models or URL capture. The first setup needs internet access to download the container.",
     "Novas instalações usam o Essentials, sem modelos de IA nem captura de URLs. O primeiro acesso requer internet para baixar o contêiner."
   ],
-  "releasePacks": [
-    "Administrators can restrict installed tools with ALLOWED_OPERATIONS in .env. For more tools, choose full, images or pdf. These optional profiles include local models.",
-    "Administradores podem restringir as ferramentas instaladas com ALLOWED_OPERATIONS no arquivo .env. Para mais ferramentas, escolha full, images ou pdf. Esses perfis opcionais incluem modelos locais."
+  "walkthrough": [
+    "Take the tour",
+    "Veja como usar"
   ],
-  "releaseEssential": [
-    "Essentials omits image-to-PDF conversion, OCR, translation, summaries, background removal and URL capture.",
-    "O Essentials exclui a conversão de imagens para PDF, OCR, tradução, resumos, remoção de fundo e captura de URLs."
+  "tourIntro": [
+    "Open each step to see a real screenshot from a Windows installation. The examples use the project logo and two sample PDFs.",
+    "Abra cada etapa para ver uma captura real da instalação no Windows. Os exemplos usam o logotipo do projeto e dois PDFs de teste."
   ],
-  "releaseRetention": [
-    "Results expire after 24 hours by default. Check the expiry or delete a result early in the browser session that created it. Keep access private or use an authenticated proxy.",
-    "Por padrão, os resultados expiram em 24 horas. Confira o prazo ou exclua um resultado antes disso na sessão do navegador que o criou. Mantenha o acesso privado ou use um proxy com autenticação."
+  "matrix": [
+    "What each profile includes",
+    "O que cada perfil inclui"
+  ],
+  "task": [
+    "Task",
+    "Tarefa"
+  ],
+  "yes": [
+    "Yes",
+    "Sim"
+  ],
+  "no": [
+    "No",
+    "Não"
+  ],
+  "basic": [
+    "Merge and split PDFs",
+    "Juntar e dividir PDFs"
+  ],
+  "photos": [
+    "Compress and resize images",
+    "Comprimir e redimensionar imagens"
+  ],
+  "scan": [
+    "Convert images to PDF",
+    "Converter imagens em PDF"
+  ],
+  "models": [
+    "OCR, translation and background removal",
+    "OCR, tradução e remoção de fundo"
+  ],
+  "capture": [
+    "Capture a public URL",
+    "Capturar uma URL pública"
+  ],
+  "first": [
+    "Open your local app",
+    "Abra o aplicativo local"
+  ],
+  "firstBody": [
+    "Once both services are ready, open the address shown by the launcher. Choose a shortcut or search the catalog.",
+    "Quando os dois serviços estiverem prontos, acesse o endereço exibido pelo inicializador. Escolha um atalho ou pesquise no catálogo."
+  ],
+  "compress": [
+    "Compress a PNG",
+    "Comprima um PNG"
+  ],
+  "compressBody": [
+    "Select Compress image, choose a file and compare the two sides of the preview. Our logo kept its dimensions and used 34% less space.",
+    "Selecione Comprimir imagem, escolha o arquivo e compare os dois lados da prévia. O logotipo manteve as dimensões e ocupou 34% menos espaço."
+  ],
+  "merge": [
+    "Combine two PDFs",
+    "Junte dois PDFs"
+  ],
+  "mergeBody": [
+    "Choose Merge PDFs, add both files and set the order with the arrow buttons. Process and download the combined PDF.",
+    "Escolha Juntar PDFs, adicione os arquivos e defina a ordem com as setas. Processe e baixe o PDF final."
+  ],
+  "delete": [
+    "Remove the server copy",
+    "Apague a cópia do servidor"
+  ],
+  "deleteBody": [
+    "After saving your download, check the expiry next to Delete now. Confirm deletion in the same browser session. Your downloaded copy stays on your device.",
+    "Depois de salvar o arquivo, confira o prazo ao lado de Excluir agora. Confirme a exclusão na mesma sessão do navegador. O arquivo baixado fica no seu dispositivo."
+  ],
+  "deleteAlt": [
+    "Confirmation that merged.pdf was deleted from the server",
+    "Confirmação de que merged.pdf foi excluído do servidor"
+  ],
+  "manualSteps": [
+    "For manual setup in a fresh folder, run these commands instead of the launcher.",
+    "Para configurar manualmente em uma pasta nova, execute os comandos abaixo em vez do inicializador."
+  ],
+  "previewDefault": [
+    "This preview starts with Essentials, without AI models or URL capture. The first run builds the app locally and needs internet access to download dependencies.",
+    "Esta prévia inicia com o Essentials, sem modelos de IA nem captura de URLs. A primeira execução compila o aplicativo localmente e precisa de internet para baixar as dependências."
+  ],
+  "stopCli": [
+    "To stop the app, run",
+    "Para parar o aplicativo, execute"
   ]
 }

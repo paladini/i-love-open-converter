@@ -18,6 +18,7 @@ import uvicorn
 from PIL import Image
 
 from i_love_open_converter.main import create_app
+from i_love_open_converter.worker import process_one_job
 
 if TYPE_CHECKING:
     from playwright.sync_api import FilePayload
@@ -59,6 +60,41 @@ def _serve_app(settings):
         server.should_exit = True
         thread.join(timeout=5)
         server_socket.close()
+
+
+@pytest.mark.parametrize(
+    ("language", "label"), [("en", "Convert to JPG"), ("pt-BR", "Converter para JPG")]
+)
+def test_jpg_shortcut_downloads_jpeg_by_default(settings, language, label):
+    source = BytesIO()
+    Image.new("RGB", (120, 80), (40, 120, 210)).save(source, "PNG")
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 360, "height": 800})
+            page.goto(base_url)
+            page.locator("#language").select_option(language)
+            shortcut = page.locator('[data-tool="image.convert"]')
+            expect(shortcut).to_contain_text(label)
+            shortcut.press("Enter")
+            expect(page.locator("#output-format")).to_have_value("JPEG")
+            expect(page.locator("#format-target-label")).to_have_text("JPG")
+            page.locator("#file-input").set_input_files(
+                {"name": "photo.png", "mimeType": "image/png", "buffer": source.getvalue()}
+            )
+            with page.expect_response(lambda r: r.url.endswith("/api/jobs") and r.status == 202):
+                page.locator("#submit-button").click()
+            assert process_one_job(settings)
+            with page.expect_download() as result:
+                page.locator("#download-button").click()
+            assert result.value.suggested_filename == "photo.jpg"
+            data = result.value.path().read_bytes()
+            assert data.startswith(b"\xff\xd8\xff")
+            with Image.open(BytesIO(data)) as converted:
+                assert converted.format == "JPEG"
+                assert converted.size == (120, 80)
+        finally:
+            browser.close()
 
 
 @pytest.mark.parametrize(

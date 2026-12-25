@@ -6,7 +6,7 @@ for an iLovePDF alternative or an iLoveIMG alternative that you can run with
 Docker, it combines everyday tasks in one interface without sending files to
 a third-party converter service.
 
-## What it can do
+## What the full profile can do
 
 - **PDFs:** merge, split, compress, rotate, organize, sign, run OCR, add page
   numbers, and convert documents to and from Office formats.
@@ -18,6 +18,56 @@ a third-party converter service.
 The exact input and output formats depend on the selected tool. The
 [supported formats and limits](../README.md#formats-and-limits) section lists
 current details.
+
+## Which profile covers your task?
+
+The [iLoveIMG](https://www.iloveimg.com/) and [iLovePDF](https://www.ilovepdf.com/)
+catalogs informed this task list in December 2026. We compared the
+[documented full profile at v1.8.0](https://github.com/paladini/i-love-open-converter/blob/v1.8.0/README.md#formats-and-limits)
+with the [Essentials candidate](https://github.com/paladini/i-love-open-converter/tree/7654b44).
+We tested our own software only. A shared tool name says nothing about equal
+output quality, file limits or support for specific formats.
+
+| Task | Full v1.8.0 documentation | Essentials candidate |
+| --- | --- | --- |
+| Convert photos to JPG, crop, resize, rotate or watermark | Available | Available for common raster images. Select JPEG explicitly for JPG output. |
+| Import HEIC, RAW, PSD or SVG, remove backgrounds or blur detected faces | Separate tools | Omitted |
+| Merge, split, reorder, remove or extract PDF pages | Available | Use Organize for reordering and removal, Split for extraction. |
+| Crop, number, watermark, edit, sign or protect PDFs | Includes selectable text editing and certificate signing | Add content or a visual signature. Existing text replacement and certificate signing are omitted. |
+| Scan photos into PDFs, convert Office files or capture a web page | Available | Omitted |
+| Run OCR, summarize, translate or export Markdown | Available | Omitted |
+
+See the [profile guide](deployment-profiles.md) for optional models, URL access
+and administrator restrictions. The catalog may contain fewer tools on your server.
+
+### Repeat the candidate checks
+
+We ran Chromium against the prepared Essentials package at `7654b44` in an
+isolated Linux amd64 test container. The web service and worker processed real
+jobs with synthetic files. These are fixture results, not measurements of the
+published v1.8.0 images or a compatibility guarantee.
+
+1. **Batch conversion.** Use five 80 px high RGB PNGs, widths 120 through
+   124 px, filled with RGB (40, 120, 210). Name them `photo.png`, `photo-3.png`,
+   `photo.png`, `PHOTO.png` and `photo-4.png`. Selecting JPEG produced five
+   distinct ZIP entries in order with the original dimensions. A sampled pixel
+   read (40, 120, 209), consistent with lossy encoding. The shortcut initially
+   selected PNG ([#167](https://github.com/paladini/i-love-open-converter/issues/167)).
+2. **Preview and reorder.** Create a three-page PDF with selectable labels A,
+   B and C and a colored square at a different position on each page.
+   All three thumbnails loaded after the [packaging fix](https://github.com/paladini/i-love-open-converter/pull/165).
+   Use the keyboard to remove B and move A down. The output contained C then A.
+   Extracted text and page pixels rendered with PyMuPDF matched the originals.
+3. **Recover and continue.** Submit a text file named `broken.pdf` to Compress PDF.
+   The app reported an invalid or password-protected file (HTTP 422). Remove it
+   and choose the valid PDF on the same page. Compression preserved all three
+   renders. Select Rotate PDF from the result and apply 90°. Page labels stayed
+   in order and every page reported 90° rotation.
+
+For a ZIP, download and extract the images before continuing
+([#168](https://github.com/paladini/i-love-open-converter/issues/168)).
+Basic photo-to-PDF export without the scanner is a separate
+[proposal](https://github.com/paladini/i-love-open-converter/issues/169).
 
 ## How this alternative works
 
