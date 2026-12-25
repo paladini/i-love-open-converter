@@ -1,0 +1,17 @@
+{
+  "image": "iloc-benchmark:storage-161",
+  "image_id": "sha256:fffcae2ee0ab42acd49667339a4626a502b71723860c43d32ac4b601a67efaed",
+  "docker_size": "432MB",
+  "input_bytes": {
+    "jpeg": 832527,
+    "pdf": 199135
+  },
+  "cold_seconds": 12.41,
+  "resilience": {
+    "interrupted_upload_recovered": true,
+    "interrupted_upload_extra_directories": 0,
+    "pressure_extra_directories": 0,
+    "pressure_http": 507,
+    "pressure_recovered": true
+  }
+}
