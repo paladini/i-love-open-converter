@@ -208,8 +208,9 @@ async def process_upload_form(
                 while chunk := await upload.read(64 * 1024):
                     file_size += len(chunk)
                     total_size += len(chunk)
-                    html_limit = runtime.MAX_URL_TOTAL_BYTES if url_mode else runtime.MAX_HTML_BYTES
-                    if is_html_operation and file_size > html_limit:
+                    if is_html_operation and file_size > (
+                        runtime.MAX_URL_TOTAL_BYTES if url_mode else runtime.MAX_HTML_BYTES
+                    ):
                         raise HTTPException(
                             status_code=413,
                             detail={
