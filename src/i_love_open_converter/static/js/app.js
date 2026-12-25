@@ -282,7 +282,7 @@ const pdfPasswordByFile = new WeakMap();
 const languageSelect = document.querySelector("#language");
 let currentFiles = [];
 let currentOperation = "image.convert";
-let currentLanguage = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
+let currentLanguage = window.ConverterLanguage.read();
 let pollTimer = null;
 let currentStatusKey = null;
 let currentErrorKey = null;
@@ -309,7 +309,7 @@ function applyLanguage(language) {
   currentLanguage = language === "en" ? "en" : "pt-BR";
   document.documentElement.lang = currentLanguage;
   languageSelect.value = currentLanguage;
-  localStorage.setItem("i-love-open-converter-language", currentLanguage);
+  window.ConverterLanguage.save(currentLanguage);
   document.querySelectorAll("[data-pt][data-en]").forEach((element) => {
     element.textContent = currentLanguage === "en" ? element.dataset.en : element.dataset.pt;
   });
