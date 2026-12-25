@@ -17,8 +17,9 @@ measurement of the `images`, `pdf`, or `custom` profiles.
 
 ## Profile selection and dependency closure
 
-Canonical profiles select operation packs by manifest `product`, with the
-shared image-to-PDF workflow included in both product profiles. The resolver
+The `images` and `pdf` profiles select packs by manifest `product`, with the
+shared image-to-PDF workflow included in both. Essentials selects a fixed
+subset and `full` selects all packs. The resolver
 then adds the transitive closure of every selected pack's `requires` entries.
 The core web, API, queue, and worker runtime is common to all profiles.
 
@@ -26,7 +27,7 @@ The core web, API, queue, and worker runtime is common to all profiles.
 | --- | --- | --- |
 | `full` | All packs in the manifest, including the shared `document-runtime` pack. | None; all dependencies are already selected. |
 | `images` | All packs with `product: images`, including `image-to-pdf`. | `document-runtime` and `html-render`; SVG needs the HTML rendering runtime, but the HTML operations are not enabled by that dependency alone. |
-| `essentials` | Local build of `image-raster` and `pdf-core`. | `document-runtime` only. |
+| `essentials` | Explicit selection of `image-raster` and `pdf-core`. | `document-runtime` only. |
 | `pdf` | All packs with `product: pdf`, plus `image-to-pdf` for the cross-product scan workflow. | `document-runtime`. Other required PDF packs, including `pdf-core` and `pdf-ocr`, are selected as PDF product packs. |
 | `custom` | The explicitly named operation packs. | The transitive dependency closure from `requires`; dependency packs do not expose their own operations unless explicitly selected. |
 
@@ -134,7 +135,7 @@ transitive package can be removed independently of its tested pack boundary.
 
 ## Runtime and architecture constraints
 
-- `full`, `images`, and `pdf` are the canonical profiles. Their published
+- `essentials`, `full`, `images`, and `pdf` are the canonical profiles. Their published
   versioned profile tags are intended to resolve to multi-platform images for
   `linux/amd64` and `linux/arm64`. CI must build and smoke each profile on a
   native runner for each architecture before the registry tag is promoted.
@@ -177,17 +178,18 @@ identify the canonical profile explicitly:
 | Profile | Version tag | Minor tag | Moving profile tag | Compatibility behavior |
 | --- | --- | --- | --- | --- |
 | `full` | `<version>` and `<version>-full` | `<major>.<minor>` and `<major>.<minor>-full` | `latest` and `full` | Existing bare version/minor tags and `latest` remain `full`. |
+| `essentials` | `<version>-essentials` | `<major>.<minor>-essentials` | `essentials` | Planned from 1.9.0. Use only after registry verification. |
 | `images` | `<version>-images` | `<major>.<minor>-images` | `images` | Contains the canonical image workflow operations and their dependencies. |
 | `pdf` | `<version>-pdf` | `<major>.<minor>-pdf` | `pdf` | Contains the canonical PDF/document workflow operations and their dependencies. |
 
 The tag set is complete only after publication to GHCR and Docker Hub.
 Release automation first builds every canonical profile on both architectures
-under temporary staging tags. It promotes stable tags only after all six builds
+under temporary staging tags. It promotes stable tags only after all eight builds
 succeed, then checks that every final tag has exactly one `linux/amd64` and one
 `linux/arm64` image manifest. Moving aliases must also match their versioned
 profile tag by architecture digest. The unsuffixed `<version>`,
 `<major>.<minor>`, and `latest` tags are assembled only from the `full` images;
-they must never point at `images` or `pdf`.
+they must never point at `essentials`, `images` or `pdf`.
 
 The release workflow publishes to Docker Hub automatically when both
 `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets are configured.

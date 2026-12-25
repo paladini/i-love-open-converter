@@ -70,12 +70,12 @@ server; the bundled PDF summarizer runs locally.
 <details>
 <summary>Docker profiles and image sizes</summary>
 
-Choose `full` for every tool, `images` for the complete image tool set, `pdf`
+Start with `essentials` for model-free conversion. Choose `full` for every tool, `images` for the complete image tool set, `pdf`
 for PDF and document workflows, or build `custom` from selected capability
 packs. The [deployment profile guide](docs/deployment-profiles.md) explains
 what each profile includes and how to use it with Compose.
 
-All three canonical profiles are built and smoke-tested for `linux/amd64` and
+All four canonical profiles are built and smoke-tested for `linux/amd64` and
 `linux/arm64`. These CI-measured image sizes are compressed OCI payloads in
 decimal megabytes:
 
@@ -119,27 +119,36 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
+**Start with Essentials** for everyday image conversion and compression, PDF merging, splitting and editing. It includes no AI models, OCR, image-to-PDF conversion or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+
+Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
+
 ### Windows without Git
 
 1. Start Docker Desktop in Linux containers mode. Download the **Source code (zip)** from a [release](https://github.com/paladini/i-love-open-converter/releases) that includes the launchers. Extract everything to a private, writable folder outside cloud sync.
-2. Double-click **Start.cmd**. The first run downloads the full image. Once the web app and worker are healthy, your browser opens automatically.
+2. Double-click **Start.cmd**. Once the web app and worker are healthy, your browser opens automatically.
 3. Double-click **Stop.cmd** when done. Closing the browser leaves the services running. Stopping preserves `data` and `.env`.
 
-The shortcuts use Docker Desktop's `desktop-linux` context and force local access on `127.0.0.1`. Use a dedicated folder for this installation. To change a busy port, edit `APP_PORT` in `.env` and start again. For a smaller download, copy `.env.example` to `.env` before first launch and choose a [profile](docs/deployment-profiles.md) via `IMAGE_TAG`. Existing settings are preserved.
+The shortcuts use Docker Desktop's `desktop-linux` context and force local access on `127.0.0.1`. Use a dedicated folder for this installation. To change a busy port, edit `APP_PORT` in `.env` and start again. The launcher preserves existing settings. To opt into all tools before the first start, use `Copy-Item .env.example .env`.
 
-### Command line (all platforms)
+### Terminal (Linux, macOS or WSL)
 
 Requirements: Docker Engine and Docker Compose v2.
 
 ```sh
-git clone https://github.com/paladini/i-love-open-converter.git
-cd i-love-open-converter
-cp .env.example .env
-mkdir -p data
-docker compose up -d
+git clone https://github.com/paladini/i-love-open-converter.git &&
+cd i-love-open-converter &&
+cp .env.essentials .env &&
+mkdir -p data &&
+if grep -q '^IMAGE_TAG=local-essentials' .env; then
+  docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials . &&
+    docker compose up -d --pull never
+else
+  docker compose up -d
+fi
 ```
 
-Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`. On Windows PowerShell, use `Copy-Item .env.example .env` and `New-Item -ItemType Directory -Force data`.
+Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`.
 
 For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy process running directly on the Docker host can use `http://127.0.0.1:8080` as its upstream. A proxy container attached to the same Compose network can use `http://web:8080` (see [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/)); this route does not depend on the published host port. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
 
@@ -173,7 +182,8 @@ Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATION
 | `PUID` | `1000` |
 | `PGID` | `1000` |
 
-Copy [`.env.example`](.env.example) to `.env` before changing settings.
+These are the Compose fallback values from [`.env.example`](.env.example).
+The quick start uses [`.env.essentials`](.env.essentials) instead. Edit your existing `.env` in place.
 `IMAGE_TAG` selects the same image for the web service and worker; the other
 settings configure runtime limits and behavior. See the
 [deployment profile guide](docs/deployment-profiles.md) to select or build a

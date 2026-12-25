@@ -11,6 +11,22 @@ Compose reads one `IMAGE_TAG` value for both services. Each image is built with
 its own packaged capability manifest, so the catalog and API accept only the
 operations included in that image.
 
+## Start with Essentials
+
+For a new installation, copy [`.env.essentials`](../.env.essentials) to `.env`.
+If it says `local-essentials`, follow the local build below. Release bundles
+starting with 1.9.0 will pin `<version>-essentials`. After verifying the
+release in both registries, run `docker compose up -d`. Both services use
+the same image. The Windows launcher prepares this file on a fresh install
+and preserves an existing `.env`. If only the SQLite database exists, it
+keeps the full compatibility profile.
+
+The release tags are `<version>-essentials`, `<major>.<minor>-essentials`
+and `essentials`. Keep the version pinned for repeatable installations.
+The `full` and `pdf` profiles can fetch public URLs on request. Essentials
+and `images` do not offer this operation. Only Essentials omits trained
+models among the four standard profiles.
+
 ## Build Essentials locally
 
 For conversions without AI models, build from this checkout with Docker
@@ -35,13 +51,13 @@ selects `pdf-forms` and installs OCR. Essentials selects the core tools alone.
 
 | Profile | What it includes | Models and language data |
 | --- | --- | --- |
-| `essentials` | Local build for everyday image and PDF tasks, including compression, merge and split. | No models or OCR language data. |
+| `essentials` | Everyday image and PDF tasks, including compression, merge and split. | No models or OCR language data. |
 | `full` | Every currently implemented image, PDF, Office, and HTML operation. This is the compatibility profile and remains the target for `latest`. | Background removal, PDF summaries, English↔Brazilian Portuguese translation, and the OCR language data required by the included tools. |
 | `images` | The complete image tool set, including image-to-PDF scanning. SVG conversion includes its HTML-rendering dependencies; it does not add the separate HTML-to-PDF or HTML-to-image operations. | The U-2-Net model used by background removal. |
 | `pdf` | PDF and document workflows, including image-to-PDF scanning, Office-to-PDF, and HTML rendering. It includes the dependencies for OCR, summaries, translation, PDF/A, and certificate-backed signatures. | English and Portuguese OCR data, the FLAN-T5 summary model, and both Argos translation models. |
 | `custom` | Operations assigned to the explicitly selected capability packs, plus the packs required by their dependency closure. | Only model and language data required by the selected packs and their dependencies. |
 
-`full`, `images`, and `pdf` are canonical profiles. The `custom` profile is a
+`essentials`, `full`, `images`, and `pdf` are canonical profiles. The `custom` profile is a
 build-time composition; it does not create a separate service or queue. A
 dependency pack is installed when required, but that dependency does not
 automatically expose its own operations. For example, selecting
@@ -146,7 +162,9 @@ selects a different image tag; it does not change that host directory. Before
 switching:
 
 1. Let queued jobs finish. The target profile must include every operation
-   still in the queue; otherwise use `full` or wait before changing profiles.
+   still in the queue. If the new worker cannot run a queued operation, the
+   job fails with `operation_unavailable` and its uploaded inputs are discarded.
+   Keep the original files until you have downloaded your results.
 2. Stop the services with `docker compose down` and back up `./data`, which
    contains the SQLite job state and stored files.
 3. Change `IMAGE_TAG` in `.env`. For a registry image, pull the exact tag with
@@ -229,7 +247,7 @@ dependency-only custom pack names are rejected before an image is assembled.
 
 ## Configure the running services
 
-Copy `.env.example` to `.env`. `IMAGE_TAG` selects the image; the other listed
+Edit your existing `.env`. `IMAGE_TAG` selects the image. The other listed
 settings configure runtime behavior:
 
 | Setting | What it controls |

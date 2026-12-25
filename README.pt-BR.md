@@ -74,13 +74,13 @@ servidor; o modelo de resumo de PDF é executado localmente.
 <details>
 <summary>Perfis Docker e tamanhos de imagem</summary>
 
-Escolha `full` para usar todas as ferramentas, `images` para o conjunto
+Comece pelo `essentials` para conversões sem modelos de IA. Escolha `full` para usar todas as ferramentas, `images` para o conjunto
 completo de ferramentas de imagem, `pdf` para fluxos de trabalho com PDF e
 documentos ou compile `custom` com pacotes de capacidades selecionados. O
 [guia de perfis de implantação](docs/deployment-profiles.pt-BR.md) explica o
 que cada perfil inclui e como usá-lo com o Compose.
 
-Os três perfis canônicos são compilados e testados em `linux/amd64` e
+Os quatro perfis canônicos são compilados e testados em `linux/amd64` e
 `linux/arm64`. Estes tamanhos medidos pelo CI correspondem ao payload OCI
 comprimido em megabytes decimais:
 
@@ -124,27 +124,36 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 ## Início rápido com Docker
 
+**Comece pelo Essentials** para converter e comprimir imagens, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, conversão de imagens para PDF ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR, modelos de resumo e tradução e permitem acessar URLs enviadas por você. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
+
+Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar a imagem ou, em cópias com `local-essentials`, baixar dependências e compilar localmente. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
+
 ### Windows sem Git
 
 1. Inicie o Docker Desktop no modo de contêineres Linux. Baixe **Source code (zip)** de uma [versão](https://github.com/paladini/i-love-open-converter/releases) que inclua os atalhos. Extraia tudo em uma pasta privada com permissão de escrita e sem sincronização na nuvem.
-2. Clique duas vezes em **Start.cmd**. Na primeira execução, o Docker baixa a imagem completa. O navegador abre quando o aplicativo e o worker estiverem prontos.
+2. Clique duas vezes em **Start.cmd**. O navegador abre quando o aplicativo e o worker estiverem prontos.
 3. Ao terminar, clique duas vezes em **Stop.cmd**. Fechar o navegador mantém os serviços ativos. A parada preserva `data` e `.env`.
 
-Os atalhos usam o contexto `desktop-linux` do Docker Desktop e limitam o acesso a `127.0.0.1`. Use uma pasta exclusiva para esta instalação. Se a porta estiver ocupada, altere `APP_PORT` no `.env` e inicie novamente. Para baixar uma imagem menor, copie `.env.example` para `.env` antes da primeira execução e escolha um [perfil](docs/deployment-profiles.pt-BR.md) em `IMAGE_TAG`. O atalho preserva as configurações existentes.
+Os atalhos usam o contexto `desktop-linux` do Docker Desktop e limitam o acesso a `127.0.0.1`. Use uma pasta exclusiva para esta instalação. Se a porta estiver ocupada, altere `APP_PORT` no `.env` e inicie novamente. O atalho preserva as configurações existentes. Para ativar todas as ferramentas antes do primeiro uso, execute `Copy-Item .env.example .env`.
 
-### Linha de comando (todos os sistemas)
+### Terminal (Linux, macOS ou WSL)
 
 Requisitos: Docker Engine e Docker Compose v2.
 
 ```sh
-git clone https://github.com/paladini/i-love-open-converter.git
-cd i-love-open-converter
-cp .env.example .env
-mkdir -p data
-docker compose up -d
+git clone https://github.com/paladini/i-love-open-converter.git &&
+cd i-love-open-converter &&
+cp .env.essentials .env &&
+mkdir -p data &&
+if grep -q '^IMAGE_TAG=local-essentials' .env; then
+  docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials . &&
+    docker compose up -d --pull never
+else
+  docker compose up -d
+fi
 ```
 
-Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o serviço web, que não tem autenticação, ao endereço de loopback do host Docker. O aplicativo web e o worker são serviços separados, e os dados ficam em `./data`. No PowerShell, use `Copy-Item .env.example .env` e `New-Item -ItemType Directory -Force data`.
+Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o serviço web, que não tem autenticação, ao endereço de loopback do host Docker. O aplicativo web e o worker são serviços separados, e os dados ficam em `./data`.
 
 Para acessar pela rede local confiável, defina `APP_BIND_ADDRESS` no arquivo `.env` com um endereço privado específico do host Docker, por exemplo `APP_BIND_ADDRESS=192.168.1.20`, e restrinja o acesso pelo firewall do host. Um processo de proxy reverso executado diretamente no host Docker pode usar `http://127.0.0.1:8080` como destino. Um proxy em contêiner conectado à mesma rede do Compose pode usar `http://web:8080` (consulte a [documentação de rede do Docker Compose](https://docs.docker.com/compose/how-tos/networking/)); essa rota não depende da porta publicada no host. Para um proxy em outro host, vincule o serviço ao endereço privado do host Docker e permita no firewall somente o proxy. Evite `0.0.0.0`, a menos que queira expor o serviço por todas as interfaces. Versões do Docker Engine anteriores à 28.0.0 têm uma ressalva documentada para acesso de hosts na mesma rede de camada 2 a portas publicadas em localhost; consulte [SECURITY.md](SECURITY.md).
 
@@ -178,7 +187,8 @@ Deixe `ALLOWED_OPERATIONS` em branco para permitir todas as ferramentas instalad
 | `PUID` | `1000` |
 | `PGID` | `1000` |
 
-Copie [`.env.example`](.env.example) para `.env` antes de alterar as opções.
+A tabela mostra os padrões do Compose em [`.env.example`](.env.example).
+O início rápido usa [`.env.essentials`](.env.essentials). Edite o arquivo `.env` existente.
 `IMAGE_TAG` escolhe a mesma imagem para os serviços web e worker; as demais
 opções configuram limites e comportamento em tempo de execução. Consulte o
 [guia de perfis de implantação](docs/deployment-profiles.pt-BR.md) para
