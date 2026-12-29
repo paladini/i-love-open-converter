@@ -6,6 +6,8 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
+from i_love_open_converter.worker import process_one_job
+
 playwright_api = pytest.importorskip(
     "playwright.sync_api", reason="install the dev group to run browser tests"
 )
@@ -17,6 +19,42 @@ def _png() -> bytes:
     buffer = BytesIO()
     Image.new("RGB", (120, 80), (40, 120, 210)).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("lang", "hint", "expiry"),
+    [
+        ("en", "extract it on your device", "Available until"),
+        ("pt-BR", "extraia os arquivos no seu dispositivo", "Disponível até"),
+    ],
+)
+def test_zip_guidance(serve_app, settings, lang, hint, expiry):
+    settings = replace(settings, allowed_operations="image.compress")
+    with serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 360, "height": 760})
+        page.goto(base_url, wait_until="networkidle")
+        page.locator("#language").select_option(lang)
+        page.locator('[data-tool="image.compress"]').press("Enter")
+        page.locator("#file-input").set_input_files(
+            [{"name": f"{i}.png", "mimeType": "image/png", "buffer": _png()} for i in range(2)]
+        )
+        with page.expect_response(lambda r: r.url.endswith("/api/jobs") and r.status == 202):
+            page.locator("#submit-button").press("Enter")
+        assert process_one_job(settings)
+        bar = page.locator("#next-tools-bar")
+        expect(bar).to_contain_text(hint)
+        expect(bar.locator("a, button")).to_have_count(0)
+        expect(page.locator(".result-retention")).to_contain_text(expiry)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        with page.expect_download() as pending:
+            page.locator("#download-button").press("Enter")
+        assert pending.value.suggested_filename.endswith(".zip")
+        page.once("dialog", lambda d: d.accept())
+        page.locator(".result-retention button").press("Enter")
+        expect(bar).to_be_hidden()
+        expect(page.locator("#download-button")).not_to_be_visible()
+        browser.close()
 
 
 def test_continue_with_another_tool_chaining(serve_app, settings, pdf_bytes):
@@ -87,13 +125,14 @@ def test_continue_with_another_tool_chaining(serve_app, settings, pdf_bytes):
             expect(bar.locator('[data-next-tool="image.resize"]')).to_be_visible()
             expect(bar.locator('[data-next-tool="image.to_pdf"]')).to_be_visible()
 
-            # 3. ZIP batch output hides chaining bar
+            # 3. ZIP batch output explains the manual handoff
             current_download.update(
                 {"bytes": b"PK", "mime": "application/zip", "name": "converted-files.zip"}
             )
             page.locator("#submit-button").click()
             expect(page.locator("#job-result")).to_be_visible()
-            expect(bar).to_be_hidden()
+            expect(bar).to_contain_text("Download the ZIP")
+            expect(bar.locator("a, button")).to_have_count(0)
 
             # 4. Cross-page handoff from PDF Compress -> /tools/pdf-protect via IndexedDB
             current_download.update(
