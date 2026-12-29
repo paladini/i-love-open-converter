@@ -1,0 +1,81 @@
+name: Verify quick-start release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version without v, for example 1.9.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the published package and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          package="i-love-open-converter-$VERSION-quick-start.zip"
+          gh release download "v$VERSION" -p "$package" -p SHA256SUMS -D "$RUNNER_TEMP/download"
+      - name: Verify the checksum, tagged contents and reproducibility before extraction
+        run: |
+          package="i-love-open-converter-$VERSION-quick-start.zip"
+          cd "$RUNNER_TEMP/download"
+          expected=$(awk -v file="$package" '$2 == file {print $1}' SHA256SUMS)
+          [[ "$expected" =~ ^[0-9a-fA-F]{64}$ ]] || exit 1
+          printf '%s  %s\n' "$expected" "$package" | sha256sum --check -
+          builder="$GITHUB_WORKSPACE/scripts/build_quick_start.py"
+          python3 "$builder" "$VERSION" . --verify
+          python3 "$builder" "$VERSION" ../first
+          python3 "$builder" "$VERSION" ../second
+          cmp "../first/$package" "../second/$package"
+          python3 -m zipfile -e "$package" "$RUNNER_TEMP/Private folder"
+      - name: Start Essentials, convert a PNG, restart without pulling and preserve data
+        env:
+          ILOC_NO_BROWSER: "1"
+          COMPOSE_PROJECT_NAME: iloc-quick-start
+        run: |
+          cd "$RUNNER_TEMP/Private folder/i-love-open-converter-$VERSION"
+          test ! -e .env && test ! -e data || exit 1
+          trap 'docker compose -f compose.yaml down' EXIT
+          start=$SECONDS
+          sh converter.sh
+          test "$(docker compose port web 8080)" = "127.0.0.1:8080"
+          image="ghcr.io/paladini/i-love-open-converter:$VERSION-essentials"
+          test "$(docker compose config --images | sort -u)" = "$image"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$ARCH"
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$(docker compose ps -q worker)")" = none
+          python3 "$GITHUB_WORKSPACE/scripts/check-local-conversion.py"
+          echo "Linux $ARCH first JPEG after $((SECONDS-start)) seconds including image pull." >> "$GITHUB_STEP_SUMMARY"
+          printf 'synthetic marker\n' > data/marker.txt
+          sha256sum .env data/marker.txt > "$RUNNER_TEMP/retained"
+          sh converter.sh stop
+          test -z "$(docker compose ps --status running -q)"
+          docker compose up -d --pull never --wait --wait-timeout 180
+          python3 "$GITHUB_WORKSPACE/scripts/check-local-conversion.py"
+          sh converter.sh stop
+          docker compose down
+          trap - EXIT
+          sha256sum --check "$RUNNER_TEMP/retained"
+          test -s data/i-love-open-converter.sqlite3
