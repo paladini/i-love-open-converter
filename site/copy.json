@@ -115,6 +115,14 @@
     "Download ZIP",
     "Baixar ZIP"
   ],
+  "quickStart": [
+    "Get quick-start ZIP",
+    "Baixar ZIP de início rápido"
+  ],
+  "sourceCode": [
+    "Browse source code",
+    "Ver código-fonte"
+  ],
   "preview": [
     "Preview build",
     "Prévia"
