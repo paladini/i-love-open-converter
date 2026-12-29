@@ -40,7 +40,11 @@ docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-conv
 Set `IMAGE_TAG=local-essentials` in `.env`, then run
 `docker compose up -d --pull never` and visit http://127.0.0.1:8080.
 Follow the migration instructions below before switching existing installs.
-Keep the default loopback binding. This preset omits all image-to-PDF workflows (including JPG and scans), HTML and URL capture,
+Keep the default loopback binding. Unlike the 1.9.0 Essentials image, this
+local build offers **JPG to PDF**. Add JPG or PNG photos, arrange them in
+page order, choose a page size and margins, then download one PDF. Admins can
+enable this tool alone with `ALLOWED_OPERATIONS=image.to_pdf` on both services.
+Essentials omits the scanner, HTML and URL capture,
 background removal, form suggestions and filling, OCR, summaries and translation.
 It does not impose a firewall on the web service.
 

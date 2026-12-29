@@ -128,7 +128,7 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 ## Início rápido com Docker
 
-**Comece pelo Essentials** para converter e comprimir imagens, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, conversão de imagens para PDF ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR, modelos de resumo e tradução e permitem acessar URLs enviadas por você. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
+**Comece pelo Essentials** para converter e comprimir imagens, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O Essentials 1.9.0 não exporta fotos para PDF. Para usar essa função, [compile o Essentials a partir deste código](docs/deployment-profiles.pt-BR.md). O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR, modelos de resumo e tradução e permitem acessar URLs enviadas por você. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
 
 Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar a imagem ou, em cópias com `local-essentials`, baixar dependências e compilar localmente. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
 

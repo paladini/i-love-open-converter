@@ -66,8 +66,8 @@ published v1.8.0 images or a compatibility guarantee.
 
 For a ZIP, download and extract the images before continuing
 ([#168](https://github.com/paladini/i-love-open-converter/issues/168)).
-Basic photo-to-PDF export without the scanner is a separate
-[proposal](https://github.com/paladini/i-love-open-converter/issues/169).
+For photo-to-PDF export without the scanner, [build Essentials locally](deployment-profiles.md#build-essentials-locally).
+The 1.9.0 Essentials image omits this tool.
 
 ## How this alternative works
 

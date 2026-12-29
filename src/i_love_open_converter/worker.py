@@ -314,7 +314,15 @@ def process_one_job(
     operation = job["operation"]
     operation_capability = manifest.operation(operation)
     handler = manifest.worker_handler(operation)
-    if operation_capability is None or handler is None:
+    if (
+        operation_capability is None
+        or handler is None
+        or (
+            operation == "image.to_pdf"
+            and "scan_pages" in job["options"]
+            and "scan" not in operation_capability.modules
+        )
+    ):
         options = job.get("options")
         language = options.get("language", "pt-BR") if isinstance(options, dict) else "pt-BR"
         message = (

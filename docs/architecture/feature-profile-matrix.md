@@ -96,6 +96,12 @@ does not directly enable operations.
 | `document-runtime` | — |
 | `image-to-pdf` | `image.to_pdf` |
 
+In Essentials builds after 1.9.0, the profile resolver assigns `image.to_pdf`
+to `image-raster` and uses the document runtime already included by `pdf-core`.
+Only the main page is needed. The scanner module, page, JS and preview route
+stay unavailable. The HTTP boundary and worker both reject `scan_pages` in
+that profile. The custom `image-to-pdf` pack still includes the scanner.
+
 `image-raster`, OpenCV, rendering, and PDF dependencies overlap. Do not infer
 that installing a dependency pack enables its product operations. In
 particular, `html-render` is a direct PDF product pack and a dependency of

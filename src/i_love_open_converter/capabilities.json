@@ -1650,6 +1650,7 @@
     },
     {
       "path": "/tools/scan-to-pdf",
+      "requires_module": "scan",
       "operations": [
         "image.to_pdf"
       ]
@@ -1713,6 +1714,7 @@
     },
     {
       "path": "/api/scan/preview",
+      "requires_module": "scan",
       "operations": [
         "image.to_pdf"
       ]

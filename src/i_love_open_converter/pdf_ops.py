@@ -1157,6 +1157,34 @@ def apply_pdf_compression_profile(document: Any, profile: str) -> None:
         document.rewrite_images(dpi_threshold=150, dpi_target=96, quality=45)
 
 
+def _prepare_pdf_photo(source: Path) -> tuple[bytes | None, bool]:
+    """Keep native image streams unless MuPDF needs a raster fallback."""
+    # A file handle keeps Pillow from memory-mapping raw CMYK TIFFs, which
+    # would bypass the orientation transform when reading the pixels.
+    with source.open("rb") as stream, Image.open(stream) as photo:
+        # Avoid decoding a whole PNG just to look for optional EXIF metadata.
+        orientation = (
+            photo.getexif().get(274, 1) if "exif" in photo.info or photo.format == "TIFF" else 1
+        )
+        oriented = orientation in range(2, 9)
+        if photo.format == "JPEG":
+            return None, oriented
+        if photo.format != "WEBP" and not oriented:
+            return None, False
+        # MuPDF cannot open WebP and ignores orientation in PNG and TIFF.
+        ImageOps.exif_transpose(photo, in_place=True)
+        buffer = BytesIO()
+        if photo.mode in {"1", "L", "LA", "P", "RGB", "RGBA", "I;16", "I;16B"}:
+            photo.save(buffer, "PNG")
+        else:
+            # PNG cannot encode floating-point gray or CMYK TIFF pixels.
+            target = "L" if photo.mode in {"F", "I"} else "RGB"
+            with photo.convert(target) as converted:
+                converted.info.pop("icc_profile", None)
+                converted.save(buffer, "PNG")
+        return buffer.getvalue(), False
+
+
 def _image_to_pdf_page_size(
     width: float, height: float, rotation: int, page_size: str, orientation: str
 ) -> tuple[float, float]:
@@ -1433,7 +1461,13 @@ def process_pdf(
                 if type(rotation) is not int or rotation not in {0, 90, 180, 270}:
                     raise InvalidPdfError
                 image_bytes = None
-                if scan_pages is not None:
+                oriented_jpeg = False
+                if scan_pages is None:
+                    image_bytes, oriented_jpeg = _prepare_pdf_photo(source)
+                    if image_bytes is not None:
+                        with pymupdf.open(stream=image_bytes, filetype="png") as prepared:
+                            width, height = prepared[0].rect.width, prepared[0].rect.height
+                else:
                     if not isinstance(scan_pages, list) or len(scan_pages) != len(sources):
                         raise InvalidPdfError
                     try:
@@ -1475,6 +1509,14 @@ def process_pdf(
                 page = output.new_page(width=page_width, height=page_height)
                 margin = _image_to_pdf_margin(page_width, page_height, page_size, margin_option)
                 image_rect = pymupdf.Rect(margin, margin, page_width - margin, page_height - margin)
+                if oriented_jpeg:
+                    # insert_image ignores EXIF. MuPDF carries the JPEG transform
+                    # into a one-page PDF without re-encoding the pixels.
+                    with pymupdf.open(source) as original:
+                        pdf_bytes = original.convert_to_pdf()
+                    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as oriented_page:
+                        page.show_pdf_page(image_rect, oriented_page, rotate=rotation)
+                    continue
                 if image_bytes is None:
                     page.insert_image(
                         image_rect,
@@ -1894,8 +1936,6 @@ def process_pdf(
             return outputs, "application/pdf"
 
         if operation == "pdf.to_image":
-            from PIL import Image
-
             outputs = []
             stem = Path(original_name).stem
             for index, page in enumerate(document, start=1):
