@@ -10,6 +10,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+GUIDE_190_BLOB = "0b23e121f4982466df8852fe2f74771bb79a3542"
 FILES = (
     "Start.cmd",
     "Stop.cmd",
@@ -61,9 +62,13 @@ def release_files(version: str) -> tuple[date, dict[str, bytes]]:
     ]
     if images != [f"image: ghcr.io/paladini/i-love-open-converter:${{IMAGE_TAG:-{version}}}"] * 2:
         raise ValueError("Unexpected Compose image defaults")
-    # The original 1.9.0 ZIP predates this generator. Pin its guide to the generator commit.
-    guide_ref = "HEAD" if version == "1.9.0" else ref
-    guide = blob(guide_ref, "scripts/quick-start-guide.txt").decode()
+    # The 1.9.0 ZIP predates this generator. Its guide is pinned by Git blob ID.
+    if version == "1.9.0":
+        guide = subprocess.check_output(
+            ["git", "cat-file", "blob", GUIDE_190_BLOB], cwd=ROOT
+        ).decode()
+    else:
+        guide = blob(ref, "scripts/quick-start-guide.txt").decode()
     files["START-HERE.txt"] = guide.format(version=version).encode()
     return date.fromisoformat(heading[1]), files
 

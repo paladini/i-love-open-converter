@@ -84,3 +84,30 @@ def test_invalid_tagged_configuration_fails_before_writing(blobs, tmp_path, file
 def test_version_must_be_numeric_before_any_git_lookup(blobs, tmp_path):
     with pytest.raises(ValueError, match="release version"):
         bundle.build("../main", tmp_path)
+
+
+def test_190_guide_is_independent_of_head(blobs, monkeypatch, tmp_path):
+    version = "1.9.0"
+    blobs["pyproject.toml"] = b'[project]\nversion = "1.9.0"'
+    blobs["CHANGELOG.md"] = b"## [1.9.0] - 2026-12-25\n"
+    for name in ("compose.yaml", ".env.essentials", ".env.example"):
+        blobs[name] = blobs[name].replace(VERSION.encode(), version.encode())
+
+    def tagged_blob(ref, name):
+        assert ref == "refs/tags/v1.9.0"
+        assert name != "scripts/quick-start-guide.txt"
+        return blobs[name]
+
+    def pinned_guide(command, *, cwd):
+        assert command == ["git", "cat-file", "blob", bundle.GUIDE_190_BLOB]
+        return b"Original {version} guide\n"
+
+    monkeypatch.setattr(bundle, "blob", tagged_blob)
+    monkeypatch.setattr(bundle.subprocess, "check_output", pinned_guide)
+    package = bundle.build(version, tmp_path)
+    blobs["scripts/quick-start-guide.txt"] = b"Changed HEAD {version} guide\n"
+    assert bundle.build(version, tmp_path, verify=True) == package
+    with ZipFile(package) as archive:
+        assert (
+            archive.read("i-love-open-converter-1.9.0/START-HERE.txt") == b"Original 1.9.0 guide\n"
+        )

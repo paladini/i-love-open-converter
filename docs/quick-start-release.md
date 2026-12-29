@@ -22,7 +22,7 @@ image defaults, local binding, port and retention. Each ZIP includes the
 Windows and Unix launchers, Compose file, both configuration templates,
 license, security notes and a [bilingual guide](../scripts/quick-start-guide.txt).
 The first package, v1.9.0, predates the builder and uses the committed guide
-from the generator checkout. Later releases read that guide from their own tag.
+by its immutable Git blob ID. Later releases read that guide from their own tag.
 
 The release date fixes every timestamp at midnight. File order, modes and
 Windows batch line endings are fixed. Identical compressor builds should
