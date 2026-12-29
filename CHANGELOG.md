@@ -6,6 +6,7 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- Build and verify quick-start release packages against their tagged source on AMD64 and ARM64. (#183, @paladini)
 - Add an experimental Windows image converter and installer for developer evaluation. It is not a released distribution. (#144, #179, @paladini)
 - Assemble photos into an ordered PDF in Essentials without scanner dependencies. Preserve EXIF orientation on export. (#169, #181, @paladini)
 
