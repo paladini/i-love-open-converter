@@ -18,10 +18,8 @@ OutputDir={#Bundle}\..\installer
 OutputBaseFilename=ILOC-Prototype-x64
 Compression=lzma2
 SolidCompression=yes
-#ifndef UnsignedDeveloperBuild
 SignTool=ILOC
 SignedUninstaller=yes
-#endif
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

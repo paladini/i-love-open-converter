@@ -1,6 +1,6 @@
 # Windows desktop packaging experiment
 
-Developer prototype for [#144](https://github.com/paladini/i-love-open-converter/issues/144). Use synthetic files and a disposable Windows x64 account. The [supported setup](../../README.md#quick-start-with-docker) still uses Docker. There is no signed desktop release.
+Developer prototype for [#144](https://github.com/paladini/i-love-open-converter/issues/144). Use synthetic files and a disposable Windows x64 account. The [supported setup](../../README.md#quick-start-with-docker) still uses Docker. There is no publicly trusted desktop release.
 
 The Start menu shortcut opens the local web app and a small console. Conversion, compression and resizing use the image-raster pack. No PDF tools, AI models, remote URL capture, app analytics, background service or updater are included. A first local build used 54.1 MB of uncompressed files including Python, wheels and web assets. This excludes the browser, installer, jobs, memory and disk allocation overhead. The test prints fresh measurements for each build.
 

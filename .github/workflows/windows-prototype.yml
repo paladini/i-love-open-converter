@@ -35,11 +35,22 @@ jobs:
           $runtime = Join-Path $env:RUNNER_TEMP "python.zip"
           Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile $runtime
           uv run --no-sync python desktop/windows/build.py $runtime "$env:RUNNER_TEMP/Local Bundle"
-      - name: Build an unsigned test installer on the disposable runner
+      - name: Exercise setup signing with a disposable untrusted test certificate
         shell: pwsh
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $compiler "/DBundle=$env:RUNNER_TEMP\Local Bundle" /DUnsignedDeveloperBuild desktop/windows/setup.iss
+          $sdk = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $signer = Get-ChildItem "$sdk\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signer) { throw "Missing SDK signing tool" }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=ILOC CI TEST ONLY' -CertStoreLocation Cert:\CurrentUser\My -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddHours(1)
+          try {
+            $tool = '/SILOC=$q{0}$q sign /fd SHA256 /sha1 {1} $f' -f $signer.FullName, $cert.Thumbprint
+            & $compiler "/DBundle=$env:RUNNER_TEMP\Local Bundle" $tool desktop/windows/setup.iss
+            if ($LASTEXITCODE -ne 0) { throw "Failed to build test installer" }
+            "TEST_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+          } finally {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
+          }
       - name: Install, convert, delete, verify corruption detection and uninstall
         shell: pwsh
         run: |
@@ -47,14 +58,29 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\ILOC-Prototype"
           $installer = "$env:RUNNER_TEMP\installer\ILOC-Prototype-x64.exe"
           Write-Output "Installer bytes $((Get-Item $installer).Length)"
+          function Confirm-TestSignature([string]$path) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $path
+            if (-not $env:TEST_THUMBPRINT -or $signature.SignerCertificate.Thumbprint -ne $env:TEST_THUMBPRINT -or $signature.Status -eq 'HashMismatch') {
+              throw "Missing or mismatched test signature on $path"
+            }
+            Write-Output "Test signature on $path. Trust status $($signature.Status)"
+          }
+          Confirm-TestSignature $installer
           $options = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
           $setup = Start-Process -FilePath $installer -ArgumentList $options -Wait -PassThru -WindowStyle Hidden
           if ($setup.ExitCode -ne 0) { throw "Setup failed" }
+          Confirm-TestSignature "$app\unins000.exe"
           uv run --no-sync python desktop/windows/smoke.py $app
           if ($LASTEXITCODE -ne 0) { throw "Browser test failed" }
           Add-Content "$app\i_love_open_converter\templates\index.html" 'corrupt'
-          & "$app\python.exe" -IB "$app\launch.py" --verify
-          if ($LASTEXITCODE -eq 0) { throw "Corruption was not detected" }
+          $verification = & "$app\python.exe" -IB "$app\launch.py" --verify 2>&1
+          if ($LASTEXITCODE -eq 0 -or "$verification" -notmatch "RuntimeError: Damaged application files") {
+            throw "Expected the launcher to report damaged application files"
+          }
+          $jobs = "$env:LOCALAPPDATA\ILOC-Prototype\jobs-data"
+          New-Item -ItemType Directory -Path $jobs -Force
+          Set-Content "$jobs\retained.txt" 'synthetic data'
           $uninstall = Start-Process -FilePath "$app\unins000.exe" -ArgumentList $options -Wait -PassThru -WindowStyle Hidden
           if ($uninstall.ExitCode -ne 0 -or (Test-Path "$app\python.exe")) { throw "Removal failed" }
+          if ((Get-Content "$jobs\retained.txt") -ne 'synthetic data') { throw "Uninstall changed job data" }
           exit 0
