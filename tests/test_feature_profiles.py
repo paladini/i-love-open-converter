@@ -283,19 +283,26 @@ def test_packaged_tools_keep_their_local_scripts_and_styles(
         assert not (static / "js/pdf-translate.js").exists()
 
 
-@pytest.mark.parametrize(
-    "fmt,ext", [("JPEG", "jpg"), ("PNG", "png"), ("WEBP", "webp"), ("TIFF", "tiff")]
-)
-def test_essentials_photos_keep_order_margins_and_orientation(
-    fmt, ext, source_manifest, tmp_path, settings
-):
+@pytest.fixture
+def essentials_manifest(source_manifest, tmp_path):
     selection = resolve_profile(source_manifest, "essentials")
     manifest = profile_manifest(source_manifest, selection)
     assert resolve_profile(manifest, "essentials") == selection
     path = tmp_path / "capabilities.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
-    built = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
-    assert "image.to_pdf" not in built.restrict_operations("image.resize").implemented_operation_ids
+    return load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+
+
+@pytest.mark.parametrize(
+    "fmt,ext", [("JPEG", "jpg"), ("PNG", "png"), ("WEBP", "webp"), ("TIFF", "tiff")]
+)
+def test_essentials_photos_keep_order_margins_and_orientation(
+    fmt, ext, essentials_manifest, settings
+):
+    assert (
+        "image.to_pdf"
+        not in essentials_manifest.restrict_operations("image.resize").implemented_operation_ids
+    )
     settings = replace(settings, allowed_operations="image.to_pdf")
     files = []
     for orientation in range(1, 9):
@@ -308,7 +315,7 @@ def test_essentials_photos_keep_order_margins_and_orientation(
         files.append(
             ("files", (f"{9 - orientation}.{ext}", stream.getvalue(), f"image/{fmt.lower()}"))
         )
-    with TestClient(create_app(settings, capability_manifest=built)) as client:
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
         html = client.get("/").text
         assert 'data-tool="image.to_pdf"' in html and "/tools/scan-to-pdf" not in html
         assert client.post("/api/scan/preview").status_code == 404
@@ -319,10 +326,10 @@ def test_essentials_photos_keep_order_margins_and_orientation(
             files=files[:1],
         )
         assert response.status_code == 422
-        assert not process_one_job(settings, built)
+        assert not process_one_job(settings, essentials_manifest)
         response = client.post("/api/jobs", data={"operation": "image.to_pdf"}, files=files)
         assert response.status_code == 202
-        assert process_one_job(settings, built)
+        assert process_one_job(settings, essentials_manifest)
         output = client.get(f"/api/jobs/{response.json()['job_id']}/download")
         assert output.status_code == 200
         with pymupdf.open(stream=output.content, filetype="pdf") as pdf:
@@ -341,13 +348,33 @@ def test_essentials_photos_keep_order_margins_and_orientation(
                     assert color == pytest.approx(reference, abs=4)
 
 
+@pytest.mark.parametrize(
+    "mode,color,expected",
+    [("CMYK", (0, 255, 255, 0), (255, 0, 0)), ("F", 128.0, (128, 128, 128))],
+)
+def test_essentials_oriented_tiff_modes(mode, color, expected, essentials_manifest, settings):
+    stream = BytesIO()
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.new(mode, (120, 80), color).save(stream, "TIFF", exif=exif)
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.to_pdf"},
+            files={"files": ("page.tiff", stream.getvalue(), "image/tiff")},
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings, essentials_manifest)
+        output = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+        assert output.status_code == 200
+        with pymupdf.open(stream=output.content, filetype="pdf") as pdf:
+            assert pdf[0].rect.height > pdf[0].rect.width
+            assert pdf[0].get_pixmap().pixel(297, 421) == pytest.approx(expected, abs=4)
+
+
 def test_essentials_worker_rejects_scanner_job_queued_by_full(
-    source_manifest, tmp_path, settings, jpeg_bytes
+    essentials_manifest, settings, jpeg_bytes
 ):
-    selection = resolve_profile(source_manifest, "essentials")
-    path = tmp_path / "capabilities.json"
-    path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
-    built = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
     settings = replace(settings, allowed_operations="image.to_pdf")
     scan = {"scan_pages": [{"cleanup": False, "preset": "color", "corners": None}]}
     with TestClient(create_app(settings)) as client:
@@ -357,8 +384,8 @@ def test_essentials_worker_rejects_scanner_job_queued_by_full(
             files={"files": ("page.jpg", jpeg_bytes, "image/jpeg")},
         )
         assert submitted.status_code == 202
-    with TestClient(create_app(settings, capability_manifest=built)) as client:
-        assert process_one_job(settings, built)
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
+        assert process_one_job(settings, essentials_manifest)
         status = client.get(submitted.json()["status_url"]).json()
         assert status["state"] == "failed"
         assert status["error"]["code"] == "operation_unavailable"

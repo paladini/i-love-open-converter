@@ -1159,7 +1159,9 @@ def apply_pdf_compression_profile(document: Any, profile: str) -> None:
 
 def _prepare_pdf_photo(source: Path) -> tuple[bytes | None, bool]:
     """Keep native image streams unless MuPDF needs a raster fallback."""
-    with Image.open(source) as photo:
+    # A file handle keeps Pillow from memory-mapping raw CMYK TIFFs, which
+    # would bypass the orientation transform when reading the pixels.
+    with source.open("rb") as stream, Image.open(stream) as photo:
         # Avoid decoding a whole PNG just to look for optional EXIF metadata.
         orientation = (
             photo.getexif().get(274, 1) if "exif" in photo.info or photo.format == "TIFF" else 1
@@ -1172,7 +1174,14 @@ def _prepare_pdf_photo(source: Path) -> tuple[bytes | None, bool]:
         # MuPDF cannot open WebP and ignores orientation in PNG and TIFF.
         ImageOps.exif_transpose(photo, in_place=True)
         buffer = BytesIO()
-        photo.save(buffer, "PNG")
+        if photo.mode in {"1", "L", "LA", "P", "RGB", "RGBA", "I;16", "I;16B"}:
+            photo.save(buffer, "PNG")
+        else:
+            # PNG cannot encode floating-point gray or CMYK TIFF pixels.
+            target = "L" if photo.mode in {"F", "I"} else "RGB"
+            with photo.convert(target) as converted:
+                converted.info.pop("icc_profile", None)
+                converted.save(buffer, "PNG")
         return buffer.getvalue(), False
 
 
