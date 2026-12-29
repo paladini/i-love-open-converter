@@ -42,9 +42,13 @@ jobs:
         run: |
           package="i-love-open-converter-$VERSION-quick-start.zip"
           cd "$RUNNER_TEMP/download"
-          expected=$(awk -v file="$package" '$2 == file {print $1}' SHA256SUMS)
-          [[ "$expected" =~ ^[0-9a-fA-F]{64}$ ]] || exit 1
-          printf '%s  %s\n' "$expected" "$package" | sha256sum --check -
+          python3 - "$GITHUB_WORKSPACE" "$package" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, sys.argv[1])
+          from scripts.build_quick_start import verify_checksum
+          verify_checksum(Path(sys.argv[2]), Path("SHA256SUMS"))
+          PY
           builder="$GITHUB_WORKSPACE/scripts/build_quick_start.py"
           python3 "$builder" "$VERSION" . --verify
           python3 "$builder" "$VERSION" ../first
