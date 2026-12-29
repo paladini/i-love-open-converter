@@ -230,8 +230,6 @@ def dispatch_conversion(
             sources.append((source, artifact["name"]))
         output_dir = job_dir / "output"
         operation = job["operation"]
-        if operation == "image.to_pdf" and "scan_pages" in job["options"] and "scan" not in modules:
-            raise InvalidPdfError
         if (
             operation
             in {

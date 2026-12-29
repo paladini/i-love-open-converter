@@ -361,4 +361,5 @@ def test_essentials_worker_rejects_scanner_job_queued_by_full(
         assert process_one_job(settings, built)
         status = client.get(submitted.json()["status_url"]).json()
         assert status["state"] == "failed"
+        assert status["error"]["code"] == "operation_unavailable"
         assert not (settings.jobs_dir / submitted.json()["job_id"] / "input").exists()
