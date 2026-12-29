@@ -39,7 +39,11 @@ export function showRetention(container, link, job, onDeleted) {
       link.removeAttribute("href");
       const report = document.querySelector("#report-download");
       if (report) report.hidden = true;
-      container.querySelector("#next-tools-bar")?.replaceChildren();
+      const nextTools = container.querySelector("#next-tools-bar");
+      if (nextTools) {
+        nextTools.replaceChildren();
+        nextTools.hidden = true;
+      }
       button.remove();
       message.textContent = response.status === 202
         ? (pt ? "Acesso revogado. Exclusão pendente." : "Access revoked. Cleanup pending.")
