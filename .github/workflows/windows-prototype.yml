@@ -1,0 +1,60 @@
+name: Windows desktop prototype
+
+on:
+  pull_request:
+    paths:
+      - "desktop/windows/**"
+      - ".github/workflows/windows-prototype.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.13"
+      - run: uv sync --locked --group image-raster
+      - run: uv run --no-sync ty check --python-platform win32 desktop/windows
+      - run: uv run --no-sync playwright install chromium
+      - name: Assemble and verify the locked runtime
+        shell: pwsh
+        run: |
+          $runtime = Join-Path $env:RUNNER_TEMP "python.zip"
+          Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile $runtime
+          uv run --no-sync python desktop/windows/build.py $runtime "$env:RUNNER_TEMP/Local Bundle"
+      - name: Build an unsigned test installer on the disposable runner
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $compiler "/DBundle=$env:RUNNER_TEMP\Local Bundle" /DUnsignedDeveloperBuild desktop/windows/setup.iss
+      - name: Install, convert, delete, verify corruption detection and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "$env:LOCALAPPDATA\Programs\ILOC-Prototype"
+          $installer = "$env:RUNNER_TEMP\installer\ILOC-Prototype-x64.exe"
+          Write-Output "Installer bytes $((Get-Item $installer).Length)"
+          $options = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $setup = Start-Process -FilePath $installer -ArgumentList $options -Wait -PassThru -WindowStyle Hidden
+          if ($setup.ExitCode -ne 0) { throw "Setup failed" }
+          uv run --no-sync python desktop/windows/smoke.py $app
+          if ($LASTEXITCODE -ne 0) { throw "Browser test failed" }
+          Add-Content "$app\i_love_open_converter\templates\index.html" 'corrupt'
+          & "$app\python.exe" -IB "$app\launch.py" --verify
+          if ($LASTEXITCODE -eq 0) { throw "Corruption was not detected" }
+          $uninstall = Start-Process -FilePath "$app\unins000.exe" -ArgumentList $options -Wait -PassThru -WindowStyle Hidden
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path "$app\python.exe")) { throw "Removal failed" }
+          exit 0
