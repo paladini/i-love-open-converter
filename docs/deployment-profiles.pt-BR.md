@@ -15,7 +15,7 @@ aceitam somente as operações incluídas nela.
 
 Para uma instalação nova, copie [`.env.essentials`](../.env.essentials) para
 `.env`. Se a tag for `local-essentials`, siga as instruções de compilação abaixo.
-A partir da versão 1.9.0, os pacotes usarão `<versão>-essentials`. Após
+A partir da versão 1.9.0, os pacotes usam `<versão>-essentials`. Após
 confirmar a publicação nos dois registros, execute `docker compose up -d`.
 Os dois serviços usam a mesma imagem. No Windows, o atalho prepara o arquivo
 em instalações novas e preserva o `.env` existente. Se encontrar apenas o
@@ -111,9 +111,12 @@ A tabela mostra o tamanho do payload OCI comprimido em megabytes decimais:
 
 | Perfil | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1.062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1.063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+Nesta medição do candidato à versão 1.9.0, o Essentials foi cerca de 89–90% menor que o Full.
 
 Nessas compilações, o perfil `images` é cerca de 62% menor que `full`, e
 `pdf` é cerca de 18–19% menor. Esses valores descrevem o payload comprimido
