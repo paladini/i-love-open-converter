@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter import main as app_main
+from i_love_open_converter import http_runtime as app_main
 from i_love_open_converter import raw_ops
 from i_love_open_converter.database import get_job
 from i_love_open_converter.main import create_app
@@ -25,6 +25,8 @@ from i_love_open_converter.raw_ops import (
     convert_raw_to_jpeg,
 )
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import require_job
 
 RAW_FIXTURE = Path(__file__).parent / "fixtures" / "raw" / "Canon-EOS-D60.CRW"
 
@@ -124,10 +126,7 @@ def _submit(
     options: dict | None = None,
     content: bytes = b"not decoded in the API",
 ):
-    files = [
-        ("files", (filename, content, "application/octet-stream"))
-        for filename in filenames
-    ]
+    files = [("files", (filename, content, "application/octet-stream")) for filename in filenames]
     return client.post(
         "/api/jobs",
         data={
@@ -149,7 +148,7 @@ def test_raw_api_queues_each_listed_extension(settings, extension):
 def test_raw_api_defaults_to_jpeg_without_quality(settings):
     with TestClient(create_app(settings)) as client:
         response = _submit(client, ["camera.cr2"], options={})
-        job = get_job(settings.database_path, response.json()["job_id"])
+        job = require_job(get_job(settings.database_path, response.json()["job_id"]))
 
     assert response.status_code == 202
     assert job["operation"] == "image.from_raw"
@@ -218,14 +217,15 @@ def test_raw_api_rejects_files_over_native_decoder_limit_while_streaming(setting
 
 
 def test_raw_api_and_worker_return_jpeg_or_zip_for_batches(settings, monkeypatch):
-    from i_love_open_converter import worker
 
     def fake_convert(source, destination, image_format):
         assert image_format == "JPEG"
         destination.write_bytes(b"\xff\xd8\xffconverted")
         return "image/jpeg", destination.stat().st_size
 
-    monkeypatch.setattr(worker, "convert_raw_to_jpeg", fake_convert)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.convert_raw_to_jpeg", fake_convert
+    )
     with TestClient(create_app(settings)) as client:
         single = _submit(client, ["single.cr2"])
         batch = _submit(client, ["one.cr2", "two.nef"])
@@ -246,7 +246,6 @@ def test_raw_api_and_worker_return_jpeg_or_zip_for_batches(settings, monkeypatch
 
 
 def test_raw_worker_removes_all_partial_batch_outputs_on_failure(settings, monkeypatch):
-    from i_love_open_converter import worker
 
     conversions = 0
 
@@ -259,7 +258,9 @@ def test_raw_worker_removes_all_partial_batch_outputs_on_failure(settings, monke
         destination.write_bytes(b"\xff\xd8\xffpartial")
         return "image/jpeg", destination.stat().st_size
 
-    monkeypatch.setattr(worker, "convert_raw_to_jpeg", fail_on_second_file)
+    monkeypatch.setattr(
+        "i_love_open_converter.conversion_dispatch.convert_raw_to_jpeg", fail_on_second_file
+    )
     with TestClient(create_app(settings)) as client:
         submitted = _submit(client, ["first.cr2", "second.nef"])
         assert submitted.status_code == 202

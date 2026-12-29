@@ -77,6 +77,6 @@ if __name__ == "__main__":
         resource.setrlimit(resource.RLIMIT_FSIZE, (256 * 1024**2, 256 * 1024**2))
         resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
         restrict(Path(sys.argv[1]))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         sys.exit(77)
     os.execv(sys.argv[2], sys.argv[2:])

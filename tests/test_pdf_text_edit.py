@@ -5,7 +5,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from i_love_open_converter import pdf_text_edit
+from i_love_open_converter import pdf_constants, pdf_text_edit
 
 
 def _source_pdf(
@@ -250,7 +250,7 @@ def test_inconclusive_signature_state_disables_edits_and_creates_no_output(tmp_p
 def test_empty_signature_field_is_not_mistaken_for_a_signed_pdf():
     document = pymupdf.open(stream=_source_pdf(), filetype="pdf")
     widget = pymupdf.Widget()
-    widget.field_type = pymupdf.PDF_WIDGET_TYPE_SIGNATURE
+    widget.field_type = pdf_constants.PDF_WIDGET_TYPE_SIGNATURE
     widget.field_name = "EmptySignature"
     widget.rect = pymupdf.Rect(200, 20, 260, 40)
     document[0].add_widget(widget)

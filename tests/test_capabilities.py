@@ -15,7 +15,7 @@ from i_love_open_converter.capabilities import (
     CapabilityManifestError,
     load_capability_manifest,
 )
-from i_love_open_converter.database import create_job, get_job, initialize
+from i_love_open_converter.database import create_job, get_job, initialize, publish_operation_policy
 from i_love_open_converter.main import DEFAULT_CAPABILITY_MANIFEST, create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -146,6 +146,7 @@ def test_worker_fails_unavailable_persisted_job_and_continues_to_next_job(settin
     manifest = _manifest_for("image.convert")
     settings.prepare()
     initialize(settings.database_path)
+    publish_operation_policy(settings.database_path, manifest.implemented_operation_ids)
     unavailable_id = str(uuid4())
     next_id = str(uuid4())
     create_job(
@@ -174,11 +175,18 @@ def test_worker_fails_unavailable_persisted_job_and_continues_to_next_job(settin
             ("2026-01-01T00:00:00.000002+00:00", next_id),
         )
 
+    for job_id in (unavailable_id, next_id):
+        inputs = settings.jobs_dir / job_id / "input"
+        inputs.mkdir(parents=True)
+        (inputs / "original").write_bytes(b"original")
     assert process_one_job(settings, manifest)
+    assert not (settings.jobs_dir / unavailable_id / "input").exists()
+    assert (settings.jobs_dir / next_id / "input" / "original").is_file()
     unavailable = get_job(settings.database_path, unavailable_id)
     assert unavailable is not None
     assert unavailable["state"] == "failed"
     assert unavailable["error_code"] == "operation_unavailable"
+    assert unavailable["error_message"] is not None
     assert "not included" in unavailable["error_message"]
 
     assert process_one_job(settings, manifest)

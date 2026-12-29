@@ -155,8 +155,7 @@ def translate_pdf(
                 raise TranslationLimitError
             pages = [page.get_text("text", sort=True) for page in original]
             normalized_pages = [
-                re.sub(r"\n{3,}", "\n\n", text.replace("\r\n", "\n")).strip()
-                for text in pages
+                re.sub(r"\n{3,}", "\n\n", text.replace("\r\n", "\n")).strip() for text in pages
             ]
             text_characters = sum(len(text) for text in normalized_pages)
             if text_characters > MAX_TRANSLATION_CHARACTERS:

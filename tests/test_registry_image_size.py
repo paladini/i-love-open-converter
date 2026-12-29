@@ -26,14 +26,17 @@ def _descriptor(content: bytes, media_type: str) -> dict[str, object]:
     }
 
 
-def _registry_fixture(*, registries: tuple[str, ...] = ("ghcr",)):
+def _registry_fixture(*, registries: tuple[str, ...] = ("ghcr",), version: str = "1.7.0"):
     responses: dict[str, str] = {}
     expected: dict[tuple[str, str, str], int] = {}
 
     for registry in registries:
         image = "ghcr.io/example/converter" if registry == "ghcr" else "docker.io/example/converter"
-        for profile in ("full", "images", "pdf"):
-            tag = f"1.7.0-{profile}"
+        profiles = ["full", "images", "pdf"]
+        if version != "1.7.0":
+            profiles.append("essentials")
+        for profile in profiles:
+            tag = f"{version}-{profile}"
             descriptors = []
             for architecture in ("amd64", "arm64"):
                 layer_bytes = f"layer-{registry}-{profile}-{architecture}".encode()
@@ -110,6 +113,17 @@ def test_build_release_report_measures_three_profiles_and_two_architectures():
                 measured[("ghcr", profile, architecture)]["compressed_oci_payload_delta_bytes"]
                 is None
             )
+
+
+@pytest.mark.parametrize("version", ["1.9.0", "1.10.0", "2.0.0"])
+def test_essentials_release_reports_both_platforms_and_registries(version):
+    inspect_raw, _ = _registry_fixture(registries=("ghcr", "dockerhub"), version=version)
+    report = build_release_report(
+        "ghcr.io/example/converter", version, "docker.io/example/converter", inspect_raw=inspect_raw
+    )
+    assert report["profiles"] == ["full", "images", "pdf", "essentials"]
+    assert len(report["measurements"]) == 16
+    assert f"`{version}-essentials`" in render_markdown(report)
 
 
 def test_build_release_report_includes_docker_hub_when_supplied():

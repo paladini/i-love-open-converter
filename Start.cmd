@@ -1,0 +1,60 @@
+@echo off
+setlocal
+pushd "%~dp0" || exit /b 1
+echo I Love Open Converter - local Windows startup
+set "APP_BIND_ADDRESS=127.0.0.1"
+set "compose=docker --context desktop-linux compose -f compose.yaml"
+
+docker --context desktop-linux info >nul
+if errorlevel 1 (
+    echo Install or start Docker Desktop in Linux containers mode and try again.
+    goto failed
+)
+if not exist ".env" (
+    if exist "data\i-love-open-converter.sqlite3" (
+        echo Existing installation detected. Keeping the full compatibility profile.
+        copy /-y ".env.example" ".env" >nul
+    ) else (
+        echo New installation. Using Essentials without AI models or URL capture.
+        copy /-y ".env.essentials" ".env" >nul
+    )
+)
+if not exist ".env" goto failed
+if not exist "data\" mkdir "data"
+if not exist "data\" goto failed
+
+set "local_image=ghcr.io/paladini/i-love-open-converter:local-essentials"
+set "pull=missing"
+%compose% config --images | findstr /l /c:"%local_image%" >nul
+if not errorlevel 1 (
+    set "pull=never"
+    docker --context desktop-linux image inspect "%local_image%" >nul 2>&1
+    if errorlevel 1 (
+        echo Building Essentials locally. Docker will download base images and dependencies.
+        docker --context desktop-linux build --build-arg PROFILE=essentials -t "%local_image%" .
+        if errorlevel 1 goto failed
+    )
+)
+echo Waiting for the web app and worker. The first download can take several minutes.
+%compose% up -d --pull %pull% --wait --wait-timeout 180
+if errorlevel 1 (
+    echo Check Docker Desktop, available disk space and APP_PORT in .env.
+    echo Run Stop.cmd to stop any services that started.
+    goto failed
+)
+
+set "port="
+for /f "tokens=1,2 delims=:" %%H in ('%compose% port web 8080') do if "%%H"=="127.0.0.1" set "port=%%I"
+if not defined port (
+    echo Cannot confirm a local URL. Check Docker Desktop before opening the app.
+    goto failed
+)
+echo Ready at http://127.0.0.1:%port%/
+if /i not "%~1"=="--no-browser" start "" "http://127.0.0.1:%port%/"
+popd
+exit /b 0
+
+:failed
+popd
+if /i not "%~1"=="--no-browser" pause
+exit /b 1

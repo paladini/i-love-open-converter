@@ -1,5 +1,17 @@
 # Project Structure
 
+## Python modules
+
+| Module | Responsibility |
+| --- | --- |
+| `main.py` | FastAPI composition, lifecycle and capability route filtering |
+| `api/pages.py`, `api/previews.py`, `api/jobs.py` | HTTP endpoints |
+| `api/upload_options.py`, `api/uploads.py` | Validate uploads, store files and enqueue jobs |
+| `http_runtime.py` | Shared HTTP helpers and optional feature loading |
+| `database.py`, `job_types.py` | SQLite persistence and shared job records |
+| `worker.py`, `conversion_dispatch.py` | Job lifecycle and converter selection |
+| `*_ops.py`, `*_worker.py` | Format operations and isolated subprocess entry points |
+
 **Root:** `d:\code\i-love-open-converter`
 
 ## Directory Tree

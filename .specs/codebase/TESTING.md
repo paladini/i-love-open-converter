@@ -4,14 +4,15 @@
 
 - **Unit & Integration:** `pytest` + FastAPI `TestClient`
 - **Browser E2E:** `playwright.sync_api` (Chromium headless)
-- **Static Quality:** `ruff check .` + `ruff format --check`
+- **Static Quality:** `ruff check .` + `ruff format --check src tests` + `ty check src tests`
 
 ## Test Coverage Matrix
 
 | Code Layer | Required Test Type | Location Pattern | Run Command |
 | --- | --- | --- | --- |
 | Conversion engines (`*_ops.py`) | unit + integration | `tests/test_*_ops.py`, `tests/test_pdf_*.py` | `uv run pytest` |
-| HTTP routes & queue (`main.py`, `worker.py`) | integration | `tests/test_api.py`, `tests/test_conversion_coverage.py` | `uv run pytest tests/test_api.py tests/test_conversion_coverage.py` |
+| HTTP routes & queue (`api/`, `worker.py`) | integration | `tests/test_api.py`, `tests/test_conversion_coverage.py` | `uv run pytest tests/test_api.py tests/test_conversion_coverage.py` |
+| Module boundaries | static import checks | `tests/test_architecture.py` | `uv run pytest tests/test_architecture.py` |
 | Templates, CSS & JS UI (`templates/`, `static/`) | integration + e2e | `tests/test_mobile_ui.py`, `tests/test_conversion_coverage.py`, `tests/test_image_editor.py` | `uv run pytest tests/test_mobile_ui.py tests/test_conversion_coverage.py` |
 
 ## Parallelism Assessment

@@ -12,6 +12,8 @@ from i_love_open_converter import worker
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
+from .type_helpers import read_pixel
+
 
 def _image_bytes(size=(80, 80), color=(20, 80, 200, 255), mode="RGBA"):
     buffer = BytesIO()
@@ -342,7 +344,7 @@ def test_editor_sticker_uses_each_selected_anchor(position, expected_region):
         (x, y)
         for y in range(300)
         for x in range(300)
-        if image.getpixel((x, y))[:3] != (20, 80, 200)
+        if read_pixel(image, (x, y))[:3] != (20, 80, 200)
     ]
     assert changed
     assert all(x0 <= x < x1 and y0 <= y < y1 for x, y in changed)
@@ -363,12 +365,12 @@ def test_editor_sticker_uses_selected_size_and_palette_color(size, expected):
             "sticker_color": "red",
         },
     )
-    assert image.getpixel((150, 150))[:3] == (220, 53, 69)
+    assert read_pixel(image, (150, 150))[:3] == (220, 53, 69)
     changed = [
         (x, y)
         for y in range(300)
         for x in range(300)
-        if image.getpixel((x, y))[:3] != (20, 80, 200)
+        if read_pixel(image, (x, y))[:3] != (20, 80, 200)
     ]
     assert changed
     assert max(x for x, _ in changed) - min(x for x, _ in changed) == expected - 2
@@ -479,7 +481,7 @@ def test_editor_worker_failure_has_no_downloadable_partial_file(settings, monkey
         destination.write_bytes(b"partial sticker output")
         raise worker.InvalidImageError
 
-    monkeypatch.setattr(worker, "process_image", fail_process)
+    monkeypatch.setattr("i_love_open_converter.conversion_dispatch.process_image", fail_process)
     with TestClient(create_app(settings)) as client:
         response = _submit(
             client,

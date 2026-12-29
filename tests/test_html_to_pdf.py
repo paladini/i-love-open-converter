@@ -11,11 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from i_love_open_converter import html_ops, pdf_ops
-from i_love_open_converter import main as main_module
+from i_love_open_converter import http_runtime as main_module
 from i_love_open_converter.database import get_job
 from i_love_open_converter.html_ops import HtmlExternalResourceError
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
+
+from .type_helpers import require_job
 
 
 def _submit(client, files, options=None):
@@ -139,7 +141,7 @@ def test_html_to_pdf_captures_public_url_without_persisting_the_url(settings, mo
         )
         assert response.status_code == 202
         assert "secret" not in response.text
-        job = get_job(settings.database_path, response.json()["job_id"])
+        job = require_job(get_job(settings.database_path, response.json()["job_id"]))
         assert job["options"] == {}
         assert job["artifacts"][0]["name"] == "website.html"
         stored_html = (settings.data_dir / job["artifacts"][0]["relative_path"]).read_bytes()
@@ -222,29 +224,38 @@ def test_html_worker_unavailable_fails_closed_without_output(settings, monkeypat
     assert not list(settings.jobs_dir.glob("*/output/*"))
 
 
-@pytest.mark.parametrize("failure", ["timeout", "invalid_pdf", "oversized_pdf", "too_many_pages"])
-def test_html_worker_rejects_renderer_bounds_without_output(settings, monkeypatch, failure):
+@pytest.mark.parametrize(
+    "scenario", ["valid", "timeout", "invalid_pdf", "oversized_pdf", "too_many_pages"]
+)
+def test_html_worker_checks_renderer_output(settings, monkeypatch, scenario):
     monkeypatch.setattr(html_ops, "office_isolated", lambda: True)
 
+    calls = []
+
     def fake_run(command, **kwargs):
-        if failure == "timeout":
+        root, _, destination, output_format = command[-4:]
+        output_path = Path(destination)
+        assert output_format == "pdf"
+        assert output_path == Path(root) / "rendered.pdf"
+        assert Path(root).is_absolute()
+        calls.append(output_path)
+        if scenario == "timeout":
             raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
-        output_path = Path(command[-1])
-        if failure == "invalid_pdf":
+        if scenario == "invalid_pdf":
             output_path.write_bytes(b"not a PDF")
         else:
             document = pymupdf.open()
-            for _ in range(2 if failure == "too_many_pages" else 1):
+            for _ in range(2 if scenario == "too_many_pages" else 1):
                 document.new_page()
             document.save(output_path)
             document.close()
-            if failure == "oversized_pdf":
+            if scenario == "oversized_pdf":
                 monkeypatch.setattr(html_ops, "MAX_HTML_OUTPUT_BYTES", 10)
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(html_ops.subprocess, "run", fake_run)
-    if failure == "too_many_pages":
+    if scenario == "too_many_pages":
         monkeypatch.setattr(html_ops, "MAX_HTML_PAGES", 1)
 
     with TestClient(create_app(settings)) as client:
@@ -256,6 +267,15 @@ def test_html_worker_rejects_renderer_bounds_without_output(settings, monkeypatc
         assert process_one_job(settings)
         status = client.get(response.json()["status_url"])
         download = client.get(response.json()["status_url"] + "/download")
+
+    assert len(calls) == 1
+    assert not calls[0].parent.exists()
+    if scenario == "valid":
+        assert status.json()["state"] == "succeeded"
+        assert download.status_code == 200
+        with pymupdf.open(stream=download.content, filetype="pdf") as result:
+            assert result.page_count == 1
+        return
 
     assert status.json()["state"] == "failed"
     assert status.json()["error"]["code"] == "html_failed"

@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -140,7 +140,7 @@ def validate_normalized_corners(value: object) -> NormalizedCorners:
     area = _polygon_area(corners)
     if area < MIN_CROP_AREA_RATIO:
         raise InvalidScanOptionsError
-    return corners  # type: ignore[return-value]
+    return cast(NormalizedCorners, corners)
 
 
 def validate_corners_for_image(corners: NormalizedCorners, width: int, height: int) -> None:
@@ -189,7 +189,7 @@ def _order_corners(points: np.ndarray) -> NormalizedCorners:
     result = tuple((float(point[0]), float(point[1])) for point in ordered)
     if not _is_convex_clockwise(result):
         raise InvalidScanOptionsError
-    return result  # type: ignore[return-value]
+    return cast(NormalizedCorners, result)
 
 
 def detect_document_corners(image: Image.Image) -> tuple[NormalizedCorners, str]:

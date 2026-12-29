@@ -11,16 +11,57 @@ Compose reads one `IMAGE_TAG` value for both services. Each image is built with
 its own packaged capability manifest, so the catalog and API accept only the
 operations included in that image.
 
+## Start with Essentials
+
+For a new installation, copy [`.env.essentials`](../.env.essentials) to `.env`.
+If it says `local-essentials`, follow the local build below. Release bundles
+starting with 1.9.0 pin `<version>-essentials`. After verifying the
+release in both registries, run `docker compose up -d`. Both services use
+the same image. The Windows launcher prepares this file on a fresh install
+and preserves an existing `.env`. If only the SQLite database exists, it
+keeps the full compatibility profile.
+
+The release tags are `<version>-essentials`, `<major>.<minor>-essentials`
+and `essentials`. Keep the version pinned for repeatable installations.
+The `full` and `pdf` profiles can fetch public URLs on request. Essentials
+and `images` do not offer this operation. Only Essentials omits trained
+models among the four standard profiles.
+
+## Build Essentials locally
+
+For conversions without AI models, build from this checkout with Docker
+using Linux containers. The build downloads dependencies. No registry tag
+for Essentials is required. From a fresh checkout run
+
+```sh
+docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials .
+```
+
+Set `IMAGE_TAG=local-essentials` in `.env`, then run
+`docker compose up -d --pull never` and visit http://127.0.0.1:8080.
+Follow the migration instructions below before switching existing installs.
+Keep the default loopback binding. Unlike the 1.9.0 Essentials image, this
+local build offers **JPG to PDF**. Add JPG or PNG photos, arrange them in
+page order, choose a page size and margins, then download one PDF. Admins can
+enable this tool alone with `ALLOWED_OPERATIONS=image.to_pdf` on both services.
+Essentials omits the scanner, HTML and URL capture,
+background removal, form suggestions and filling, OCR, summaries and translation.
+It does not impose a firewall on the web service.
+
+For compatibility, explicitly selecting `pdf-core` in a **custom** build still
+selects `pdf-forms` and installs OCR. Essentials selects the core tools alone.
+
 ## Choose a profile
 
 | Profile | What it includes | Models and language data |
 | --- | --- | --- |
+| `essentials` | Everyday image and PDF tasks, including compression, merge and split. | No models or OCR language data. |
 | `full` | Every currently implemented image, PDF, Office, and HTML operation. This is the compatibility profile and remains the target for `latest`. | Background removal, PDF summaries, English↔Brazilian Portuguese translation, and the OCR language data required by the included tools. |
 | `images` | The complete image tool set, including image-to-PDF scanning. SVG conversion includes its HTML-rendering dependencies; it does not add the separate HTML-to-PDF or HTML-to-image operations. | The U-2-Net model used by background removal. |
 | `pdf` | PDF and document workflows, including image-to-PDF scanning, Office-to-PDF, and HTML rendering. It includes the dependencies for OCR, summaries, translation, PDF/A, and certificate-backed signatures. | English and Portuguese OCR data, the FLAN-T5 summary model, and both Argos translation models. |
 | `custom` | Operations assigned to the explicitly selected capability packs, plus the packs required by their dependency closure. | Only model and language data required by the selected packs and their dependencies. |
 
-`full`, `images`, and `pdf` are canonical profiles. The `custom` profile is a
+`essentials`, `full`, `images`, and `pdf` are canonical profiles. The `custom` profile is a
 build-time composition; it does not create a separate service or queue. A
 dependency pack is installed when required, but that dependency does not
 automatically expose its own operations. For example, selecting
@@ -33,6 +74,39 @@ accepted by its API. A runtime environment variable cannot add a missing
 operation or remove packages from an image. Choose a different image profile
 when the set of installed capabilities needs to change.
 
+## Limit the tools available to users
+
+Set `ALLOWED_OPERATIONS` in the Compose `.env` file to expose only the tools
+you need. For example, keep image resizing and PDF merging:
+
+```dotenv
+ALLOWED_OPERATIONS=image.resize,pdf.merge
+```
+
+Use the exact, case-sensitive IDs from the
+[operation manifest](../src/i_love_open_converter/capabilities.json) for your
+release. An unset or empty value allows all operations installed in the
+profile. Whitespace around each ID is ignored. Unknown IDs, duplicate IDs,
+empty entries and lists that leave no installed operation stop startup.
+A known ID missing from this profile stays disabled. The list restricts
+operations, including direct submissions, previews and suggested next tools.
+It does not remove packages or change options inside an allowed operation.
+For example, omit both `html.to_pdf` and `html.to_image` to exclude URL capture.
+There is no public settings endpoint.
+
+1. Let pending jobs finish, then run `docker compose stop`.
+2. Edit `.env` and run `docker compose up -d --force-recreate`. Compose passes
+   the same setting to both services and starts web first.
+3. Check `docker compose ps`, open the catalog and try an allowed tool.
+   If effective operation sets differ, the worker stops before claiming jobs.
+   Check `docker compose logs worker` and align both images and settings.
+
+When both services agree, a queued job for a newly disabled operation fails
+with `operation_unavailable`. The worker attempts to discard its inputs.
+Completed results keep their retention window. To roll back, restore the
+previous value or clear it, then recreate both services. Failed jobs must be
+submitted again.
+
 ## Measured image sizes
 
 CI builds and smoke-tests each canonical profile for `linux/amd64` and
@@ -41,9 +115,12 @@ megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1,062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1,063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+In this 1.9.0 candidate build, Essentials was about 89–90% smaller than Full.
 
 For these builds, the `images` profile is about 62% smaller than `full`, and
 `pdf` is about 18–19% smaller. These figures describe the compressed image
@@ -92,7 +169,9 @@ selects a different image tag; it does not change that host directory. Before
 switching:
 
 1. Let queued jobs finish. The target profile must include every operation
-   still in the queue; otherwise use `full` or wait before changing profiles.
+   still in the queue. If the new worker cannot run a queued operation, the
+   job fails with `operation_unavailable` and its uploaded inputs are discarded.
+   Keep the original files until you have downloaded your results.
 2. Stop the services with `docker compose down` and back up `./data`, which
    contains the SQLite job state and stored files.
 3. Change `IMAGE_TAG` in `.env`. For a registry image, pull the exact tag with
@@ -122,6 +201,7 @@ image-svg
 image-to-pdf
 office-import
 pdf-core
+pdf-forms
 pdf-markdown
 pdf-ocr
 pdf-office-export
@@ -174,7 +254,7 @@ dependency-only custom pack names are rejected before an image is assembled.
 
 ## Configure the running services
 
-Copy `.env.example` to `.env`. `IMAGE_TAG` selects the image; the other listed
+Edit your existing `.env`. `IMAGE_TAG` selects the image. The other listed
 settings configure runtime behavior:
 
 | Setting | What it controls |

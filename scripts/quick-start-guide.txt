@@ -1,0 +1,36 @@
+I Love Open Converter {version}
+https://paladini.io/i-love-open-converter/
+
+English
+Extract the whole folder, including the hidden .env files, outside cloud sync.
+Install and start Docker Desktop with Linux containers (or Docker Engine
+and Compose v2 on Linux). The first run downloads the Essentials image.
+Windows: double-click Start.cmd. When done, double-click Stop.cmd.
+macOS / Linux: open a terminal here and run sh converter.sh.
+To stop, run sh converter.sh stop. Close any active download first.
+
+Your browser opens at http://127.0.0.1:8080/ by default. If busy, change
+APP_PORT in .env and start again. Stopping preserves .env and data/.
+Access is local by default, without accounts. Keep this folder private.
+Delete results in the browser. The worker cleans expired results while
+running (24 hours by default). No AI models or URL capture in Essentials.
+
+Português do Brasil
+Extraia a pasta completa, inclusive os arquivos ocultos .env, em um local
+privado que não sincronize com a nuvem. Inicie o Docker Desktop com
+contêineres Linux ou use Docker Engine e Compose v2 no Linux.
+A primeira execução baixa a imagem do Essentials.
+Windows: abra Start.cmd com dois cliques. Para parar, abra Stop.cmd.
+macOS / Linux: abra um terminal aqui e execute sh converter.sh.
+Para parar, execute sh converter.sh stop após concluir os downloads.
+
+O navegador abre em http://127.0.0.1:8080/ por padrão. Se a porta estiver
+ocupada, altere APP_PORT em .env e inicie de novo. Parar preserva .env e
+data/. O acesso é local e sem contas. Exclua os resultados pelo navegador.
+O serviço em execução limpa os itens vencidos (24 horas por padrão).
+O Essentials não inclui modelos de IA nem captura por URL.
+
+Source / Código-fonte (AGPL-3.0-only)
+https://github.com/paladini/i-love-open-converter/tree/v{version}
+https://github.com/paladini/i-love-open-converter/blob/v{version}/docs/deployment-profiles.md
+https://github.com/paladini/i-love-open-converter/blob/v{version}/docs/deployment-profiles.pt-BR.md

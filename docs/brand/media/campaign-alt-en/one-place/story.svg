@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" aria-labelledby="title description">
+  <title id="title">All your file tools. One place.</title>
+  <desc id="description">An all-in-one, open-source PDF and image toolkit for your server.</desc>
+  <defs>
+    <filter id="panel-shadow" x="-12%" y="-12%" width="124%" height="132%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#17152b" flood-opacity=".16"/></filter>
+    <clipPath id="screen"><rect x="54" y="650" width="972" height="790" rx="28"/></clipPath>
+  </defs>
+  <rect width="100%" height="100%" fill="#4f318f"/>
+  <circle cx="1050" cy="35" r="165" fill="#ffd267" opacity=".08"/>
+  <image href="../../../../../src/i_love_open_converter/static/brand/exports/logo-horizontal-dark.png" x="38" y="31" width="365" height="122" preserveAspectRatio="xMinYMid meet"/>
+  <text x="62" y="356" fill="#fffaf6" font-family="Segoe UI, Arial, sans-serif" font-size="84" font-weight="750" letter-spacing="-2.8">All your file tools.</text>
+  <text x="62" y="463" fill="#ffd267" font-family="Segoe UI, Arial, sans-serif" font-size="88" font-weight="750" letter-spacing="-2.8">One place.</text>
+  <text x="66" y="548" fill="#fffaf6" opacity=".86" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="500">Open source. Free to self-host.</text>
+  <g filter="url(#panel-shadow)"><rect x="46" y="642" width="988" height="806" rx="36" fill="#fff"/></g>
+  <g clip-path="url(#screen)"><image href="../../../../screenshots/image-compress-result.jpg" x="-918.461538461539" y="177.350427350427" width="1944.61538461538" height="1485.47008547009" preserveAspectRatio="none"/></g>
+  <rect x="54.5" y="650.5" width="971" height="789" rx="28" fill="none" stroke="#d8dce5"/>
+  <text x="62" y="1515" fill="#fffaf6" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="650">Your files stay on your server.</text>
+</svg>

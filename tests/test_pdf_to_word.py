@@ -7,7 +7,7 @@ from docx import Document
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from i_love_open_converter import pdf_ops
+from i_love_open_converter import pdf_constants, pdf_ops
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -131,7 +131,7 @@ def test_pdf_to_word_rejects_invalid_and_multiple_files(settings, pdf_bytes):
         pdf = pymupdf.open()
         pdf.new_page()
         protected = pdf.tobytes(
-            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            encryption=pdf_constants.PDF_ENCRYPT_AES_256,
             owner_pw="owner-password",
             user_pw="user-password",
         )

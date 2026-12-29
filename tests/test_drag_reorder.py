@@ -79,7 +79,9 @@ def test_drag_reorder_images_to_pdf_and_submit_order(serve_app, settings):
             items.nth(2).scroll_into_view_if_needed()
 
             first_box = items.nth(0).bounding_box()
+            assert first_box is not None
             third_box = items.nth(2).bounding_box()
+            assert third_box is not None
             page.mouse.move(
                 first_box["x"] + first_box["width"] / 2,
                 first_box["y"] + first_box["height"] / 2,

@@ -189,9 +189,12 @@ def build_release_report(
     if dockerhub_image:
         registries.append(("dockerhub", dockerhub_image))
 
+    profiles = PROFILES
+    if tuple(map(int, version.split("."))) >= (1, 9, 0):
+        profiles += ("essentials",)
     measurements: list[dict[str, Any]] = []
     for registry, registry_image in registries:
-        for profile in PROFILES:
+        for profile in profiles:
             tag = f"{version}-{profile}"
             reference = f"{registry_image}:{tag}"
             index = _read_json(inspect_raw(reference), reference)
@@ -231,7 +234,7 @@ def build_release_report(
     return {
         "schema_version": 1,
         "version": version,
-        "profiles": list(PROFILES),
+        "profiles": list(profiles),
         "registries": {registry: registry_image for registry, registry_image in registries},
         "measurements": measurements,
         "unpacked_layer_bytes": None,
