@@ -6,10 +6,14 @@ This changelog records user-facing changes included in each release.
 
 ### Added
 
+- Add an experimental Windows image converter and installer for developer evaluation. It is not a released distribution. (#144, #179, @paladini)
 - Assemble photos into an ordered PDF in Essentials without scanner dependencies. Preserve EXIF orientation on export. (#169, #181, @paladini)
 
 ### Fixed
 
+- Offer the quick-start ZIP on the English and Portuguese product pages when the release asset is available. (#178, @paladini)
+- Release invalid HTML render file handles before temporary cleanup on Windows and exercise the renderer limits. (#180, @paladini)
+- Exclude nested Python bytecode and caches from local container build contexts. (#182, @paladini)
 - Fix uploads on custom image-raster installations without PDF dependencies. (#177, @paladini)
 
 ## [1.9.0] - 2026-12-25
