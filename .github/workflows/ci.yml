@@ -101,7 +101,7 @@ jobs:
           else
             base="$(git rev-parse HEAD~1)"
           fi
-          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile compose.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
+          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile .dockerignore compose.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
