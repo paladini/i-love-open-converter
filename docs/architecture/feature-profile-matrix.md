@@ -17,8 +17,9 @@ measurement of the `images`, `pdf`, or `custom` profiles.
 
 ## Profile selection and dependency closure
 
-Canonical profiles select operation packs by manifest `product`, with the
-shared image-to-PDF workflow included in both product profiles. The resolver
+The `images` and `pdf` profiles select packs by manifest `product`, with the
+shared image-to-PDF workflow included in both. Essentials selects a fixed
+subset and `full` selects all packs. The resolver
 then adds the transitive closure of every selected pack's `requires` entries.
 The core web, API, queue, and worker runtime is common to all profiles.
 
@@ -26,6 +27,7 @@ The core web, API, queue, and worker runtime is common to all profiles.
 | --- | --- | --- |
 | `full` | All packs in the manifest, including the shared `document-runtime` pack. | None; all dependencies are already selected. |
 | `images` | All packs with `product: images`, including `image-to-pdf`. | `document-runtime` and `html-render`; SVG needs the HTML rendering runtime, but the HTML operations are not enabled by that dependency alone. |
+| `essentials` | Explicit selection of `image-raster` and `pdf-core`. | `document-runtime` only. |
 | `pdf` | All packs with `product: pdf`, plus `image-to-pdf` for the cross-product scan workflow. | `document-runtime`. Other required PDF packs, including `pdf-core` and `pdf-ocr`, are selected as PDF product packs. |
 | `custom` | The explicitly named operation packs. | The transitive dependency closure from `requires`; dependency packs do not expose their own operations unless explicitly selected. |
 
@@ -49,8 +51,9 @@ a second capability contract.
 | `image-raw` | images | Camera RAW conversion. | `image-raster` | rawpy and LibRaw; OpenMP, LittleCMS, and GPL demosaic packs are disabled. |
 | `image-psd` | images | PSD conversion. | `image-raster` | `psd-tools[composite]` and `olefile`. |
 | `image-svg` | images | Static SVG conversion. | `document-runtime`, `html-render` | SVG validation and the shared isolated HTML renderer with its native libraries and fonts. This dependency does not enable HTML-to-PDF or HTML-to-image operations in `images`. |
-| `image-to-pdf` | images | Image scan, crop, and page-layout workflows that produce PDF. | `document-runtime` | Shared document runtime and operation-specific browser assets. Selected by both canonical product profiles. |
-| `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, forms, repair, and compare. | `document-runtime`, `pdf-ocr` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
+| `image-to-pdf` | images | Image scan, crop, and page-layout workflows that produce PDF. | `document-runtime` | OpenCV headless for corner detection, perspective and cleanup, plus the shared document runtime and browser assets. Selected by both canonical product profiles. |
+| `pdf-forms` | pdf | Fill forms and suggest fields. | `pdf-core`, `pdf-ocr` | OCR supports suggestions on scanned pages. |
+| `pdf-core` | pdf | Merge, split, rotate, compress, render, extract images, watermark, page numbers, organize, crop, edit, visual sign, protect, unlock, redact, repair, and compare. | `document-runtime` | pypdf plus shared PyMuPDF, Pillow, and NumPy. `pdf.sign` is a visual signature. |
 | `pdf-markdown` | pdf | Export PDF text, tables, headings, and embedded images to Markdown. | `document-runtime`, `pdf-ocr` | pymupdf4llm and pypdf plus shared PyMuPDF, Pillow, and NumPy. The optional OCR setting uses the `pdf-ocr` dependency. |
 | `pdf-office-export` | pdf | PDF to Word, PowerPoint, and Excel. | `document-runtime`, `pdf-core`, `pdf-ocr` | pdf2docx, python-pptx, and xlsxwriter. OCR remains an optional path for supported scanned inputs. |
 | `office-import` | pdf | Word, PowerPoint, and Excel to PDF. | `document-runtime` | `olefile` validates legacy `.doc`, `.ppt`, and `.xls` inputs; LibreOffice Writer, Calc, and Impress plus headless Java perform conversion. |
@@ -78,7 +81,8 @@ does not directly enable operations.
 | `image-raw` | `image.from_raw` |
 | `image-psd` | `image.from_psd` |
 | `image-svg` | `image.from_svg` |
-| `pdf-core` | `pdf.merge`, `pdf.split`, `pdf.rotate`, `pdf.compress`, `pdf.to_image`, `pdf.extract_images`, `pdf.watermark`, `pdf.page_numbers`, `pdf.organize`, `pdf.crop`, `pdf.edit`, `pdf.sign`, `pdf.protect`, `pdf.unlock`, `pdf.redact`, `pdf.forms`, `pdf.repair`, `pdf.compare` |
+| `pdf-core` | `pdf.merge`, `pdf.split`, `pdf.rotate`, `pdf.compress`, `pdf.to_image`, `pdf.extract_images`, `pdf.watermark`, `pdf.page_numbers`, `pdf.organize`, `pdf.crop`, `pdf.edit`, `pdf.sign`, `pdf.protect`, `pdf.unlock`, `pdf.redact`, `pdf.repair`, `pdf.compare` |
+| `pdf-forms` | `pdf.forms` |
 | `pdf-markdown` | `pdf.to_markdown` |
 | `pdf-office-export` | `pdf.to_word`, `pdf.to_powerpoint`, `pdf.to_excel` |
 | `office-import` | `office.word_to_pdf`, `office.powerpoint_to_pdf`, `office.excel_to_pdf` |
@@ -91,6 +95,12 @@ does not directly enable operations.
 | `pdf-text-edit` | `pdf.edit_text` |
 | `document-runtime` | — |
 | `image-to-pdf` | `image.to_pdf` |
+
+In Essentials builds after 1.9.0, the profile resolver assigns `image.to_pdf`
+to `image-raster` and uses the document runtime already included by `pdf-core`.
+Only the main page is needed. The scanner module, page, JS and preview route
+stay unavailable. The HTTP boundary and worker both reject `scan_pages` in
+that profile. The custom `image-to-pdf` pack still includes the scanner.
 
 `image-raster`, OpenCV, rendering, and PDF dependencies overlap. Do not infer
 that installing a dependency pack enables its product operations. In
@@ -131,7 +141,7 @@ transitive package can be removed independently of its tested pack boundary.
 
 ## Runtime and architecture constraints
 
-- `full`, `images`, and `pdf` are the canonical profiles. Their published
+- `essentials`, `full`, `images`, and `pdf` are the canonical profiles. Their published
   versioned profile tags are intended to resolve to multi-platform images for
   `linux/amd64` and `linux/arm64`. CI must build and smoke each profile on a
   native runner for each architecture before the registry tag is promoted.
@@ -174,17 +184,18 @@ identify the canonical profile explicitly:
 | Profile | Version tag | Minor tag | Moving profile tag | Compatibility behavior |
 | --- | --- | --- | --- | --- |
 | `full` | `<version>` and `<version>-full` | `<major>.<minor>` and `<major>.<minor>-full` | `latest` and `full` | Existing bare version/minor tags and `latest` remain `full`. |
+| `essentials` | `<version>-essentials` | `<major>.<minor>-essentials` | `essentials` | Planned from 1.9.0. Use only after registry verification. |
 | `images` | `<version>-images` | `<major>.<minor>-images` | `images` | Contains the canonical image workflow operations and their dependencies. |
 | `pdf` | `<version>-pdf` | `<major>.<minor>-pdf` | `pdf` | Contains the canonical PDF/document workflow operations and their dependencies. |
 
 The tag set is complete only after publication to GHCR and Docker Hub.
 Release automation first builds every canonical profile on both architectures
-under temporary staging tags. It promotes stable tags only after all six builds
+under temporary staging tags. It promotes stable tags only after all eight builds
 succeed, then checks that every final tag has exactly one `linux/amd64` and one
 `linux/arm64` image manifest. Moving aliases must also match their versioned
 profile tag by architecture digest. The unsuffixed `<version>`,
 `<major>.<minor>`, and `latest` tags are assembled only from the `full` images;
-they must never point at `images` or `pdf`.
+they must never point at `essentials`, `images` or `pdf`.
 
 The release workflow publishes to Docker Hub automatically when both
 `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets are configured.
@@ -205,6 +216,22 @@ profile change; check its release notes for data migrations. The deployment
 guides provide the full procedure.
 
 ## CI image-size measurements
+
+### Version 1.9.0 candidate
+
+The README and deployment guides use these compressed OCI payloads from
+[CI run 51728415035](https://github.com/paladini/i-love-open-converter/actions/runs/51728415035)
+at `1dade2d`. Each figure sums the compressed layers, configuration and
+platform manifest. Published tags can differ after subsequent changes.
+
+| Profile | linux/amd64 bytes | linux/arm64 bytes |
+| --- | ---: | ---: |
+| `essentials` | 108,156,960 | 107,099,094 |
+| `full` | 1,062,500,509 | 996,875,718 |
+| `images` | 407,393,076 | 375,373,317 |
+| `pdf` | 867,002,079 | 808,744,104 |
+
+### Historical comparison
 
 The previous published full image at v1.6.2 (`main`,
 `e07948c0c329d10619bce82772e25c93108010a7`) is the versioned comparison

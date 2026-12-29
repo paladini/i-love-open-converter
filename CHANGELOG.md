@@ -4,6 +4,48 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Added
+
+- Build and verify quick-start release packages against their tagged source on AMD64 and ARM64. (#183, @paladini)
+- Add an experimental Windows image converter and installer for developer evaluation. It is not a released distribution. (#144, #179, @paladini)
+- Assemble photos into an ordered PDF in Essentials without scanner dependencies. Preserve EXIF orientation on export. (#169, #181, @paladini)
+
+### Fixed
+
+- Offer the quick-start ZIP on the English and Portuguese product pages when the release asset is available. (#178, @paladini)
+- Release invalid HTML render file handles before temporary cleanup on Windows and exercise the renderer limits. (#180, @paladini)
+- Exclude nested Python bytecode and caches from local container build contexts. (#182, @paladini)
+- Fix uploads on custom image-raster installations without PDF dependencies. (#177, @paladini)
+
+## [1.9.0] - 2026-12-25
+
+### Added
+
+- Start with Essentials for everyday PDF and image conversions without AI models, OCR or URL capture. Existing unqualified tags continue to select Full. (#146, #156, @paladini)
+- Limit available operations with `ALLOWED_OPERATIONS` on both the web service and worker. (#157, @paladini)
+- See when a result expires and delete it early from the submitting browser. (#155, @paladini)
+- Run `sh converter.sh` to start the local app on macOS and Linux. (#160, @paladini)
+- Explore the bilingual product site with local screenshots and installation instructions. (#154, @paladini)
+- Exercise offline workflows and measure memory, disk use and latency with synthetic inputs. (#159, #166, @paladini)
+- Start and stop the local Docker Compose deployment on Windows with a double click. (#148, @paladini)
+- Follow the bilingual Essentials walkthrough and compare tested image and PDF workflows. (#170, #171, @paladini)
+- See how to continue editing files from a downloaded ZIP. (#176, @paladini)
+
+### Changed
+
+- Discard uploaded inputs after processing and discourage caching of downloads. (#137, @paladini)
+- Reuse decoded image buffers to reduce peak memory during photo conversion. (#152, @paladini)
+- Observe worker heartbeats without timing races and cancel superseded CI builds on the same ref. (#175, @paladini)
+
+### Fixed
+
+- Select JPEG when opening Convert to JPG, while preserving explicit format choices. (#173, @paladini)
+- Restore scripts on packaged tool pages and bundle missing local assets. (#159, #165, @paladini)
+- Keep tools usable when browser storage is disabled. (#164, @paladini)
+- Report insufficient upload space and clean partial jobs. (#162, @paladini)
+- Install the scan runtime in custom image-to-PDF builds. (#158, @paladini)
+- Preserve batch ZIP entries when filenames collide, including case differences. (#150, @paladini)
+
 ## [1.8.0] - 2026-12-24
 
 ### Changed

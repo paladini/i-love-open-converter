@@ -29,7 +29,35 @@ def require_model_directory(path: Path, expected_file: str | None = None) -> Non
         raise RuntimeError(f"Required offline model file is missing: {path / expected_file}.")
 
 
+def verify_scan() -> None:
+    from tempfile import TemporaryDirectory
+
+    import pymupdf
+    from PIL import Image
+
+    from i_love_open_converter.pdf_ops import process_pdf
+    from i_love_open_converter.scan_ops import make_scan_preview
+
+    with TemporaryDirectory() as folder:
+        source = Path(folder) / "scan.png"
+        Image.new("RGB", (256, 320), "white").save(source)
+        preview = make_scan_preview(source.read_bytes())
+        options = {
+            "scan_pages": [{"cleanup": True, "corners": preview.corners, "preset": "black_white"}]
+        }
+        paths, _ = process_pdf("image.to_pdf", [(source, source.name)], options, Path(folder))
+        with pymupdf.open(paths[0]) as result:
+            if result.page_count != 1 or not result[0].get_images():
+                raise RuntimeError("The scan pack did not produce a one-page image PDF.")
+
+
 def validate_profile(manifest) -> None:
+    if manifest.profile == "essentials":
+        for module in ("onnxruntime", "rembg", "ctranslate2", "ocrmypdf", "cv2"):
+            if importlib.util.find_spec(module) is not None:
+                raise RuntimeError(f"Unexpected module in essentials: {module}")
+        if shutil.which("tesseract"):
+            raise RuntimeError("Unexpected OCR engine in essentials.")
     if WORKER_MANIFEST.profile != manifest.profile:
         raise RuntimeError("The web and worker loaded different capability profiles.")
     if WORKER_MANIFEST.selected_packs != manifest.selected_packs:
@@ -68,6 +96,8 @@ def validate_profile(manifest) -> None:
             raise RuntimeError("The image-raw pack has an unexpected LibRaw build option.")
     if "image-psd" in included and importlib.util.find_spec("psd_tools") is None:
         raise RuntimeError("The image-psd pack is missing psd-tools.")
+    if "image-to-pdf" in included:
+        verify_scan()
     if "image-background" in included:
         if importlib.util.find_spec("onnxruntime") is None:
             raise RuntimeError("The image-background pack is missing onnxruntime.")

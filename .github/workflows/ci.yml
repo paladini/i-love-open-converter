@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -76,6 +80,14 @@ jobs:
             runner: ubuntu-24.04-arm
             platform: linux/arm64
             architecture: arm64
+          - profile: essentials
+            runner: ubuntu-latest
+            platform: linux/amd64
+            architecture: amd64
+          - profile: essentials
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            architecture: arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -89,7 +101,7 @@ jobs:
           else
             base="$(git rev-parse HEAD~1)"
           fi
-          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile compose.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
+          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile .dockerignore compose.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -137,3 +149,11 @@ jobs:
           path: ${{ runner.temp }}/image-size-${{ matrix.profile }}-${{ matrix.architecture }}.json
           if-no-files-found: error
           retention-days: 30
+      - name: Check Essentials offline with Chromium and traced web and worker processes
+        if: steps.changes.outputs.build == 'true' && matrix.profile == 'essentials' && matrix.architecture == 'amd64'
+        timeout-minutes: 12
+        run: |
+          # Reuse the cached BuildKit result. The test layer needs the local Docker image.
+          docker buildx build --load --build-arg PROFILE=essentials -t iloc-essentials:ci .
+          docker buildx build --builder default --load -f docker/offline/Dockerfile -t iloc-offline:ci .
+          docker run --rm --network none --shm-size=512m iloc-offline:ci

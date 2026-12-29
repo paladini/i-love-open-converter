@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://paladini.io/i-love-open-converter/">Product tour</a> ·
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
   <a href="#quick-start-with-docker">Quick start</a> ·
   <a href="docs/alternative-to-ilovepdf-and-iloveimg.md">Alternative guide</a> ·
@@ -70,20 +71,23 @@ server; the bundled PDF summarizer runs locally.
 <details>
 <summary>Docker profiles and image sizes</summary>
 
-Choose `full` for every tool, `images` for the complete image tool set, `pdf`
+Start with `essentials` for model-free conversion. Choose `full` for every tool, `images` for the complete image tool set, `pdf`
 for PDF and document workflows, or build `custom` from selected capability
 packs. The [deployment profile guide](docs/deployment-profiles.md) explains
 what each profile includes and how to use it with Compose.
 
-All three canonical profiles are built and smoke-tested for `linux/amd64` and
+All four canonical profiles are built and smoke-tested for `linux/amd64` and
 `linux/arm64`. These CI-measured image sizes are compressed OCI payloads in
 decimal megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1,062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1,063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+In this 1.9.0 candidate build, Essentials was about 89–90% smaller than Full.
 
 On these builds, `images` is about 62% smaller than `full`; `pdf` is about
 18–19% smaller. See the
@@ -119,17 +123,33 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
+**Start with Essentials** for everyday image conversion and compression, PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The 1.9.0 Essentials image omits photo export. [Build Essentials from this checkout](docs/deployment-profiles.md#build-essentials-locally) to combine photos into a PDF. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+
+Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
+
+### Windows without Git
+
+1. Start Docker Desktop in Linux containers mode. Download the **Source code (zip)** from a [release](https://github.com/paladini/i-love-open-converter/releases) that includes the launchers. Extract everything to a private, writable folder outside cloud sync.
+2. Double-click **Start.cmd**. Once the web app and worker are healthy, your browser opens automatically.
+3. Double-click **Stop.cmd** when done. Closing the browser leaves the services running. Stopping preserves `data` and `.env`.
+
+The shortcuts use Docker Desktop's `desktop-linux` context and force local access on `127.0.0.1`. Use a dedicated folder for this installation. To change a busy port, edit `APP_PORT` in `.env` and start again. The launcher preserves existing settings. To opt into all tools before the first start, use `Copy-Item .env.example .env`.
+
+### Terminal (Linux, macOS or WSL)
+
+From the extracted release folder, run `sh converter.sh`. It starts Docker Compose on loopback and opens your browser when ready. Run `sh converter.sh stop` to stop both services while keeping files. Use a local Docker socket and your regular user. Existing `.env` settings are preserved. For a headless machine set `ILOC_NO_BROWSER=1`.
+
 Requirements: Docker Engine and Docker Compose v2.
 
 ```sh
-git clone https://github.com/paladini/i-love-open-converter.git
-cd i-love-open-converter
-cp .env.example .env
-mkdir -p data
-docker compose up -d
+git clone https://github.com/paladini/i-love-open-converter.git &&
+cd i-love-open-converter &&
+cp .env.essentials .env &&
+mkdir -p data &&
+docker compose up -d --wait
 ```
 
-Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`. On Windows PowerShell, use `Copy-Item .env.example .env` and `New-Item -ItemType Directory -Force data`.
+Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`.
 
 For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy process running directly on the Docker host can use `http://127.0.0.1:8080` as its upstream. A proxy container attached to the same Compose network can use `http://web:8080` (see [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/)); this route does not depend on the published host port. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
 
@@ -147,11 +167,14 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 <details>
 <summary>Configuration defaults</summary>
 
+Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATIONS=image.resize,pdf.merge` to offer only those two tools.
+
 | Setting | Default |
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.8.0` |
+| `IMAGE_TAG` | `1.9.0` |
+| `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |
@@ -160,7 +183,8 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 | `PUID` | `1000` |
 | `PGID` | `1000` |
 
-Copy [`.env.example`](.env.example) to `.env` before changing settings.
+These are the Compose fallback values from [`.env.example`](.env.example).
+The quick start uses [`.env.essentials`](.env.essentials) instead. Edit your existing `.env` in place.
 `IMAGE_TAG` selects the same image for the web service and worker; the other
 settings configure runtime limits and behavior. See the
 [deployment profile guide](docs/deployment-profiles.md) to select or build a

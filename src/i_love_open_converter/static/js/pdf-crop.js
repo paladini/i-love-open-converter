@@ -10,12 +10,12 @@ const submit = document.querySelector('#submit');
 const ranges = document.querySelector('#ranges');
 const controls = ['left','top','right','bottom'].map(id => document.querySelector(`#${id}`));
 const aspectButtons = Array.from(document.querySelectorAll('.crop-aspect-btn'));
-let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
+let lang = window.ConverterLanguage.read();
 let page = 1, count = 0, generation = 0, imageUrl = null, previewReady = false, pdfCropper = null, isSyncingCrop = false, activeAspectRatio = NaN;
 const words = {'pt-BR':{loading:'Carregando prévia…',error:'Não foi possível processar o PDF. Confira o arquivo e as opções.',invalid:'A área deve ter largura e altura maiores que zero.',working:'Processando…',done:'Seu PDF está pronto.',page:'Página',of:'de',alt:'Prévia da página PDF'},en:{loading:'Loading preview…',error:'Could not process the PDF. Check the file and options.',invalid:'The area must have a positive width and height.',working:'Processing…',done:'Your PDF is ready.',page:'Page',of:'of',alt:'PDF page preview'}};
 function translate() { document.documentElement.lang = lang; language.value = lang; document.querySelectorAll('[data-pt][data-en]').forEach(el => {el.textContent = lang === 'en' ? el.dataset.en : el.dataset.pt;}); preview.alt = words[lang].alt; showPageLabel(); }
 function showPageLabel() { pageLabel.textContent = `${words[lang].page} ${page} ${words[lang].of} ${count}`; document.querySelector('#previous').disabled = page <= 1; document.querySelector('#next').disabled = page >= count; }
-language.addEventListener('change', () => {lang = language.value; localStorage.setItem('i-love-open-converter-language',lang); translate();});
+language.addEventListener('change', () => {lang = language.value; window.ConverterLanguage.save(lang); translate();});
 function rectangle() { return controls.map(input => Number(input.value)); }
 function roundPct(value) { return Math.round(value * 10) / 10; }
 function destroyCropper() { if (pdfCropper) { pdfCropper.destroy(); pdfCropper = null; } }

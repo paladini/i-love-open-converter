@@ -26,6 +26,7 @@ from .database import (
     mark_succeeded,
     record_worker_heartbeat,
     requeue_interrupted_jobs,
+    verify_worker_policy,
 )
 from .feature_runtime import (
     install_feature_exception_fallbacks,
@@ -283,11 +284,28 @@ def _pdf_text_edit_error_message(code: str, language: str) -> str:
     )
 
 
+def _discard_completed_inputs(settings: Settings, job_id: str) -> None:
+    try:
+        if not job_id or Path(job_id).name != job_id or job_id == "..":
+            return
+        inputs = settings.jobs_dir.resolve() / job_id / "input"
+        if inputs.resolve() != inputs:
+            return
+        shutil.rmtree(inputs)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        # Expiry cleanup retries the entire directory. Avoid logging filenames.
+        logger.warning("Could not discard input files for completed job %s", job_id)
+
+
 def process_one_job(
     settings: Settings, capability_manifest: CapabilityManifest | None = None
 ) -> bool:
-    manifest = capability_manifest or DEFAULT_CAPABILITY_MANIFEST
-    job = claim_next_job(settings.database_path)
+    manifest = (capability_manifest or DEFAULT_CAPABILITY_MANIFEST).restrict_operations(
+        settings.allowed_operations
+    )
+    job = claim_next_job(settings.database_path, enabled=manifest.implemented_operation_ids)
     if job is None:
         return False
 
@@ -296,7 +314,15 @@ def process_one_job(
     operation = job["operation"]
     operation_capability = manifest.operation(operation)
     handler = manifest.worker_handler(operation)
-    if operation_capability is None or handler is None:
+    if (
+        operation_capability is None
+        or handler is None
+        or (
+            operation == "image.to_pdf"
+            and "scan_pages" in job["options"]
+            and "scan" not in operation_capability.modules
+        )
+    ):
         options = job.get("options")
         language = options.get("language", "pt-BR") if isinstance(options, dict) else "pt-BR"
         message = (
@@ -311,6 +337,7 @@ def process_one_job(
             message,
             settings.job_retention_hours,
         )
+        _discard_completed_inputs(settings, job_id)
         return True
 
     load_feature_symbols(operation_capability.modules, globals(), package="i_love_open_converter")
@@ -801,6 +828,8 @@ def process_one_job(
     finally:
         if job["operation"] == "pdf.sign_certificate":
             _remove_signing_certificate_input(settings, job)
+    # Interrupted jobs need their inputs until a terminal state has been persisted.
+    _discard_completed_inputs(settings, job_id)
     return True
 
 
@@ -892,6 +921,8 @@ def main() -> None:
     settings.prepare()
     remove_legacy_password_sidecars(settings.jobs_dir)
     initialize(settings.database_path)
+    manifest = DEFAULT_CAPABILITY_MANIFEST.restrict_operations(settings.allowed_operations)
+    verify_worker_policy(settings.database_path, manifest.implemented_operation_ids)
     recovered = recover_interrupted_jobs(settings)
     if recovered:
         logger.info("Requeued %s interrupted conversion jobs", recovered)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import subprocess
@@ -35,6 +36,7 @@ async def process_upload_form(
     raw_extensions: frozenset[str],
     raw_input_limit: int,
     credential_broker: CredentialBroker,
+    deletion_digest: bytes,
 ) -> dict[str, str]:
     validated = await validate_upload_options(
         request,
@@ -54,11 +56,17 @@ async def process_upload_form(
     job_id = str(uuid4())
     job_dir = settings.jobs_dir / job_id
     input_dir = job_dir / "input"
-    input_dir.mkdir(parents=True, exist_ok=False)
+    # Leave headroom for SQLite metadata and cleanup even on small volumes.
+    # This is a preflight only. Concurrent writes can still exhaust the disk.
+    upload_size = sum(upload.size or 0 for upload in files)
+    if shutil.disk_usage(settings.jobs_dir).free < upload_size + 1024 * 1024:
+        raise OSError(errno.ENOSPC, "Insufficient job storage")
+    job_dir.mkdir()
     stored: list[dict[str, Any]] = []
     pdf_page_counts: list[int] = []
     total_size = 0
     try:
+        input_dir.mkdir()
         if len(files) > settings.max_files_per_job:
             raise HTTPException(
                 status_code=422,
@@ -200,8 +208,9 @@ async def process_upload_form(
                 while chunk := await upload.read(64 * 1024):
                     file_size += len(chunk)
                     total_size += len(chunk)
-                    html_limit = runtime.MAX_URL_TOTAL_BYTES if url_mode else runtime.MAX_HTML_BYTES
-                    if is_html_operation and file_size > html_limit:
+                    if is_html_operation and file_size > (
+                        runtime.MAX_URL_TOTAL_BYTES if url_mode else runtime.MAX_HTML_BYTES
+                    ):
                         raise HTTPException(
                             status_code=413,
                             detail={
@@ -737,6 +746,7 @@ async def process_upload_form(
             options=validated_options,
             retention_hours=settings.job_retention_hours,
             artifacts=stored,
+            deletion_digest=deletion_digest,
         )
     except Exception:
         credential_broker.discard(job_id)

@@ -17,6 +17,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') {
 }
 
 $profiles = @("full", "images", "pdf")
+if ([version]$Version -ge [version]"1.9.0") { $profiles += "essentials" }
 
 function Get-PlatformEntries {
     param([Parameter(Mandatory)]$Manifest)
@@ -107,6 +108,7 @@ $versionDestinations = @{
     full = @("${DockerHubImage}:${Version}", "${DockerHubImage}:${Version}-full")
     images = @("${DockerHubImage}:${Version}-images")
     pdf = @("${DockerHubImage}:${Version}-pdf")
+    essentials = @("${DockerHubImage}:${Version}-essentials")
 }
 foreach ($profile in $profiles) {
     $sourceByDigest = "${GitHubImage}@$($sourceManifests[$profile].digest)"
@@ -125,6 +127,7 @@ $aliasDestinations = @{
     full = @("${DockerHubImage}:${minorVersion}", "${DockerHubImage}:${minorVersion}-full", "${DockerHubImage}:latest", "${DockerHubImage}:full")
     images = @("${DockerHubImage}:${minorVersion}-images", "${DockerHubImage}:images")
     pdf = @("${DockerHubImage}:${minorVersion}-pdf", "${DockerHubImage}:pdf")
+    essentials = @("${DockerHubImage}:${minorVersion}-essentials", "${DockerHubImage}:essentials")
 }
 foreach ($profile in $profiles) {
     $verifiedVersionTag = $versionDestinations[$profile][0]
@@ -138,4 +141,4 @@ foreach ($profile in $profiles) {
     }
 }
 
-Write-Host "Published and verified Docker Hub multi-platform tags for $DockerHubImage version $Version (full, images, pdf)."
+Write-Host "Published and verified Docker Hub multi-platform tags for $DockerHubImage version $Version ($($profiles -join ', '))."

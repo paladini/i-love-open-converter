@@ -169,21 +169,20 @@
     return completion;
   }
 
-  async function readOutputFilename(downloadUrl) {
+  async function readOutputJob(downloadUrl) {
     const statusUrl = statusUrlFor(downloadUrl);
     if (!statusUrl) return "";
     try {
       const response = await fetch(statusUrl, { credentials: "same-origin", redirect: "error" });
       if (!response.ok || !sameOriginUrl(response.url)) return "";
-      const job = await response.json();
-      const output = Array.isArray(job.files) ? job.files[0] : null;
-      return typeof output?.name === "string" ? output.name : "";
+      return await response.json();
     } catch {
       return "";
     }
   }
 
   async function showCompletion(link) {
+    if (!link.hasAttribute("href")) return;
     const downloadUrl = sameOriginUrl(link.href);
     if (!downloadUrl) return;
     const completion = document.querySelector("#dedicated-tool-result") || createCompletion(link);
@@ -201,8 +200,11 @@
     if (link.dataset.completionHref === downloadUrl.href && link.dataset.completionReady === "true") return;
     link.dataset.completionHref = downloadUrl.href;
     link.dataset.completionReady = "loading";
-    const outputName = await readOutputFilename(downloadUrl.href);
+    const job = await readOutputJob(downloadUrl.href);
+    const outputName = job?.files?.[0]?.name || "";
+    const { showRetention } = await import("./result-retention.js");
     if (!link.isConnected || link.hidden || link.href !== downloadUrl.href) return;
+    showRetention(completion, link, job);
     link.dataset.completionName = outputName;
     link.dataset.completionReady = "true";
     filename.textContent = outputName;

@@ -116,16 +116,8 @@ def _convert_html(source: Path, output_dir: Path, output_format: str) -> Path:
             if size <= 0 or size > MAX_HTML_OUTPUT_BYTES:
                 raise HtmlConversionError
             if output_format == "pdf":
-                try:
-                    with pymupdf.open(rendered) as document:
-                        if (
-                            not document.is_pdf
-                            or document.needs_pass
-                            or not 1 <= document.page_count <= MAX_HTML_PAGES
-                        ):
-                            raise HtmlConversionError
-                except (RuntimeError, ValueError) as exc:
-                    raise HtmlConversionError from exc
+                if not _valid_rendered_pdf(rendered):
+                    raise HtmlConversionError
                 destination = output_dir / "converted.pdf"
             else:
                 _validate_image_archive(rendered, output_format)
@@ -134,6 +126,19 @@ def _convert_html(source: Path, output_dir: Path, output_format: str) -> Path:
     except (OSError, shutil.Error) as exc:
         raise HtmlConversionError from exc
     return destination
+
+
+def _valid_rendered_pdf(rendered: Path) -> bool:
+    try:
+        with pymupdf.open(rendered) as document:
+            return (
+                document.is_pdf
+                and not document.needs_pass
+                and 1 <= document.page_count <= MAX_HTML_PAGES
+            )
+    except RuntimeError, ValueError:
+        # Drop the parser traceback before Windows removes the temporary directory.
+        return False
 
 
 def _validate_image_archive(archive_path: Path, image_format: str) -> None:

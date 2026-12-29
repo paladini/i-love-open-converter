@@ -35,6 +35,11 @@ def initialize(database_path: Path) -> None:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(
             """
+            CREATE TABLE IF NOT EXISTS operation_policy (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                enabled TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS conversion_jobs (
                 id TEXT PRIMARY KEY,
                 operation TEXT NOT NULL,
@@ -65,12 +70,48 @@ def initialize(database_path: Path) -> None:
             );
             CREATE INDEX IF NOT EXISTS ix_job_artifacts_job ON job_artifacts(job_id, role);
 
+            CREATE TABLE IF NOT EXISTS deletion_keys (
+                job_id TEXT PRIMARY KEY REFERENCES conversion_jobs(id) ON DELETE CASCADE,
+                digest BLOB NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS worker_heartbeat (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 updated_at TEXT NOT NULL
             );
             """
         )
+
+
+def publish_operation_policy(database_path: Path, enabled: frozenset[str]) -> None:
+    """The web process starts first in Compose and defines the queue policy."""
+    with closing(connect(database_path)) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        changed = connection.execute(
+            """INSERT INTO operation_policy (id, enabled) VALUES (1, ?)
+               ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled
+               WHERE operation_policy.enabled != excluded.enabled""",
+            (",".join(sorted(enabled)),),
+        )
+        if changed.rowcount:
+            connection.execute("DELETE FROM worker_heartbeat")
+        connection.commit()
+
+
+def _check_operation_policy(connection: sqlite3.Connection, enabled: frozenset[str]) -> None:
+    row = connection.execute("SELECT enabled FROM operation_policy WHERE id = 1").fetchone()
+    if row is None:
+        raise RuntimeError("Missing operation policy. Start web before worker.")
+    if row["enabled"] != ",".join(sorted(enabled)):
+        raise RuntimeError(
+            "Worker operations differ from web. Check the image and ALLOWED_OPERATIONS "
+            "on both services, then restart web before worker."
+        )
+
+
+def verify_worker_policy(database_path: Path, enabled: frozenset[str]) -> None:
+    with closing(connect(database_path)) as connection:
+        _check_operation_policy(connection, enabled)
 
 
 def record_worker_heartbeat(database_path: Path, *, now: datetime | None = None) -> None:
@@ -113,6 +154,7 @@ def create_job(
     options: dict[str, Any],
     retention_hours: int,
     artifacts: list[dict[str, Any]],
+    deletion_digest: bytes | None = None,
 ) -> None:
     now = utc_now()
     created = _timestamp(now)
@@ -126,6 +168,11 @@ def create_job(
                    VALUES (?, ?, 'queued', ?, ?, ?, ?)""",
                 (job_id, operation, json.dumps(options), created, created, expires),
             )
+            if deletion_digest is not None:
+                connection.execute(
+                    "INSERT INTO deletion_keys (job_id, digest) VALUES (?, ?)",
+                    (job_id, deletion_digest),
+                )
             connection.executemany(
                 """INSERT INTO job_artifacts
                    (job_id, role, name, relative_path, content_type, size_bytes)
@@ -165,9 +212,14 @@ def get_job(database_path: Path, job_id: str) -> JobRecord | None:
         return cast(JobRecord, result)
 
 
-def claim_next_job(database_path: Path) -> JobRecord | None:
+def claim_next_job(
+    database_path: Path, *, enabled: frozenset[str] | None = None
+) -> JobRecord | None:
     with closing(connect(database_path)) as connection:
         connection.execute("BEGIN IMMEDIATE")
+        # Recheck inside the claim transaction in case web restarted with a new policy.
+        if enabled is not None:
+            _check_operation_policy(connection, enabled)
         job = connection.execute(
             "SELECT id FROM conversion_jobs WHERE state = 'queued' ORDER BY created_at, id LIMIT 1"
         ).fetchone()
@@ -296,3 +348,27 @@ def delete_expired_jobs(database_path: Path, job_ids: list[str]) -> int:
         )
         connection.commit()
     return cursor.rowcount
+
+
+def get_visible_job(database_path: Path, job_id: str) -> JobRecord | None:
+    job = get_job(database_path, job_id)
+    if (
+        job
+        and job["state"] in {"succeeded", "failed"}
+        and job["expires_at"] <= _timestamp(utc_now())
+    ):
+        return None
+    return job
+
+
+def revoke_result(database_path: Path, job_id: str, digest: bytes) -> bool:
+    """Commit revocation before touching files so cleanup can retry after a crash."""
+    now = _timestamp(utc_now())
+    with closing(connect(database_path)) as connection:
+        cursor = connection.execute(
+            """UPDATE conversion_jobs SET expires_at = ?
+               WHERE id = ? AND state IN ('succeeded', 'failed') AND expires_at > ?
+               AND EXISTS (SELECT 1 FROM deletion_keys WHERE job_id = ? AND digest = ?)""",
+            (now, job_id, now, job_id, digest),
+        )
+        return cursor.rowcount == 1
