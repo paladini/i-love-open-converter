@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -25,6 +25,7 @@ class Settings:
     job_retention_hours: int = _positive_int("JOB_RETENTION_HOURS", 24)
     app_port: int = _positive_int("APP_PORT", 8080)
     worker_poll_seconds: float = float(os.getenv("WORKER_POLL_SECONDS", "1"))
+    allowed_operations: str = field(default_factory=lambda: os.getenv("ALLOWED_OPERATIONS", ""))
 
     @property
     def database_path(self) -> Path:

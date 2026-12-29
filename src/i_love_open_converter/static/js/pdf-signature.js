@@ -15,7 +15,7 @@
   const signatureList = document.querySelector("#signature-list");
   if (!main || !form || !file || !language || !submit || !message || !download) return;
 
-  let lang = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
+  let lang = window.ConverterLanguage.read();
   let currentReport = null;
   const words = {
     "pt-BR": {
@@ -262,7 +262,7 @@
 
   language.addEventListener("change", () => {
     lang = language.value;
-    localStorage.setItem("i-love-open-converter-language", lang);
+    window.ConverterLanguage.save(lang);
     translate();
     if (currentReport) renderReport(currentReport);
   });

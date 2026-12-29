@@ -45,6 +45,14 @@ jobs:
             runner: ubuntu-24.04-arm
             platform: linux/arm64
             architecture: arm64
+          - profile: essentials
+            runner: ubuntu-latest
+            platform: linux/amd64
+            architecture: amd64
+          - profile: essentials
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            architecture: arm64
     runs-on: ${{ matrix.runner }}
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -171,7 +179,7 @@ jobs:
       - name: Preflight all staged architectures
         shell: bash
         run: |
-          for profile in full images pdf; do
+          for profile in full images pdf essentials; do
             for architecture in amd64 arm64; do
               tag="stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${profile}-${architecture}"
               docker buildx imagetools inspect "$GHCR_IMAGE:$tag" >/dev/null
@@ -249,7 +257,10 @@ jobs:
                   key = (platform.get("os"), platform.get("architecture"))
                   if key in result:
                       raise SystemExit(f"{reference} contains duplicate {key}")
-                  result[key] = entry.get("digest")
+                  digest = entry.get("digest")
+                  if not digest:
+                      raise SystemExit(f"{reference} has no digest for {key}")
+                  result[key] = digest
               return result
 
           expected = platform_digests(sys.argv[3], sys.argv[1])
@@ -259,9 +270,9 @@ jobs:
           PY
           }
 
-          # Publish immutable version tags only after all six staged builds passed.
+          # Publish immutable version tags only after all eight staged builds passed.
           for image in "${images[@]}"; do
-            for profile in full images pdf; do
+            for profile in full images pdf essentials; do
               create_index "$image" "${version}-${profile}" "$profile"
             done
             create_index "$image" "$version" full
@@ -269,15 +280,21 @@ jobs:
 
           # Check every immutable version tag before exposing any moving aliases.
           for image in "${images[@]}"; do
-            for profile in full images pdf; do
+            for profile in full images pdf essentials; do
               verify_index "$image:${version}-${profile}"
             done
             verify_index "$image:$version"
+            verify_index_matches "$image:${version}-full" "$image:$version"
+            if [[ "$image" != "$GHCR_IMAGE" ]]; then
+              for profile in full images pdf essentials; do
+                verify_index_matches "$GHCR_IMAGE:${version}-${profile}" "$image:${version}-${profile}"
+              done
+            fi
           done
 
           # Profile aliases are explicit; bare compatibility aliases always use full.
           for image in "${images[@]}"; do
-            for profile in full images pdf; do
+            for profile in full images pdf essentials; do
               create_index "$image" "${minor}-${profile}" "$profile"
               create_index "$image" "$profile" "$profile"
             done
@@ -286,7 +303,7 @@ jobs:
           done
 
           for image in "${images[@]}"; do
-            for profile in full images pdf; do
+            for profile in full images pdf essentials; do
               verify_index "$image:${minor}-${profile}"
               verify_index "$image:$profile"
               verify_index_matches "$image:${version}-${profile}" "$image:${minor}-${profile}"
@@ -302,10 +319,11 @@ jobs:
           {
             echo "## Published profile tags"
             echo
-            echo "All three profiles were built for linux/amd64 and linux/arm64. Every final manifest was checked for exactly those platforms, and each moving alias matches its versioned profile by architecture digest."
+            echo "All four profiles were built for linux/amd64 and linux/arm64. Every final manifest was checked for exactly those platforms, and each moving alias matches its versioned profile by architecture digest."
             echo
             printf -- '- Full: `%s-full`, `%s-full`, `full`, plus compatibility aliases `%s`, `%s`, and `latest`.\n' "$version" "$minor" "$version" "$minor"
             printf -- '- Images: `%s-images`, `%s-images`, `images`.\n' "$version" "$minor"
+            printf -- '- Essentials: `%s-essentials`, `%s-essentials`, `essentials`.\n' "$version" "$minor"
             printf -- '- PDF: `%s-pdf`, `%s-pdf`, `pdf`.\n' "$version" "$minor"
           } >> "$GITHUB_STEP_SUMMARY"
 

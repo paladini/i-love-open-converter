@@ -26,6 +26,13 @@ operation allow-list. The home page receives the same operation and route data
 to filter its catalog. An unsupported API operation is rejected before any job
 or uploaded file is persisted.
 
+Both processes intersect the optional [operation allowlist](../deployment-profiles.md#limit-the-tools-available-to-users)
+with the installed operations. The web process stores the effective operation
+IDs in SQLite when it starts. The worker compares its own set before recovering
+interrupted jobs and again inside each claim transaction. A mismatch stops
+processing without claiming queued jobs. This assumes the supported deployment
+topology of one web service and one worker sharing one data directory.
+
 The worker reads the same packaged manifest. It resolves each queued operation
 to the manifest's handler and loads only that operation's registered modules. A
 job that was persisted for a capability missing from the running image is

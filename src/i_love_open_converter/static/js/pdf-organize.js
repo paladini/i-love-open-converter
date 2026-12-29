@@ -15,7 +15,7 @@ const PAGE_WINDOW = 24;
 const MAX_VISUAL_PAGES = 1000;
 list.classList.add("pdf-organize-list");
 
-let lang = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
+let lang = window.ConverterLanguage.read();
 let pages = [];
 let primaryPages = [];
 let files = [];
@@ -412,7 +412,7 @@ function localize() {
 
 language.addEventListener("change", () => {
   lang = language.value;
-  localStorage.setItem("i-love-open-converter-language", lang);
+  window.ConverterLanguage.save(lang);
   localize();
 });
 

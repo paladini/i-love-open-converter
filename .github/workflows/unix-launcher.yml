@@ -1,0 +1,33 @@
+name: Unix launcher
+on:
+  pull_request:
+    paths:
+      - converter.sh
+      - scripts/test-unix-launcher.sh
+      - .env.essentials
+      - .github/workflows/unix-launcher.yml
+permissions:
+  contents: read
+jobs:
+  launcher:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh scripts/test-unix-launcher.sh
+      - name: Run a real conversion on Linux and verify cached restart
+        if: runner.os == 'Linux'
+        env:
+          ILOC_NO_BROWSER: "1"
+        run: |
+          sed 's/^IMAGE_TAG=.*/IMAGE_TAG=local-essentials/' .env.essentials > .env
+          sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env
+          sh converter.sh
+          python scripts/check-local-conversion.py
+          sh converter.sh stop
+          test -s data/i-love-open-converter.sqlite3
+          sh converter.sh
+          python scripts/check-local-conversion.py
+          sh converter.sh stop

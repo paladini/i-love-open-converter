@@ -199,7 +199,11 @@ async def validate_upload_options(
         validated_options["margin"] = margin
         if "scan_pages" in parsed_options:
             scan_pages = parsed_options["scan_pages"]
-            if not isinstance(scan_pages, list) or len(scan_pages) != len(files):
+            if (
+                "scan" not in request.app.state.capability_manifest.operations[operation].modules
+                or not isinstance(scan_pages, list)
+                or len(scan_pages) != len(files)
+            ):
                 raise HTTPException(
                     status_code=422,
                     detail={"error": {"code": "invalid_options"}},

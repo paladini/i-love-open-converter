@@ -1,14 +1,22 @@
 from __future__ import annotations
 
 import json
+import re
 import runpy
 import subprocess
 import sys
+from dataclasses import replace
+from io import BytesIO
 from pathlib import Path
 
+import pymupdf
 import pytest
+from fastapi.testclient import TestClient
+from PIL import Image, ImageOps
 
 from i_love_open_converter.capabilities import load_capability_manifest
+from i_love_open_converter.main import create_app
+from i_love_open_converter.worker import process_one_job
 
 ROOT = Path(__file__).parents[1]
 PROFILE_TOOLS = runpy.run_path(str(ROOT / "scripts/feature_profiles.py"))
@@ -158,6 +166,46 @@ def test_prepare_writes_filtered_manifest_and_only_selected_templates(tmp_path):
     assert selection["profile"] == "images"
 
 
+def test_raster_only_upload_and_worker_without_document_runtime(tmp_path, source_manifest):
+    # A fresh interpreter avoids optional modules already loaded by other tests.
+    package = tmp_path / "i_love_open_converter"
+    selection = resolve_profile(source_manifest, "custom", ("image-raster",))
+    PROFILE_TOOLS["prepare_build_context"](
+        ROOT / "src/i_love_open_converter", package, source_manifest, selection
+    )
+    script = """
+import sys
+from io import BytesIO
+from pathlib import Path
+from fastapi.testclient import TestClient
+from PIL import Image
+
+for name in ("pymupdf", "pypdf", "numpy", "weasyprint"):
+    sys.modules[name] = None
+
+from i_love_open_converter.config import Settings
+from i_love_open_converter.main import create_app
+from i_love_open_converter.worker import process_one_job
+
+settings = Settings(data_dir=Path.cwd() / "jobs-data", allowed_operations="image.convert")
+source = BytesIO()
+Image.new("RGB", (20, 10)).save(source, "PNG")
+with TestClient(create_app(settings)) as client:
+    submitted = client.post(
+        "/api/jobs",
+        data={"operation": "image.convert", "options": '{"format":"JPEG"}'},
+        files={"files": ("example.png", source.getvalue(), "image/png")},
+    )
+    assert submitted.status_code == 202, submitted.text
+    assert process_one_job(settings)
+    status = client.get(submitted.json()["status_url"]).json()
+    assert status["state"] == "succeeded", status
+    with Image.open(BytesIO(client.get(status["download_url"]).content)) as image:
+        assert image.format == "JPEG" and image.size == (20, 10)
+"""
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
+
+
 def test_prepare_prunes_optional_assets_for_a_small_custom_profile(tmp_path):
     output_package = tmp_path / "background-removal-package"
     selection_path = tmp_path / "selection.json"
@@ -192,3 +240,193 @@ def test_prepare_prunes_optional_assets_for_a_small_custom_profile(tmp_path):
         "js/watermark-preview.js",
     ):
         assert not (static / asset).exists()
+
+
+@pytest.mark.parametrize("architecture", ["linux/amd64", "linux/arm64"])
+def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, architecture):
+    selection = resolve_profile(source_manifest, "essentials", architecture=architecture)
+    assert set(selection["included_packs"]) == {
+        "image-raster",
+        "pdf-core",
+        "document-runtime",
+    }
+    assert selection["models"] == []
+    assert selection["executables"] == []
+    path = tmp_path / "capabilities.json"
+    path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
+    built = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+    assert {"image.compress", "pdf.merge", "image.to_pdf"} <= built.implemented_operation_ids
+    assert "scan" not in built.module_ids
+    assert "/tools/scan-to-pdf" not in built.route_paths
+    assert "/api/scan/preview" not in built.route_paths
+    assert built.implemented_operation_ids.isdisjoint(
+        {
+            "pdf.forms",
+            "pdf.ocr",
+            "pdf.summary",
+            "pdf.translate",
+            "image.remove_background",
+            "html.to_pdf",
+            "html.to_image",
+        }
+    )
+
+
+def test_custom_pdf_core_preserves_form_suggestions(source_manifest):
+    selection = resolve_profile(source_manifest, "custom", ("pdf-core",))
+    assert "pdf.forms" in selection["operations"]
+    assert "pdf-ocr" in selection["included_packs"]
+    assert "pdf.ocr" not in selection["operations"]
+
+
+@pytest.mark.parametrize("architecture", ["linux/amd64", "linux/arm64"])
+def test_scan_only_build_owns_opencv(source_manifest, architecture):
+    selection = resolve_profile(
+        source_manifest, "custom", ("image-to-pdf",), architecture=architecture
+    )
+    assert selection["operations"] == ["image.to_pdf"]
+    assert selection["python_groups"] == ["document-runtime", "image-to-pdf"]
+    pack = next(p for p in source_manifest["packs"] if p["id"] == "image-to-pdf")
+    assert "opencv-python-headless" in pack["python_packages"]
+
+
+@pytest.mark.parametrize(
+    ("profile", "packs"),
+    [
+        ("essentials", ()),
+        ("images", ()),
+        ("pdf", ()),
+        ("full", ()),
+        ("custom", ("pdf-core",)),
+    ],
+)
+def test_packaged_tools_keep_their_local_scripts_and_styles(
+    source_manifest, tmp_path, profile, packs
+):
+    selection = resolve_profile(source_manifest, profile, packs)
+    output = tmp_path / "package"
+    PROFILE_TOOLS["prepare_build_context"](
+        ROOT / "src/i_love_open_converter", output, source_manifest, selection
+    )
+    static = output / "static"
+    for page in (output / "templates").glob("*.html"):
+        if page.name == "index.html":
+            # The catalog has conditional scripts selected by enabled operation.
+            continue
+        html = page.read_text(encoding="utf-8")
+        for path in re.findall(r"""(?:src|href)=["']/static/([^'"?#]+)""", html):
+            assert (static / path).is_file(), f"{page.name} is missing {path}"
+
+    if profile == "essentials":
+        assert (static / "js/pdf-organize.js").is_file()
+        assert (static / "js/pdf-tool.js").is_file()
+        assert not (static / "js/pdf-translate.js").exists()
+
+
+@pytest.fixture
+def essentials_manifest(source_manifest, tmp_path):
+    selection = resolve_profile(source_manifest, "essentials")
+    manifest = profile_manifest(source_manifest, selection)
+    assert resolve_profile(manifest, "essentials") == selection
+    path = tmp_path / "capabilities.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+
+
+@pytest.mark.parametrize(
+    "fmt,ext", [("JPEG", "jpg"), ("PNG", "png"), ("WEBP", "webp"), ("TIFF", "tiff")]
+)
+def test_essentials_photos_keep_order_margins_and_orientation(
+    fmt, ext, essentials_manifest, settings
+):
+    assert (
+        "image.to_pdf"
+        not in essentials_manifest.restrict_operations("image.resize").implemented_operation_ids
+    )
+    settings = replace(settings, allowed_operations="image.to_pdf")
+    files = []
+    for orientation in range(1, 9):
+        photo = Image.new("RGB", (120, 80), "red")
+        photo.paste("blue", (0, 0, 60, 40))
+        exif = Image.Exif()
+        exif[274] = orientation
+        stream = BytesIO()
+        photo.save(stream, fmt, exif=exif)
+        files.append(
+            ("files", (f"{9 - orientation}.{ext}", stream.getvalue(), f"image/{fmt.lower()}"))
+        )
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
+        html = client.get("/").text
+        assert 'data-tool="image.to_pdf"' in html and "/tools/scan-to-pdf" not in html
+        assert client.post("/api/scan/preview").status_code == 404
+        scan = {"scan_pages": [{"cleanup": False, "preset": "color", "corners": None}]}
+        response = client.post(
+            "/api/jobs",
+            data={"operation": "image.to_pdf", "options": json.dumps(scan)},
+            files=files[:1],
+        )
+        assert response.status_code == 422
+        assert not process_one_job(settings, essentials_manifest)
+        response = client.post("/api/jobs", data={"operation": "image.to_pdf"}, files=files)
+        assert response.status_code == 202
+        assert process_one_job(settings, essentials_manifest)
+        output = client.get(f"/api/jobs/{response.json()['job_id']}/download")
+        assert output.status_code == 200
+        with pymupdf.open(stream=output.content, filetype="pdf") as pdf:
+            assert len(pdf) == 8
+            for page, (_, (_, raw, _)) in zip(pdf, files, strict=True):
+                with Image.open(BytesIO(raw)) as source:
+                    expected = ImageOps.exif_transpose(source)
+                assert (page.rect.width > page.rect.height) == (expected.width > expected.height)
+                pix = page.get_pixmap()
+                assert pix.pixel(10, 10) == (255, 255, 255)
+                for x, y in [(1, 1), (3, 1), (1, 3), (3, 3)]:
+                    color = pix.pixel(x * pix.width // 4, y * pix.height // 4)
+                    reference = expected.getpixel(
+                        (x * expected.width // 4, y * expected.height // 4)
+                    )
+                    assert color == pytest.approx(reference, abs=4)
+
+
+@pytest.mark.parametrize(
+    "mode,color,expected",
+    [("CMYK", (0, 255, 255, 0), (255, 0, 0)), ("F", 128.0, (128, 128, 128))],
+)
+def test_essentials_oriented_tiff_modes(mode, color, expected, essentials_manifest, settings):
+    stream = BytesIO()
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.new(mode, (120, 80), color).save(stream, "TIFF", exif=exif)
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.to_pdf"},
+            files={"files": ("page.tiff", stream.getvalue(), "image/tiff")},
+        )
+        assert submitted.status_code == 202
+        assert process_one_job(settings, essentials_manifest)
+        output = client.get(f"/api/jobs/{submitted.json()['job_id']}/download")
+        assert output.status_code == 200
+        with pymupdf.open(stream=output.content, filetype="pdf") as pdf:
+            assert pdf[0].rect.height > pdf[0].rect.width
+            assert pdf[0].get_pixmap().pixel(297, 421) == pytest.approx(expected, abs=4)
+
+
+def test_essentials_worker_rejects_scanner_job_queued_by_full(
+    essentials_manifest, settings, jpeg_bytes
+):
+    settings = replace(settings, allowed_operations="image.to_pdf")
+    scan = {"scan_pages": [{"cleanup": False, "preset": "color", "corners": None}]}
+    with TestClient(create_app(settings)) as client:
+        submitted = client.post(
+            "/api/jobs",
+            data={"operation": "image.to_pdf", "options": json.dumps(scan)},
+            files={"files": ("page.jpg", jpeg_bytes, "image/jpeg")},
+        )
+        assert submitted.status_code == 202
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
+        assert process_one_job(settings, essentials_manifest)
+        status = client.get(submitted.json()["status_url"]).json()
+        assert status["state"] == "failed"
+        assert status["error"]["code"] == "operation_unavailable"
+        assert not (settings.jobs_dir / submitted.json()["job_id"] / "input").exists()

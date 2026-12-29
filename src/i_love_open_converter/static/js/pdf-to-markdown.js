@@ -7,7 +7,7 @@ const ocrLanguageControl = document.querySelector('#ocr-language-control');
 const submit = document.querySelector('#submit');
 const message = document.querySelector('#message');
 const download = document.querySelector('#download');
-let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
+let lang = window.ConverterLanguage.read();
 let statusKey = null;
 let ocrRecommendation;
 
@@ -60,7 +60,7 @@ function setBusy(busy) {
 
 language.addEventListener('change', () => {
   lang = language.value;
-  localStorage.setItem('i-love-open-converter-language', lang);
+  window.ConverterLanguage.save(lang);
   translate();
 });
 
