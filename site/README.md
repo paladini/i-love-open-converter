@@ -37,7 +37,7 @@ the following commands at the repository root.
 ```sh
 gh release view --json tagName,isDraft,isPrerelease,assets > ../release.json
 tag=$(jq -r '.tagName' ../release.json)
-gh api 'repos/{owner}/{repo}/contents' -X GET -f ref="$tag" --jq '.[] | select(.type=="file") | .name' > ../files.txt
+gh api 'repos/{owner}/{repo}/contents' -X GET -f ref="refs/tags/$tag" --jq '.[] | select(.type=="file") | .name' > ../files.txt
 python site/build.py ../iloc-pages-release --release ../release.json ../files.txt
 ```
 

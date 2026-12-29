@@ -59,7 +59,7 @@ class DownloadsTest(unittest.TestCase):
         metadata = RELEASE | {"tagName": "v2.10.1"}
         self.assertEqual(download_paths(metadata, FILES)[1], "archive/refs/tags/v2.10.1.zip")
         bundle = "i-love-open-converter-2.10.1-quick-start.zip"
-        metadata["assets"].append(ASSET | {"name": bundle})
+        metadata["assets"] = [ASSET, ASSET | {"name": bundle}]
         self.assertEqual(download_paths(metadata, FILES)[1], f"releases/download/v2.10.1/{bundle}")
 
 

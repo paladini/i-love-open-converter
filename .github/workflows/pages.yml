@@ -42,10 +42,10 @@ jobs:
           files="$RUNNER_TEMP/files.txt"
           if gh release view --json tagName,isDraft,isPrerelease,assets > "$metadata" 2>"$RUNNER_TEMP/release.err"; then
             tag=$(jq -r '.tagName' "$metadata")
-            gh api 'repos/{owner}/{repo}/contents' -X GET -f ref="$tag" \
+            gh api 'repos/{owner}/{repo}/contents' -X GET -f ref="refs/tags/$tag" \
               --jq '.[] | select(.type=="file") | .name' > "$files"
             python site/build.py _site --release "$metadata" "$files"
-          elif ! grep -qi 'release not found' "$RUNNER_TEMP/release.err"; then
+          elif ! grep -Eqi 'release not found|no releases found' "$RUNNER_TEMP/release.err"; then
             cat "$RUNNER_TEMP/release.err" >&2
             exit 1
           fi
