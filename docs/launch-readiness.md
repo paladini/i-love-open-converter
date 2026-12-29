@@ -12,23 +12,22 @@ Use the [iLovePDF catalog](https://www.ilovepdf.com/) and
 [iLoveIMG catalog](https://www.iloveimg.com/) as task references. Compare
 outputs on synthetic inputs. Avoid promises of parity or affiliation.
 
-| Task | Essentials candidate | Acceptance or gap |
+| Task | Essentials 1.9.0 release | Acceptance or gap |
 | --- | --- | --- |
 | Merge, split, reorder or compress PDFs | Included | Check page count, fidelity, selectable text and size |
 | Compress, crop, resize and convert photos | Included | Check orientation, transparency, dimensions and batch filenames |
-| Convert JPG or other images to PDF, including scans | Omitted | Verify minimal custom dependencies in [#149](https://github.com/paladini/i-love-open-converter/issues/149) |
+| Convert photos to PDF | Omitted | Basic ordered photo export is on `main` after [#181](https://github.com/paladini/i-love-open-converter/pull/181), pending a release. Scanner workflows remain excluded. |
 | Office conversion, OCR, summaries and translation | Omitted | PDF and full include trained models |
 | Background removal and automatic face blur | Omitted | Images and full include trained models or classifiers |
 | Convert a public web address | Omitted | URL capture on supported builds makes outbound requests |
 
-Read the [local build guide](deployment-profiles.md). Version 1.8.0 has no
-published Essentials image. Keep existing tags stable and drain queues before
-switching profiles. Never silently install a model-enabled fallback.
+Essentials is published from [1.9.0](https://github.com/paladini/i-love-open-converter/releases/tag/v1.9.0) in GHCR and Docker Hub for AMD64 and ARM64. The quick-start ZIP and its checksum are attached to that release. Basic photo export is available when building the newer `main` checkout until it is released. Read the [profile guide](deployment-profiles.md), keep version tags pinned and drain queues before switching profiles. Never silently install a model-enabled fallback. Only Essentials omits trained models among the standard profiles.
 
 ## Delivery sequence
 
 Work within a phase can proceed independently. Record commit, image digest,
 OS, fixtures and results in each issue. A failed gate holds the announcement.
+Closed issues record completed work. Validate the exact release intended for a demonstration.
 
 | Phase and owner | Issues | Required evidence |
 | --- | --- | --- |
@@ -36,7 +35,7 @@ OS, fixtures and results in each issue. A failed gate holds the announcement.
 | 1 · Privacy | [#134](https://github.com/paladini/i-love-open-converter/issues/134), [#139](https://github.com/paladini/i-love-open-converter/issues/139) | Discard inputs after terminal writes. Display server expiry and enforce it on read. Test creator-only deletion, concurrent downloads, failure, restart and cleanup retries. |
 | 1 · Administration | [#140](https://github.com/paladini/i-love-open-converter/issues/140) | Apply one policy across catalog, chaining, previews, submission and worker. Show a restricted instance. |
 | 2 · Quality | [#138](https://github.com/paladini/i-love-open-converter/issues/138), [#142](https://github.com/paladini/i-love-open-converter/issues/142) | Fail on unexpected outbound requests. Publish benchmark fixtures, limits and measurements. |
-| 2 · Distribution | [#136](https://github.com/paladini/i-love-open-converter/issues/136), [#141](https://github.com/paladini/i-love-open-converter/issues/141) | Verify both registries and architectures. Test clean install, updates, rollback and uninstall on Windows, macOS and Linux. |
+| 2 · Distribution | [#136](https://github.com/paladini/i-love-open-converter/issues/136), [#141](https://github.com/paladini/i-love-open-converter/issues/141) | Both registries and architectures were verified for 1.9.0. The published ZIP passed [automated Linux AMD64 and ARM64 checks](https://github.com/paladini/i-love-open-converter/actions/runs/52637109547). Clean-host user trials, updates, rollback and uninstall on Windows, macOS and Linux remain open under #141. |
 | 3 · Design | [#143](https://github.com/paladini/i-love-open-converter/issues/143) | Validate keyboard, narrow layouts and errors in English and Brazilian Portuguese. Capture the tested release. |
 | After launch · Desktop and product | [#144](https://github.com/paladini/i-love-open-converter/issues/144), [#145](https://github.com/paladini/i-love-open-converter/issues/145) | Use voluntary feedback to prioritize native signed installers and missing workflows. |
 
@@ -77,7 +76,7 @@ OS, fixtures and results in each issue. A failed gate holds the announcement.
    and image together.
 5. Assign support coverage on launch day and after 24 and 72 hours. Route
    sensitive reports through the [security policy](../SECURITY.md). Request
-   redacted diagnostics only. Use voluntary reports to update [#145](https://github.com/paladini/i-love-open-converter/issues/145).
+   redacted diagnostics only. Use voluntary reports to identify and track specific follow-up issues.
 
 ## Candidate listing after verification
 

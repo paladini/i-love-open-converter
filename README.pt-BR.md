@@ -134,7 +134,7 @@ Novas instalações usam `.env.essentials`. O primeiro uso requer internet para 
 
 ### Windows sem Git
 
-1. Inicie o Docker Desktop no modo de contêineres Linux. Baixe **Source code (zip)** de uma [versão](https://github.com/paladini/i-love-open-converter/releases) que inclua os atalhos. Extraia tudo em uma pasta privada com permissão de escrita e sem sincronização na nuvem.
+1. Inicie o Docker Desktop no modo de contêineres Linux. Baixe o [ZIP de início rápido da versão 1.9.0](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.0/i-love-open-converter-1.9.0-quick-start.zip). Extraia a pasta completa, inclusive os arquivos ocultos, em um local privado com permissão de escrita e sem sincronização na nuvem. Para outras versões, consulte a [página de versões](https://github.com/paladini/i-love-open-converter/releases) e procure o ZIP de início rápido ou use o código-fonte se ele incluir os atalhos.
 2. Clique duas vezes em **Start.cmd**. O navegador abre quando o aplicativo e o worker estiverem prontos.
 3. Ao terminar, clique duas vezes em **Stop.cmd**. Fechar o navegador mantém os serviços ativos. A parada preserva `data` e `.env`.
 
