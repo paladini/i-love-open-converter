@@ -28,26 +28,24 @@ jobs:
       - name: Build preview and verify both locales
         run: |
           python site/build.py _site
-          python site/build.py "$RUNNER_TEMP/released" --released
-          grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/index.html"
-          grep -Fq 'refs/tags/v1.9.0.zip' "$RUNNER_TEMP/released/pt-br.html"
-          grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/index.html"
-          grep -Fq 'cp .env.essentials .env' "$RUNNER_TEMP/released/pt-br.html"
+          python site/test_downloads.py
           for page in index.html pt-br.html; do
             grep -Fq 'sh converter.sh' "_site/$page"
             grep -Fq 'id="tour"' "_site/$page"
           done
-      - name: Prefer the verified Windows release once published
+      - name: Check the latest stable release for compatible launchers and a quick-start ZIP
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if stable=$(gh release view v1.9.0 --json isDraft,isPrerelease \
-            --jq '(.isDraft or .isPrerelease) | not' 2>"$RUNNER_TEMP/release.err"); then
-            if [[ "$stable" == true ]]; then
-              python site/build.py _site --released
-            fi
-          elif ! grep -qi 'release not found' "$RUNNER_TEMP/release.err"; then
+          metadata="$RUNNER_TEMP/release.json"
+          files="$RUNNER_TEMP/files.txt"
+          if gh release view --json tagName,isDraft,isPrerelease,assets > "$metadata" 2>"$RUNNER_TEMP/release.err"; then
+            tag=$(jq -r '.tagName' "$metadata")
+            gh api 'repos/{owner}/{repo}/contents' -X GET -f ref="refs/tags/$tag" \
+              --jq '.[] | select(.type=="file") | .name' > "$files"
+            python site/build.py _site --release "$metadata" "$files"
+          elif ! grep -Eqi 'release not found|no releases found' "$RUNNER_TEMP/release.err"; then
             cat "$RUNNER_TEMP/release.err" >&2
             exit 1
           fi
@@ -58,7 +56,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event.release.tag_name == 'v1.9.0')
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease))
     runs-on: ubuntu-latest
     permissions:
       pages: write

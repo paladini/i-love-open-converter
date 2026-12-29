@@ -20,12 +20,27 @@ from [Fontsource](https://fontsource.org/fonts/plus-jakarta-sans), bundled
 under [SIL OFL 1.1](OFL.txt).
 
 In GitHub Pages settings use GitHub Actions. The Product site workflow builds
-both versions on pull requests and deploys from main. Before v1.9.0, the ZIP
-points at the Essentials walkthrough candidate (7654b44). The workflow checks
-for the published stable release before using the pinned release ZIP.
-Run the workflow manually on main if the release tag predates this site or
-the deployment environment only permits main. To preview that ZIP link locally,
-pass `--released` to the build command.
+both languages and runs `python site/test_downloads.py` on pull requests.
+It deploys on main and on stable releases. Run it manually on main if the
+release tag predates the site changes or the environment only permits main.
 
-When changing the pinned release, update `site/build.py` and the workflow
-together. Verify the ZIP, Compose tag, profiles, setup steps and screenshots.
+The workflow reads the latest stable GitHub release at build time. Until its
+tag includes the launchers, Compose file and Essentials configuration, the
+site uses the immutable walkthrough preview (7654b44). Compatible releases
+link to the uploaded, nonempty `i-love-open-converter-<version>-quick-start.zip`
+asset when available. Otherwise the download is the source archive for that
+tag. The separate source link and guides follow the same revision.
+
+To preview the published version from a shell with GitHub CLI access, run
+the following commands at the repository root.
+
+```sh
+gh release view --json tagName,isDraft,isPrerelease,assets > ../release.json
+tag=$(jq -r '.tagName' ../release.json)
+gh api 'repos/{owner}/{repo}/contents' -X GET -f ref="refs/tags/$tag" --jq '.[] | select(.type=="file") | .name' > ../files.txt
+python site/build.py ../iloc-pages-release --release ../release.json ../files.txt
+```
+
+For each release, verify the extracted ZIP, Compose tag, profiles, setup
+steps and screenshots. If you add the ZIP after publication, run the
+workflow again to refresh the download.
