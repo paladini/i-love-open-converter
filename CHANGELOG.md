@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix uploads on custom image-raster installations without PDF dependencies. (#177, @paladini)
+
 ## [1.9.0] - 2026-12-25
 
 ### Added
