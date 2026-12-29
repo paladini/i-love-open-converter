@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Added
+
+- Assemble photos into an ordered PDF in Essentials without scanner dependencies. Preserve EXIF orientation on export. (#169, @paladini)
+
 ## [1.9.0] - 2026-12-25
 
 ### Added

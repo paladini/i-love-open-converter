@@ -73,8 +73,8 @@ essas amostras. Não medimos as imagens publicadas da v1.8.0.
 
 Para continuar com um ZIP, baixe e extraia as imagens primeiro
 ([#168](https://github.com/paladini/i-love-open-converter/issues/168)).
-A conversão simples de fotos para PDF sem o digitalizador está em
-[avaliação](https://github.com/paladini/i-love-open-converter/issues/169).
+Para converter fotos em PDF sem o digitalizador, [compile o Essentials localmente](deployment-profiles.pt-BR.md).
+O Essentials 1.9.0 não inclui essa ferramenta.
 
 ## Como essa alternativa funciona
 

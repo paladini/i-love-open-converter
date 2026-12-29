@@ -164,8 +164,8 @@
     "Administradores podem restringir as ferramentas instaladas com ALLOWED_OPERATIONS no arquivo .env. Para mais ferramentas, escolha full, images ou pdf. Esses perfis opcionais incluem modelos locais."
   ],
   "essential": [
-    "Essentials omits image-to-PDF conversion, OCR, translation, summaries, background removal and URL capture.",
-    "O Essentials exclui a conversão de imagens para PDF, OCR, tradução, resumos, remoção de fundo e captura de URLs."
+    "Essentials omits scanning, OCR, translation, summaries, background removal and URL capture. Version 1.9.0 also omits photo-to-PDF export.",
+    "O Essentials exclui digitalização, OCR, tradução, resumos, remoção de fundo e captura de URLs. A versão 1.9.0 também não converte fotos em PDF."
   ],
   "profileDoc": [
     "deployment-profiles.md",

@@ -81,6 +81,9 @@ def convert(page, operation, files):
     page.goto(ORIGIN, wait_until="networkidle")
     page.locator(f'[data-tool="{operation}"]').click()
     page.locator("#file-input").set_input_files(files)
+    if operation == "image.to_pdf":
+        # Move the second photo above the first and verify that order in the PDF.
+        page.locator(".file-card-controls").nth(1).locator("button").first.click()
     page.locator("#submit-button").click()
     download = page.locator("#download-button")
     expect(download).to_be_visible(timeout=15000)
@@ -90,12 +93,12 @@ def convert(page, operation, files):
 
 
 def expire_jobs():
-    # Advance the two synthetic jobs' deadlines instead of waiting a day.
+    # Advance the three synthetic jobs' deadlines instead of waiting a day.
     with sqlite3.connect(DATA / "i-love-open-converter.sqlite3") as db:
         updated = db.execute(
             "UPDATE conversion_jobs SET expires_at = '2000-01-01' WHERE state = 'succeeded'"
         )
-        assert updated.rowcount == 2
+        assert updated.rowcount == 3
         db.commit()
         for _ in range(100):
             if not db.execute("SELECT 1 FROM conversion_jobs").fetchone():
@@ -133,6 +136,23 @@ def browser_check():
         with Image.open(BytesIO(result)) as image:
             assert image.size == (120, 80)
             image.verify()
+        jpeg = BytesIO()
+        exif = Image.Exif()
+        exif[274] = 6
+        Image.new("RGB", (120, 80), "red").save(jpeg, "JPEG", exif=exif)
+        photos = convert(
+            page,
+            "image.to_pdf",
+            [
+                {"name": "a.png", "mimeType": "image/png", "buffer": photo.getvalue()},
+                {"name": "z.jpg", "mimeType": "image/jpeg", "buffer": jpeg.getvalue()},
+            ],
+        )
+        with pymupdf.open(stream=photos, filetype="pdf") as document:
+            assert [p.rect.width for p in document] == [595, 842]
+            assert document[0].get_pixmap().pixel(297, 421)[0] > 240
+            assert document[1].get_pixmap().pixel(421, 297)[0] < 10
+        assert page.goto(ORIGIN + "/tools/scan-to-pdf").status == 404
         merged = convert(page, "pdf.merge", [pdf("first"), pdf("second")])
         with pymupdf.open(stream=merged, filetype="pdf") as document:
             assert [p.get_text().strip() for p in document] == ["first", "second"]
@@ -159,4 +179,4 @@ if __name__ == "__main__":
         wait_for_web()
         with traced("worker", "i_love_open_converter.worker"):
             browser_check()
-    print("Offline image compression, PDF merge, downloads, errors and expiry passed.")
+    print("Offline image compression, photo PDF, PDF merge, downloads, errors and expiry passed.")
