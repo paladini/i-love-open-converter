@@ -129,7 +129,7 @@ Fresh installations use `.env.essentials`. First use needs internet access to do
 
 ### Windows without Git
 
-1. Start Docker Desktop in Linux containers mode. Download the **Source code (zip)** from a [release](https://github.com/paladini/i-love-open-converter/releases) that includes the launchers. Extract everything to a private, writable folder outside cloud sync.
+1. Start Docker Desktop in Linux containers mode. Download the [1.9.0 quick-start ZIP](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.0/i-love-open-converter-1.9.0-quick-start.zip). Extract the entire folder, including hidden files, to a private, writable location outside cloud sync. For other versions, check their [release page](https://github.com/paladini/i-love-open-converter/releases) for a quick-start ZIP or use the source archive if it includes the launchers.
 2. Double-click **Start.cmd**. Once the web app and worker are healthy, your browser opens automatically.
 3. Double-click **Stop.cmd** when done. Closing the browser leaves the services running. Stopping preserves `data` and `.env`.
 
