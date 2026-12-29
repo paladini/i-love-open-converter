@@ -73,6 +73,18 @@ def release_files(version: str) -> tuple[date, dict[str, bytes]]:
     return date.fromisoformat(heading[1]), files
 
 
+def verify_checksum(path: Path, checksums: Path) -> None:
+    matches = []
+    for line in checksums.read_text(encoding="ascii").splitlines():
+        match = re.fullmatch(r"([0-9a-fA-F]{64})  (.+)", line)
+        if match and match[2] == path.name:
+            matches.append(match[1].lower())
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one checksum for the package")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != matches[0]:
+        raise ValueError("Package checksum mismatch")
+
+
 def build(version: str, destination: Path, *, verify: bool = False) -> Path:
     day, files = release_files(version)
     folder = f"i-love-open-converter-{version}"

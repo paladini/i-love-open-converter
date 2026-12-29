@@ -111,3 +111,21 @@ def test_190_guide_is_independent_of_head(blobs, monkeypatch, tmp_path):
         assert (
             archive.read("i-love-open-converter-1.9.0/START-HERE.txt") == b"Original 1.9.0 guide\n"
         )
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_published_checksum_accepts_common_line_endings(tmp_path, newline):
+    import hashlib
+
+    package = tmp_path / "package.zip"
+    package.write_bytes(b"release contents")
+    checksum = hashlib.sha256(package.read_bytes()).hexdigest()
+    manifest = tmp_path / "SHA256SUMS"
+    manifest.write_bytes(f"{checksum}  {package.name}{newline}".encode())
+    bundle.verify_checksum(package, manifest)
+    package.write_bytes(b"modified")
+    with pytest.raises(ValueError, match="mismatch"):
+        bundle.verify_checksum(package, manifest)
+    manifest.write_bytes(f"{checksum}  {package.name}{newline}".encode() * 2)
+    with pytest.raises(ValueError, match="exactly one"):
+        bundle.verify_checksum(package, manifest)
