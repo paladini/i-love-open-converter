@@ -35,7 +35,7 @@ def _safe_font_name(value: str) -> str:
     return name[:64] or "Arial"
 
 
-def _add_text_line(slide, line: dict, transform) -> None:
+def _add_text_line(slide, line: dict, transform, scale: float) -> None:
     from pptx.dml.color import RGBColor
     from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE
     from pptx.util import Inches, Pt
@@ -59,7 +59,7 @@ def _add_text_line(slide, line: dict, transform) -> None:
         run = paragraph.add_run()
         run.text = content
         run.font.name = _safe_font_name(span.get("font", "Arial"))
-        font_size_pt = span.get("size", 12) * transform.scale * 72
+        font_size_pt = span.get("size", 12) * scale * 72
         run.font.size = Pt(max(1, min(200, font_size_pt)))
         flags = span.get("flags", 0)
         run.font.bold = bool(flags & 16)
@@ -81,7 +81,12 @@ def _add_image(slide, block: dict, transform) -> None:
             image = ImageOps.exif_transpose(source)
             image.load()
             buffer = io.BytesIO()
-            if "A" in image.getbands() and image.getchannel("A").getextrema()[0] < 255:
+            extrema = image.getchannel("A").getextrema() if "A" in image.getbands() else None
+            if (
+                isinstance(extrema, tuple)
+                and isinstance(extrema[0], (int, float))
+                and extrema[0] < 255
+            ):
                 image.convert("RGBA").save(buffer, format="PNG", optimize=True)
             else:
                 image.convert("RGB").save(buffer, format="JPEG", quality=88, optimize=True)
@@ -89,8 +94,9 @@ def _add_image(slide, block: dict, transform) -> None:
         raise ValueError("Unsupported or oversized embedded image") from exc
     left, top, width, height = transform(block["bbox"])
     if width > 0 and height > 0:
-        slide.shapes.add_picture(io.BytesIO(buffer.getvalue()), Inches(left), Inches(top),
-                                 Inches(width), Inches(height))
+        slide.shapes.add_picture(
+            io.BytesIO(buffer.getvalue()), Inches(left), Inches(top), Inches(width), Inches(height)
+        )
 
 
 def main(source: Path, destination: Path) -> None:
@@ -126,18 +132,22 @@ def main(source: Path, destination: Path) -> None:
             offset_x = (slide_width - rect.width * scale) / 2
             offset_y = (slide_height - rect.height * scale) / 2
 
-            def transform(box, *, _scale=scale, _x=offset_x, _y=offset_y,
-                          _left=rect.x0, _top=rect.y0):
+            def transform(
+                box, *, _scale=scale, _x=offset_x, _y=offset_y, _left=rect.x0, _top=rect.y0
+            ):
                 x0, y0, x1, y1 = box
-                return ((_x + (x0 - _left) * _scale, _y + (y0 - _top) * _scale,
-                         (x1 - x0) * _scale, (y1 - y0) * _scale))
+                return (
+                    _x + (x0 - _left) * _scale,
+                    _y + (y0 - _top) * _scale,
+                    (x1 - x0) * _scale,
+                    (y1 - y0) * _scale,
+                )
 
-            transform.scale = scale
             slide = presentation.slides.add_slide(blank)
             for block in page.get_text("dict")["blocks"]:
                 if block.get("type") == 0:
                     for line in block.get("lines", []):
-                        _add_text_line(slide, line, transform)
+                        _add_text_line(slide, line, transform, scale)
                         shapes += 1
                 elif block.get("type") == 1 and block.get("image"):
                     _add_image(slide, block, transform)
@@ -146,7 +156,7 @@ def main(source: Path, destination: Path) -> None:
                     raise ValueError("Presentation exceeds the shape limit")
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    presentation.save(destination)
+    presentation.save(str(destination))
     if destination.stat().st_size > MAX_OUTPUT_BYTES:
         destination.unlink(missing_ok=True)
         raise ValueError("Presentation exceeds the output limit")

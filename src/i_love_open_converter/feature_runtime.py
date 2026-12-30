@@ -247,9 +247,14 @@ def install_feature_exception_fallbacks(namespace: MutableMapping[str, object]) 
     """Keep exception handlers safe when a profile omits their feature module."""
     for name in FEATURE_EXCEPTION_NAMES:
         if name not in namespace:
-            fallback = type(name, (_FeatureExceptionFallback,), {})
-            fallback.__module__ = namespace.get("__name__", __name__)
-            fallback.__feature_exception_fallback__ = True
+            fallback = type(
+                name,
+                (_FeatureExceptionFallback,),
+                {
+                    "__module__": str(namespace.get("__name__", __name__)),
+                    "__feature_exception_fallback__": True,
+                },
+            )
             namespace[name] = fallback
 
 

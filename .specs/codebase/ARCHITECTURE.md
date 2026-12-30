@@ -1,6 +1,15 @@
 # Architecture
 
-**Pattern:** Self-hosted Dual-Process Monolith (Web API/UI + Isolated Local Queue Worker)
+**Pattern:** Modular monolith with a web process and a local queue worker.
+
+`main.py` composes the FastAPI application and applies the capability manifest.
+The `api/` package registers page, preview and job routes. `upload_options.py`
+validates requests and `uploads.py` stores accepted files and enqueues jobs.
+`http_runtime.py` provides shared HTTP helpers and loads optional capabilities.
+`database.py` owns SQLite persistence and `job_types.py` describes stored jobs.
+`worker.py` manages the job lifecycle and error reporting, while
+`conversion_dispatch.py` selects the format implementation. Format modules do
+not depend on HTTP or worker lifecycle modules. See ADR 0002.
 
 ## High-Level Structure
 
@@ -24,7 +33,7 @@ flowchart LR
 ## Identified Patterns
 
 ### 1. Streaming Upload Enforcement
-- **Location:** `src/i_love_open_converter/main.py` (`LimitedMultiPartParser`)
+- **Location:** `src/i_love_open_converter/http_runtime.py` (`LimitedMultiPartParser`)
 - **Purpose:** Reject oversized files, excessive file counts, or aggregate byte limits while bytes are still streaming in, before temporary files exhaust disk space.
 
 ### 2. Polling Job Queue & Terminal Artifacts

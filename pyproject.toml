@@ -1,6 +1,6 @@
 [project]
 name = "i-love-open-converter"
-version = "1.7.0"
+version = "1.9.0"
 description = "A private, self-hosted file converter for PDFs and images."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
@@ -9,7 +9,7 @@ dependencies = [
   "fastapi==0.168.3",
   "jinja2==3.1.6",
   "python-multipart==0.0.34",
-  "uvicorn==0.56.0",
+  "uvicorn==0.58.0",
 ]
 
 [dependency-groups]
@@ -17,9 +17,11 @@ dev = [
   "httpx2==2.18.1",
   "playwright>=1.50,<2",
   "pytest==9.2.0",
-  "ruff==0.17.7",
+  "ruff==0.17.8",
+  "ty==1.5.0",
 ]
 image-raster = ["pillow==13.0.0"]
+image-to-pdf = ["opencv-python-headless==4.14.0.94"]
 image-privacy = ["opencv-python-headless==4.14.0.94"]
 image-background = ["rembg[cpu]==2.0.92", "onnxruntime==1.32.0"]
 image-raw = ["rawpy==0.28.0"]
@@ -52,4 +54,8 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ty.environment]
+# Published containers and isolated converters run on Linux.
+python-platform = "linux"
 

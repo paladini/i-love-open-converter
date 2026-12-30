@@ -8,6 +8,7 @@ import threading
 import time
 from contextlib import contextmanager
 from io import BytesIO
+from typing import TYPE_CHECKING
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -17,6 +18,10 @@ import uvicorn
 from PIL import Image
 
 from i_love_open_converter.main import create_app
+from i_love_open_converter.worker import process_one_job
+
+if TYPE_CHECKING:
+    from playwright.sync_api import FilePayload
 
 playwright_api = pytest.importorskip(
     "playwright.sync_api", reason="install the dev group to run browser tests"
@@ -55,6 +60,41 @@ def _serve_app(settings):
         server.should_exit = True
         thread.join(timeout=5)
         server_socket.close()
+
+
+@pytest.mark.parametrize(
+    ("language", "label"), [("en", "Convert to JPG"), ("pt-BR", "Converter para JPG")]
+)
+def test_jpg_shortcut_downloads_jpeg_by_default(settings, language, label):
+    source = BytesIO()
+    Image.new("RGB", (120, 80), (40, 120, 210)).save(source, "PNG")
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 360, "height": 800})
+            page.goto(base_url)
+            page.locator("#language").select_option(language)
+            shortcut = page.locator('[data-tool="image.convert"]')
+            expect(shortcut).to_contain_text(label)
+            shortcut.press("Enter")
+            expect(page.locator("#output-format")).to_have_value("JPEG")
+            expect(page.locator("#format-target-label")).to_have_text("JPG")
+            page.locator("#file-input").set_input_files(
+                {"name": "photo.png", "mimeType": "image/png", "buffer": source.getvalue()}
+            )
+            with page.expect_response(lambda r: r.url.endswith("/api/jobs") and r.status == 202):
+                page.locator("#submit-button").click()
+            assert process_one_job(settings)
+            with page.expect_download() as result:
+                page.locator("#download-button").click()
+            assert result.value.suggested_filename == "photo.jpg"
+            data = result.value.path().read_bytes()
+            assert data.startswith(b"\xff\xd8\xff")
+            with Image.open(BytesIO(data)) as converted:
+                assert converted.format == "JPEG"
+                assert converted.size == (120, 80)
+        finally:
+            browser.close()
 
 
 @pytest.mark.parametrize(
@@ -595,7 +635,7 @@ def test_dedicated_result_metadata_for_all_link_hooks(
         try:
             page.route("**/api/jobs**", stub_job_api)
             page.goto(f"{base_url}{path}", wait_until="networkidle")
-            input_payload = (
+            input_payload: FilePayload = (
                 {
                     "name": "source.docx",
                     "mimeType": (
@@ -1805,7 +1845,7 @@ def test_full_guided_tool_journey(settings, pdf_bytes):
 
 
 def test_scan_to_pdf_keyboard_crop_presets_order_and_rotation(settings):
-    images = []
+    images: list[FilePayload] = []
     for name, color in (("red.jpg", (220, 30, 30)), ("green.jpg", (20, 190, 50))):
         buffer = BytesIO()
         Image.new("RGB", (320, 240), color).save(buffer, format="JPEG")

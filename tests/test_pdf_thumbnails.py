@@ -7,6 +7,7 @@ import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
+from i_love_open_converter import pdf_constants
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
 
@@ -32,7 +33,7 @@ def _make_protected_pdf(password: str) -> bytes:
     page = doc.new_page(width=200, height=300)
     page.insert_text((40, 80), "Protected page")
     data = doc.tobytes(
-        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        encryption=pdf_constants.PDF_ENCRYPT_AES_256,
         owner_pw=f"owner-{password}",
         user_pw=password,
     )

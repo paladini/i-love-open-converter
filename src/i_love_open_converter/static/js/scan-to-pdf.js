@@ -51,7 +51,7 @@ const strings = {
     adding: 'Reading image…',
   },
 };
-let lang = localStorage.getItem('i-love-open-converter-language') === 'pt-BR' ? 'pt-BR' : 'en';
+let lang = window.ConverterLanguage.read();
 let pages = [];
 let nextPageId = 1;
 let busy = false;
@@ -72,7 +72,7 @@ function localize() {
 
 language.addEventListener('change', () => {
   lang = language.value;
-  localStorage.setItem('i-love-open-converter-language', lang);
+  window.ConverterLanguage.save(lang);
   localize();
 });
 

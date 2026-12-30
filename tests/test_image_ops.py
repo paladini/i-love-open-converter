@@ -17,6 +17,8 @@ from i_love_open_converter.image_ops import (
     process_image,
 )
 
+from .type_helpers import quantization, read_pixel
+
 
 def test_inspect_image_uses_the_file_content(tmp_path):
     source = tmp_path / "looks-like-jpeg.jpg"
@@ -40,6 +42,28 @@ def test_convert_image_writes_requested_format_and_size(tmp_path):
     with Image.open(destination) as converted:
         assert converted.format == "WEBP"
         assert converted.size == (11, 7)
+
+
+@pytest.mark.parametrize("orientation", [1, 6])
+def test_convert_jpeg_keeps_profile_and_applies_orientation_once(tmp_path, orientation):
+    source = tmp_path / "photo.jpg"
+    destination = tmp_path / "converted.jpg"
+    image = Image.new("RGB", (32, 16), "red")
+    image.paste("blue", (16, 0, 32, 16))
+    exif = Image.Exif()
+    exif[274] = orientation
+    image.save(source, exif=exif, icc_profile=b"test-profile")
+    original = source.read_bytes()
+
+    convert_image(source, destination, "JPEG")
+
+    assert source.read_bytes() == original
+    with Image.open(destination) as result:
+        assert result.info["icc_profile"] == b"test-profile"
+        assert result.getexif().get(274, 1) == 1
+        assert result.size == ((16, 32) if orientation == 6 else (32, 16))
+        assert read_pixel(result, (8, 8))[0] > 240
+        assert read_pixel(result, (8, 24) if orientation == 6 else (24, 8))[2] > 240
 
 
 def test_convert_image_flattens_transparency_to_white_for_jpeg(tmp_path):
@@ -83,7 +107,7 @@ def test_image_compression_applies_the_requested_jpeg_quality(tmp_path):
     process_image(source, high_quality, "image.compress", {"format": "JPEG", "quality": 90})
 
     with Image.open(low_quality) as low, Image.open(high_quality) as high:
-        assert sum(low.quantization[0]) > sum(high.quantization[0])
+        assert sum(quantization(low)[0]) > sum(quantization(high)[0])
 
 
 @pytest.mark.parametrize(
@@ -244,7 +268,7 @@ def test_upscale_uses_selected_dimensions_and_preserves_alpha(
         if expected_mode == "RGBA":
             assert result.getchannel("A").getextrema() == (0, 255)
         else:
-            assert min(result.getpixel((1, 5))) > 240
+            assert min(read_pixel(result, (1, 5))) > 240
     image.close()
 
 

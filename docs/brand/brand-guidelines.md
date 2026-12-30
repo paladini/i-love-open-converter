@@ -1,59 +1,63 @@
-# Identidade visual · I Love Open Converter
+# Visual Identity · I Love Open Converter
 
-## Conceito aprovado
+## Approved concept
 
-O coração em degradê liga uma folha de documento a uma miniatura de foto por uma curva contínua. A curva une os dois formatos e dá movimento ao símbolo; os ícones fazem parte da forma, sem parecerem peças soltas.
+The heart gradient connects a document page to an image thumbnail with one continuous curve. That curve joins the two formats and gives the symbol motion; the icons belong to the shape and should not look like detached pieces.
 
-A assinatura principal empilha o coração sobre **I Love Open / Converter** em azul-marinho, com tipografia pesada e arredondada. O cabeçalho do app usa uma adaptação horizontal compacta para caber junto da navegação.
+The primary signature stacks the heart above **I Love Open / Converter** in navy, using a heavy, rounded typeface. The app header uses a compact horizontal version that fits beside navigation.
 
-O documento usa uma dobra de página e a fotografia usa uma moldura com paisagem. A curva conecta as duas imagens em um só gesto. Não acrescentar novas setas, ícones ou detalhes ao símbolo.
+The document icon has a folded corner, and the photo icon has a landscape inside its frame. The curve connects both in one gesture. Do not add arrows, icons, or extra details to the symbol.
 
-## Arquivos
+## Files
 
-- `src/i_love_open_converter/static/brand/mark.png` — recorte transparente do coração extraído da prancha original; usado no app e em composições sem título.
-- `src/i_love_open_converter/static/brand/lockup.png` — recorte de 520 × 620 px da assinatura vertical original, com o fundo papel preservado.
-- `src/i_love_open_converter/static/brand/wordmark-transparent.png` — wordmark recortado da tipografia da assinatura original.
-- `src/i_love_open_converter/static/brand/exports/` — assinaturas horizontais (1080 × 360) e verticais (520 × 620), em versões transparentes e prontas sobre papel/azul-noite, além dos PNGs 16/32/48/64 px.
-- `src/i_love_open_converter/static/brand/favicon.svg` e `favicon.ico` — favicons do app; `apple-touch-icon.png` e `site.webmanifest` conectam os ícones Apple Touch e Android de 192/512 px às páginas.
-- `docs/brand/identity-preview.html` — prancha responsiva com demonstração, variações e paleta.
-- `docs/brand/asset-kit.html` — catálogo visual com prévias e links para baixar os arquivos.
-- `docs/brand/media/` — fundos originais sem texto e peças de divulgação em PNG.
-- `docs/brand/build-assets.ps1` — gera as assinaturas compostas, os ícones e as peças a partir do símbolo, lockup e fundos que estão no repositório.
+- `src/i_love_open_converter/static/brand/mark.png` — transparent crop of the heart taken from the original artwork; used in the app and in compositions without a wordmark.
+- `src/i_love_open_converter/static/brand/lockup.png` — 520 × 620 px crop of the original vertical signature, with its paper background preserved.
+- `src/i_love_open_converter/static/brand/wordmark-transparent.png` — wordmark cropped from the original signature lettering.
+- `src/i_love_open_converter/static/brand/exports/` — horizontal signatures (1080 × 360) and vertical signatures (520 × 620), in transparent versions and versions ready for paper or midnight-blue backgrounds, plus 16/32/48/64 px PNGs.
+- `src/i_love_open_converter/static/brand/favicon.svg` and `favicon.ico` — app favicons; `apple-touch-icon.png` and `site.webmanifest` connect Apple Touch and Android/PWA icons at 192/512 px to the pages.
+- `docs/brand/identity-preview.html` — responsive brand board with demonstrations, variations, and palette.
+- `docs/brand/asset-kit.html` — visual catalog with previews and download links.
+- `docs/brand/media/` — original backgrounds without text and promotional graphics.
+- `docs/brand/media/campaign-en/` — English SVG sources using the approved brand and real interface screenshots. `docs/brand/render-campaign-en.ps1` exports the four campaign formats without regenerating or replacing earlier files.
+- `docs/brand/media/campaign-alt-en/` — three English campaign directions built around short, product-led headlines and centered crops of real app screenshots: `toolkit/`, `actions/`, and `one-place/`. Each has hero, Open Graph, square, and story versions in SVG and PNG. `headline-options.svg` and its PNG export collect twelve headline ideas and six supporting lines. Regenerate these assets with `docs/brand/render-campaign-alternatives-en.ps1`.
+- `docs/brand/build-assets.ps1` — generates composite signatures, icons, and artwork from the symbol, lockup, and backgrounds in the repository.
 
-### Assinaturas e fundos
+### Signatures and backgrounds
 
-- Fundo claro: usar `logo-horizontal-light.png` ou `logo-stacked-transparent.png`; o wordmark fica azul-marinho. `logo-horizontal-paper.png` está pronto sobre papel quente.
-- Fundo escuro: usar `logo-horizontal-dark.png` ou `logo-stacked-dark.png`; o wordmark fica branco. O símbolo mantém as cores originais. `logo-horizontal-midnight.png` e `logo-stacked-midnight.png` estão prontos sobre azul-noite.
-- O lockup vertical `lockup.png` é o recorte original, incluindo o papel quente e a composição aprovada.
-- `media/exports/` contém a capa ampla em inglês (1920 × 1080), Open Graph em inglês (1200 × 630), post quadrado em inglês (1080 × 1080) e story vertical em inglês (1080 × 1920).
-- `media/background-light-master.png`, `background-dark-master.png` e `background-portrait-master.png` são fundos sem texto para novas peças. O coração e o wordmark não foram gerados nem redesenhados para esses fundos.
-- Para regenerar os tamanhos e composições: `powershell -ExecutionPolicy Bypass -File docs/brand/build-assets.ps1`.
+- Light backgrounds: use `logo-horizontal-light.png` or `logo-stacked-transparent.png`; the wordmark is navy. `logo-horizontal-paper.png` is ready on warm paper.
+- Dark backgrounds: use `logo-horizontal-dark.png` or `logo-stacked-dark.png`; the wordmark is white. The symbol keeps its original colors. `logo-horizontal-midnight.png` and `logo-stacked-midnight.png` are ready on midnight blue.
+- The vertical `lockup.png` is the original crop, including its warm paper background and approved composition.
+- `media/exports/` contains the English wide cover (1920 × 1080), Open Graph image (1200 × 630), square social post (1080 × 1080), and vertical story (1080 × 1920).
+- `media/background-light-master.png`, `background-dark-master.png`, and `background-portrait-master.png` are backgrounds without text for new graphics. The heart and wordmark were not generated or redrawn for these backgrounds.
+- To regenerate the brand sizes and compositions: `powershell -ExecutionPolicy Bypass -File docs/brand/build-assets.ps1`.
 
-## Paleta
+## Palette
 
-Os valores são os mesmos tokens OKLCH de `static/css/app.css`.
+Values match the OKLCH tokens in `static/css/app.css`.
 
-| Nome | Token | Uso |
+| Name | Token | Use |
 | --- | --- | --- |
-| Coral PDF | `--pdf-accent` · `oklch(58.5% 0.215 25)` | Ferramentas de PDF, ações e lado esquerdo do símbolo |
-| Índigo imagem | `--img-accent` · `oklch(53.5% 0.21 266)` | Ferramentas de imagem e lado direito do símbolo |
-| Papel quente | `--paper` · `oklch(97.6% 0.005 80)` | Fundo principal |
-| Tinta azulada | `--ink` · `oklch(21% 0.032 265)` | Texto principal |
+| PDF coral | `--pdf-accent` · `oklch(58.5% 0.215 25)` | PDF tools, actions, and the left side of the symbol |
+| Image indigo | `--img-accent` · `oklch(53.5% 0.21 266)` | Image tools and the right side of the symbol |
+| Warm paper | `--paper` · `oklch(97.6% 0.005 80)` | Main background |
+| Blue ink | `--ink` · `oklch(21% 0.032 265)` | Main text |
 
-O coral e o índigo continuam separados nas áreas de produto que já os usam. O degradê fica reservado à assinatura, onde funciona como ponte entre PDF e imagem.
+Coral and indigo remain separate in product areas that already use them. Reserve the gradient for the signature, where it bridges PDF and image tools.
 
-## Tipografia
+## Typography and copy
 
-Manter a família já usada na interface: **Plus Jakarta Sans**, com `Segoe UI` e sans-serif do sistema como alternativas. A assinatura usa peso 800 e o nome em duas linhas, como no lockup.
+Keep the type family used by the interface: **Plus Jakarta Sans**, with `Segoe UI` and the system sans-serif as fallbacks. The signature uses weight 800 and a two-line name, matching the approved lockup.
 
-## Uso do símbolo
+Campaign graphics use plain English, one clear headline, and at most one short supporting line. Lead with the task or the product, then state a concrete benefit. Prefer words people understand at thumbnail size. Do not use pill-shaped proof points or button-like labels as decorative copy.
 
-- Usar os recortes originais, sem redesenhar, inclinar, distorcer ou recolorir o coração, o documento, a foto ou a curva.
-- Manter espaço livre ao redor equivalente a pelo menos um quarto da largura do símbolo.
-- Preferir 42 px ou mais para o símbolo completo em telas; 32 px é o mínimo prático para o coração e os formatos continuarem reconhecíveis.
-- O favicon SVG e as versões de 16/32 px usam uma silhueta vetorial derivada do contorno do coração original; os ícones de 48/64 px e os ícones móveis usam o símbolo completo.
-- Usar a assinatura vertical `lockup.png` em materiais gráficos e espaços de apresentação sobre fundo papel. No cabeçalho, usar o símbolo transparente ao lado do nome em HTML para legibilidade, tradução e zoom.
+## Symbol use
 
-## Tom visual
+- Use the original crops. Do not redraw, tilt, distort, or recolor the heart, document, photo, or connecting curve.
+- Leave clear space around the symbol equal to at least one quarter of its width.
+- Prefer 42 px or larger for the full symbol on screens; 32 px is the practical minimum for the heart and formats to remain recognizable.
+- The SVG favicon and 16/32 px versions use a vector silhouette derived from the original heart outline; 48/64 px and mobile icons use the full symbol.
+- Use the vertical `lockup.png` on warm paper for presentations. In the app header, use the transparent symbol beside the name in HTML for legibility, translation, and zoom.
 
-Claro, direto e acolhedor. Usar superfícies quentes, linhas discretas e cor de destaque com parcimônia. Nos exemplos de produto, mostrar um formato de entrada e outro de saída ligados por uma transformação, sem acrescentar ornamentos que compitam com os arquivos.
+## Visual tone
+
+Keep the graphics bright, direct, and welcoming. Use warm surfaces, quiet rules, and accent color sparingly. Prefer real interface screenshots and deliberate crops that center the relevant tool or result. When illustrating a conversion, show one believable input and its corresponding output. Keep the file count and relationship obvious, and avoid decorative arrows or invented objects.

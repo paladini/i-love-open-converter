@@ -16,9 +16,10 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "src/i_love_open_converter/capabilities.json"
 PYPROJECT_PATH = ROOT / "pyproject.toml"
-SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "custom"})
+SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "essentials", "custom"})
 PROFILE_SHARED_PACKS = {"images": ("image-to-pdf",), "pdf": ("image-to-pdf",)}
-STATIC_REFERENCE = re.compile(r"(?:/static/|path=)\s*['\"]/?([^'\"?\s]+)")
+# Literal /static/ URLs put the quote before the prefix. Jinja's path argument puts it after '='.
+STATIC_REFERENCE = re.compile(r"""(?:["']/static/|\bpath\s*=\s*["']/?)([^'"?#\s]+)""")
 
 
 class ProfileError(ValueError):
@@ -87,6 +88,17 @@ def _dependency_closure(selected: set[str], packs_by_id: dict[str, dict[str, Any
     return included
 
 
+def _profile_operations(manifest: dict[str, Any], profile: str) -> list[dict[str, Any]]:
+    operations = copy.deepcopy(manifest["operations"])
+    if profile == "essentials":
+        # The raster pack and document runtime can write photos without OpenCV.
+        photo = next(op for op in operations if op["id"] == "image.to_pdf")
+        photo["pack"] = "image-raster"
+        photo["modules"] = [module for module in photo["modules"] if module != "scan"]
+        photo["template"] = "index.html"
+    return operations
+
+
 def resolve_profile(
     manifest: dict[str, Any],
     profile: str,
@@ -95,7 +107,9 @@ def resolve_profile(
     architecture: str | None = None,
 ) -> dict[str, Any]:
     if profile not in SUPPORTED_PROFILES:
-        raise ProfileError(f"Unsupported profile {profile!r}; choose full, images, pdf, or custom.")
+        raise ProfileError(
+            f"Unsupported profile {profile!r}; choose full, images, pdf, essentials, or custom."
+        )
     packs = manifest["packs"]
     packs_by_id = {pack["id"]: pack for pack in packs}
     operation_pack_ids = {operation["pack"] for operation in manifest["operations"]}
@@ -114,8 +128,13 @@ def resolve_profile(
                 f"selected directly: {', '.join(dependency_only)}."
             )
         selected = set(custom_packs)
+        # Existing custom pdf-core installations include OCR-assisted forms.
+        if "pdf-core" in selected:
+            selected.add("pdf-forms")
     elif custom_packs:
         raise ProfileError("--packs is only valid with the custom profile.")
+    elif profile == "essentials":
+        selected = {"image-raster", "pdf-core"}
     elif profile == "full":
         selected = set(packs_by_id)
     else:
@@ -143,7 +162,7 @@ def resolve_profile(
 
     active_operations = {
         operation["id"]
-        for operation in manifest["operations"]
+        for operation in _profile_operations(manifest, profile)
         if operation["status"] == "implemented" and operation["pack"] in selected
     }
     python_groups = sorted(
@@ -182,6 +201,7 @@ def profile_manifest(manifest: dict[str, Any], selection: dict[str, Any]) -> dic
     }
     result = copy.deepcopy(manifest)
     result["profile"] = selection["profile"]
+    result["operations"] = _profile_operations(manifest, selection["profile"])
     result["selected_packs"] = selection["selected_packs"]
     for pack in result["packs"]:
         pack["included"] = pack["id"] in included
@@ -216,9 +236,10 @@ def prepare_build_context(
     if output_root.exists():
         raise ProfileError(f"Output directory already exists: {output_root}")
     output_root.parent.mkdir(parents=True, exist_ok=True)
+    built_manifest = profile_manifest(manifest, selection)
     active_ids = set(selection["operations"])
     active_operations = [
-        operation for operation in manifest["operations"] if operation["id"] in active_ids
+        operation for operation in built_manifest["operations"] if operation["id"] in active_ids
     ]
     templates = {"index.html"}
     static_assets = set(manifest["core_runtime"]["assets"])
@@ -250,7 +271,6 @@ def prepare_build_context(
             except OSError:
                 pass
 
-    built_manifest = profile_manifest(manifest, selection)
     (output_root / "capabilities.json").write_text(
         json.dumps(built_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

@@ -34,7 +34,7 @@ Object.assign(strings.en, {
   invalidPageSelection:"Choose a valid page selection.",
   pageRangeOutOfBounds:"The selection exceeds this {pages}-page PDF. Adjust the range or number of pages to skip.",
 });
-let lang = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
+let lang = window.ConverterLanguage.read();
 function t(key) { return strings[lang][key] || key; }
 function localize() {
   document.documentElement.lang = lang;
@@ -65,7 +65,7 @@ function localize() {
   if (downloadLink.href && !downloadLink.hidden) downloadLink.textContent = t("download");
 }
 language.value = lang;
-language.addEventListener("change", () => { lang = language.value; localStorage.setItem("i-love-open-converter-language", lang); localize(); });
+language.addEventListener("change", () => { lang = language.value; window.ConverterLanguage.save(lang); localize(); });
 localize();
 function updatePageSelectionControls() {
   if (!pageSelection) return;

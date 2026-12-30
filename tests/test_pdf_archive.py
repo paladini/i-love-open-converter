@@ -78,7 +78,7 @@ def test_archive_requires_conversion_preserved_text_and_independent_validation(
 
 
 def test_pdfa_is_unavailable_without_installed_dependencies(settings, monkeypatch, pdf_bytes):
-    monkeypatch.setattr("i_love_open_converter.main.pdfa_available", lambda: False)
+    monkeypatch.setattr("i_love_open_converter.http_runtime.pdfa_available", lambda: False)
     with TestClient(create_app(settings)) as client:
         assert client.get("/tools/pdf-pdfa").status_code == 503
         response = client.post(
@@ -93,7 +93,7 @@ def test_pdfa_is_unavailable_without_installed_dependencies(settings, monkeypatc
 def test_pdfa_validation_failure_marks_job_failed_and_removes_output(
     settings, monkeypatch, pdf_bytes
 ):
-    monkeypatch.setattr("i_love_open_converter.main.pdfa_available", lambda: True)
+    monkeypatch.setattr("i_love_open_converter.http_runtime.pdfa_available", lambda: True)
 
     def fail_conversion(source, destination):
         destination.write_bytes(b"invalid partial output")

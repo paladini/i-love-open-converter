@@ -1,20 +1,24 @@
-# I Love Open Converter
-
-**A private, self-hosted toolkit for everyday PDF and image tasks.**
-
-Upload a file, choose a tool, and download the result from a simple web
-interface. Processing and file storage stay on your own server.
+<h1 align="center">I Love Open Converter</h1>
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" alt="I Love Open Converter home page with the heart mark and PDF and image tool catalog" width="100%">
-</p>
-<p align="center">
-  <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression result: a synthetic landscape converted to JPG and reduced by 86 percent" width="49%">
-  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering options and the completed numbered.pdf result" width="49%">
+  <img
+    src="docs/brand/media/exports/campaign-open-graph-en.png"
+    alt="I Love Open Converter: free forever, open-source, self-hosted PDF and image tools."
+    width="100%">
 </p>
 
 <p align="center">
+  <strong>Looking for an iLovePDF alternative or an iLoveIMG alternative?
+  I Love Open Converter is a free, open-source web app you run on your own
+  server.</strong><br>
+  Convert, compress, edit, and organize PDFs and images with Docker.
+</p>
+
+<p align="center">
+  <a href="https://paladini.io/i-love-open-converter/">Product tour</a> ·
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="#quick-start-with-docker">Quick start</a> ·
+  <a href="docs/alternative-to-ilovepdf-and-iloveimg.md">Alternative guide</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/releases">Releases</a> ·
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter">Container image</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
@@ -29,39 +33,67 @@ interface. Processing and file storage stay on your own server.
   <a href="https://github.com/paladini/i-love-open-converter/pkgs/container/i-love-open-converter"><img alt="Container image on GHCR" src="https://img.shields.io/badge/container-GHCR-2496ED?logo=github"></a>
 </p>
 
-I Love Open Converter is a free, self-hosted toolkit for everyday PDF and image workflows. Choose a tool, upload a file, and download the result from your own server.
+<p align="center">
+  <img src="docs/screenshots/image-compress-result.jpg" alt="Image compression result: a synthetic landscape converted to JPG and reduced by 86 percent" width="49%">
+  <img src="docs/screenshots/pdf-page-numbers-result.jpg" alt="PDF page numbering options and the completed numbered.pdf result" width="49%">
+</p>
+
+## A free, self-hosted alternative to iLovePDF and iLoveIMG
+
+If you want common PDF and image tools without relying on a shared online
+converter, this project gives you one web app to run with Docker on a server
+you control. Files are processed by that server. The software is free under
+AGPL-3.0, and the project has no subscription or per-file fee; you provide,
+secure, and maintain the server, so hosting may still have a cost.
+
+This is a self-hosted app, not a public converter service. It has no built-in
+accounts, so keep it on a trusted network or put it behind an authenticated
+proxy. See the [alternative guide](docs/alternative-to-ilovepdf-and-iloveimg.md)
+for supported workflows and the setup trade-offs. This independent project is
+not affiliated with iLovePDF or iLoveIMG.
 
 ## Features
 
-The feature list below describes the `full` profile. Choose `images` for the
-complete image tool set, `pdf` for PDF and document workflows, or build
-`custom` from selected capability packs. The
-[deployment profile guide](docs/deployment-profiles.md) explains what each
-profile includes and how to use it with Compose.
+- **PDFs:** merge, split, compress, rotate, organize, edit, sign, OCR,
+  summarize, translate, compare, redact, and convert documents.
+- **Images:** convert, compress, resize, crop, edit, add watermarks, remove
+  backgrounds, blur faces or plates, and create PDFs from scanned pages.
+- **Documents and web pages:** convert Office files, turn HTML pages into PDFs
+  or images, and export PDFs to Markdown or spreadsheets.
+- **Guided workflows:** find tools with task shortcuts or search, then pass
+  supported results between tools in the same browser.
+- **Page numbers:** number all pages or a selected range, skip front matter,
+  and alternate placement for facing pages.
 
-All three canonical profiles are built and smoke-tested for `linux/amd64` and
-`linux/arm64`. The table shows their CI-measured compressed OCI payload in
+Supported formats depend on the selected tool. Processing stays on your
+server; the bundled PDF summarizer runs locally.
+
+<details>
+<summary>Docker profiles and image sizes</summary>
+
+Start with `essentials` for model-free conversion. Choose `full` for every tool, `images` for the complete image tool set, `pdf`
+for PDF and document workflows, or build `custom` from selected capability
+packs. The [deployment profile guide](docs/deployment-profiles.md) explains
+what each profile includes and how to use it with Compose.
+
+All four canonical profiles are built and smoke-tested for `linux/amd64` and
+`linux/arm64`. These CI-measured image sizes are compressed OCI payloads in
 decimal megabytes:
 
 | Profile | `linux/amd64` | `linux/arm64` |
 | --- | ---: | ---: |
-| **full** | 1,062 MB | 996 MB |
+| **essentials** | 108 MB | 107 MB |
+| **full** | 1,063 MB | 997 MB |
 | **images** | 407 MB | 375 MB |
-| **pdf** | 866 MB | 808 MB |
+| **pdf** | 867 MB | 809 MB |
+
+In this 1.9.0 candidate build, Essentials was about 89–90% smaller than Full.
 
 On these builds, `images` is about 62% smaller than `full`; `pdf` is about
 18–19% smaller. See the
 [profile matrix](docs/architecture/feature-profile-matrix.md) for exact byte
 counts and the measurement method.
-
-- **PDF:** compress and rotate batches, visually select, reorder, and organize up to 1,000 pages, extract selected pages into one PDF or a per-page ZIP (up to 1,000 pages), add content, edit selectable text, sign with a PKCS#12 certificate, merge, split by ranges, secure, OCR, summarize, translate, compare, redact, and convert PDFs.
-- **Image to PDF:** choose A4, Letter, or image dimensions, orientation, and standard or no margins. Image-sized pages have a 3 pt minimum dimension for Acrobat compatibility; the full image fits without cropping or changing its aspect ratio. A forced orientation may leave whitespace. A4, automatic orientation, and standard margins remain the defaults.
-- **Images:** convert, compress, resize, crop, scan pages into PDFs with automatic or manual crop and color cleanup, edit, watermark, remove backgrounds, blur faces or plates, and more.
-- **Documents and web:** convert Office files, render HTML pages, and export PDFs to Markdown or spreadsheets.
-- **Guided journeys:** start from task shortcuts, search the catalog, and continue with compatible tools. Supported results pass between tools in the same browser without another server-side copy.
-- **Page numbers:** number all pages or a selected range, skip front matter, and alternate placement for facing pages.
-
-Supported formats depend on the selected tool. Processing stays on your server; the bundled PDF summarizer runs locally.
+</details>
 
 <details>
 <summary>Supported formats and limits</summary>
@@ -91,17 +123,33 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
+**Start with Essentials** for everyday image conversion and compression, PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The 1.9.0 Essentials image omits photo export. [Build Essentials from this checkout](docs/deployment-profiles.md#build-essentials-locally) to combine photos into a PDF. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+
+Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
+
+### Windows without Git
+
+1. Start Docker Desktop in Linux containers mode. Download the [1.9.0 quick-start ZIP](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.0/i-love-open-converter-1.9.0-quick-start.zip). Extract the entire folder, including hidden files, to a private, writable location outside cloud sync. For other versions, check their [release page](https://github.com/paladini/i-love-open-converter/releases) for a quick-start ZIP or use the source archive if it includes the launchers.
+2. Double-click **Start.cmd**. Once the web app and worker are healthy, your browser opens automatically.
+3. Double-click **Stop.cmd** when done. Closing the browser leaves the services running. Stopping preserves `data` and `.env`.
+
+The shortcuts use Docker Desktop's `desktop-linux` context and force local access on `127.0.0.1`. Use a dedicated folder for this installation. To change a busy port, edit `APP_PORT` in `.env` and start again. The launcher preserves existing settings. To opt into all tools before the first start, use `Copy-Item .env.example .env`.
+
+### Terminal (Linux, macOS or WSL)
+
+From the extracted release folder, run `sh converter.sh`. It starts Docker Compose on loopback and opens your browser when ready. Run `sh converter.sh stop` to stop both services while keeping files. Use a local Docker socket and your regular user. Existing `.env` settings are preserved. For a headless machine set `ILOC_NO_BROWSER=1`.
+
 Requirements: Docker Engine and Docker Compose v2.
 
 ```sh
-git clone https://github.com/paladini/i-love-open-converter.git
-cd i-love-open-converter
-cp .env.example .env
-mkdir -p data
-docker compose up -d
+git clone https://github.com/paladini/i-love-open-converter.git &&
+cd i-love-open-converter &&
+cp .env.essentials .env &&
+mkdir -p data &&
+docker compose up -d --wait
 ```
 
-Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`. On Windows PowerShell, use `Copy-Item .env.example .env` and `New-Item -ItemType Directory -Force data`.
+Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`.
 
 For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy process running directly on the Docker host can use `http://127.0.0.1:8080` as its upstream. A proxy container attached to the same Compose network can use `http://web:8080` (see [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/)); this route does not depend on the published host port. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
 
@@ -119,11 +167,14 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 <details>
 <summary>Configuration defaults</summary>
 
+Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATIONS=image.resize,pdf.merge` to offer only those two tools.
+
 | Setting | Default |
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.7.0` |
+| `IMAGE_TAG` | `1.9.0` |
+| `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |
@@ -132,7 +183,8 @@ Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compos
 | `PUID` | `1000` |
 | `PGID` | `1000` |
 
-Copy [`.env.example`](.env.example) to `.env` before changing settings.
+These are the Compose fallback values from [`.env.example`](.env.example).
+The quick start uses [`.env.essentials`](.env.essentials) instead. Edit your existing `.env` in place.
 `IMAGE_TAG` selects the same image for the web service and worker; the other
 settings configure runtime limits and behavior. See the
 [deployment profile guide](docs/deployment-profiles.md) to select or build a

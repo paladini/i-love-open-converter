@@ -91,7 +91,9 @@ def test_public_html_snapshot_enforces_resource_limit(monkeypatch):
 def test_public_html_snapshot_enforces_aggregate_byte_limit(monkeypatch):
     monkeypatch.setattr(url_snapshot, "MAX_URL_TOTAL_BYTES", 20)
     responses = {
-        "https://public.example/page": _Response(b"<img src='/one.png'>", "text/html", "https://public.example/page"),
+        "https://public.example/page": _Response(
+            b"<img src='/one.png'>", "text/html", "https://public.example/page"
+        ),
         "https://public.example/one.png": _Response(
             b"12345678901", "image/png", "https://public.example/one.png"
         ),
@@ -139,7 +141,9 @@ def test_public_html_snapshot_inlines_static_css_and_images_and_removes_scripts(
             "text/css",
             "https://public.example/site.css",
         ),
-        "https://public.example/cover.png": _Response(b"cover", "image/png", "https://public.example/cover.png"),
+        "https://public.example/cover.png": _Response(
+            b"cover", "image/png", "https://public.example/cover.png"
+        ),
         "https://public.example/background.png": _Response(
             b"background", "image/png", "https://public.example/background.png"
         ),
@@ -159,7 +163,7 @@ def test_public_html_snapshot_inlines_static_css_and_images_and_removes_scripts(
     assert css_match is not None
     css = base64.b64decode(css_match.group(1))
     assert b"data:image/png;base64," in css
-    assert b'data:image/png;base64,' in result
+    assert b"data:image/png;base64," in result
     assert requested == [
         "https://public.example/page",
         "https://public.example/site.css",
@@ -217,7 +221,5 @@ def test_redirects_are_revalidated_before_connecting_to_the_next_host(monkeypatc
     monkeypatch.setattr(url_snapshot, "_validate_and_resolve", validate)
     monkeypatch.setattr(url_snapshot, "_PinnedHTTPSConnection", RedirectConnection)
     with pytest.raises(UrlSnapshotError):
-        url_snapshot._get(
-            "https://public.example/start", url_snapshot.time.monotonic() + 10, 1000
-        )
+        url_snapshot._get("https://public.example/start", url_snapshot.time.monotonic() + 10, 1000)
     assert connected == [("public.example", "93.184.216.34", 443)]

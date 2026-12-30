@@ -1,42 +1,10 @@
 const capabilityData = (() => {
   const rawEnabled = document.body?.dataset.enabledOperations;
   if (rawEnabled === undefined) return null;
-  let routes = [];
-  try {
-    routes = JSON.parse(document.body.dataset.capabilityRoutes || "[]");
-  } catch {
-    routes = [];
-  }
-  return {
-    enabled: new Set(rawEnabled.split(",").filter(Boolean)),
-    routes,
-  };
+  return { enabled: new Set(rawEnabled.split(",").filter(Boolean)) };
 })();
 
 if (capabilityData) {
-  document.querySelectorAll("[data-tool]").forEach((card) => {
-    if (!capabilityData.enabled.has(card.dataset.tool)) card.remove();
-  });
-
-  const routePattern = (path) => {
-    const escaped = path.split(/(\{[^/]+\})/g).map((part) => {
-      if (part.startsWith("{") && part.endsWith("}")) return "[^/]+";
-      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    });
-    return new RegExp(`^${escaped.join("")}$`);
-  };
-  const routes = capabilityData.routes.map((route) => ({
-    operations: route.operations,
-    pattern: routePattern(route.path),
-  }));
-  document.querySelectorAll('a[href^="/tools/"]').forEach((card) => {
-    const path = new URL(card.href, window.location.origin).pathname;
-    const route = routes.find((entry) => entry.pattern.test(path));
-    if (route && !route.operations.some((operation) => capabilityData.enabled.has(operation))) {
-      card.remove();
-    }
-  });
-
   document.querySelectorAll(".tool-group").forEach((group) => {
     if (!group.querySelector(".tool-card")) group.hidden = true;
   });
@@ -119,6 +87,7 @@ const messages = {
     compareLabel: "Comparar antes e depois", compareBeforeTag: "Antes", compareAfterTag: "Depois",
     compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "O arquivo excede o limite configurado.", requestTooLarge: "O envio excede o limite total.",
+    insufficientStorage: "Espaço insuficiente no servidor. Libere espaço e tente novamente.",
     processingFailed: "Não foi possível processar este arquivo.", genericError: "Algo deu errado. Tente novamente.",
     tooManyFiles: "A quantidade de arquivos excede o limite.", invalidOptions: "As opções selecionadas não são válidas.",
     conversionFailed: "A conversão falhou. Verifique o arquivo e tente novamente.",
@@ -203,6 +172,7 @@ const messages = {
     compareLabel: "Compare before and after", compareBeforeTag: "Before", compareAfterTag: "After",
     compareCaption: "{bw} × {bh} px · {bs} → {aw} × {ah} px · {as}",
     fileTooLarge: "The file is over the configured size limit.", requestTooLarge: "The upload is over the total size limit.",
+    insufficientStorage: "The server is low on storage. Free some space and try again.",
     processingFailed: "This file could not be processed.", genericError: "Something went wrong. Try again.",
     tooManyFiles: "The number of files is over the limit.", invalidOptions: "The selected options are not valid.",
     conversionFailed: "Conversion failed. Check the file and try again.",
@@ -312,7 +282,7 @@ const pdfPasswordByFile = new WeakMap();
 const languageSelect = document.querySelector("#language");
 let currentFiles = [];
 let currentOperation = "image.convert";
-let currentLanguage = localStorage.getItem("i-love-open-converter-language") === "pt-BR" ? "pt-BR" : "en";
+let currentLanguage = window.ConverterLanguage.read();
 let pollTimer = null;
 let currentStatusKey = null;
 let currentErrorKey = null;
@@ -339,7 +309,7 @@ function applyLanguage(language) {
   currentLanguage = language === "en" ? "en" : "pt-BR";
   document.documentElement.lang = currentLanguage;
   languageSelect.value = currentLanguage;
-  localStorage.setItem("i-love-open-converter-language", currentLanguage);
+  window.ConverterLanguage.save(currentLanguage);
   document.querySelectorAll("[data-pt][data-en]").forEach((element) => {
     element.textContent = currentLanguage === "en" ? element.dataset.en : element.dataset.pt;
   });
@@ -450,7 +420,10 @@ function showToolChooser() {
 }
 
 function selectTool(operation, userInitiated = false) {
-  if (!operationTitles[operation]) operation = "image.convert";
+  if (!operationTitles[operation] || (capabilityData && !capabilityData.enabled.has(operation))) {
+    showToolChooser();
+    return;
+  }
   if (converterPanel) converterPanel.hidden = false;
   if (currentOperation !== operation) {
     selectedName.querySelectorAll("[data-pdf-password-index]").forEach((input) => {
@@ -475,7 +448,7 @@ function selectTool(operation, userInitiated = false) {
   else destroyImageCropper();
   syncOutputFormats(operation);
   syncWatermarkControls();
-  if (operation === "image.meme") outputFormat.value = "JPEG";
+  if (operation === "image.convert" || operation === "image.meme") outputFormat.value = "JPEG";
   if (operation === "image.upscale") outputFormat.value = "PNG";
   if (operation === "image.remove_background") outputFormat.value = "PNG";
   if (operation === "image.blur_faces") outputFormat.value = "PNG";
@@ -484,7 +457,7 @@ function selectTool(operation, userInitiated = false) {
   if (operation === "image.from_heic") outputFormat.value = "JPEG";
   if (operation === "image.from_raw") outputFormat.value = "JPEG";
   if (["image.blur_plates", "image.blur_regions"].includes(operation)) outputFormat.value = "PNG";
-  document.querySelector('#extract-images-link').hidden = operation !== 'pdf.to_image';
+  document.querySelector('#extract-images-link').hidden = operation !== 'pdf.to_image' || !capabilityData?.enabled.has('pdf.extract_images');
   document.querySelectorAll("[data-tool]").forEach((tool) => {
     const selected = tool.dataset.tool === operation;
     tool.classList.toggle("active", selected);
@@ -1198,6 +1171,7 @@ function apiErrorKey(code) {
     return "splitPageLimitExceeded";
   }
   const codes = {
+    insufficient_storage: "insufficientStorage",
     invalid_file: "invalidFile", unsupported_format: "unsupportedFormat", file_too_large: "fileTooLarge",
     request_too_large: "requestTooLarge", processing_failed: "processingFailed", invalid_options: "invalidOptions",
     too_many_files: "tooManyFiles",
@@ -1486,6 +1460,14 @@ function renderResult(payload) {
   renderResultSummary(payload);
   void renderCompare(payload);
   downloadButton.href = payload.download_url;
+  void import("./result-retention.js").then(({ showRetention }) => {
+    if (downloadButton.getAttribute("href") === payload.download_url) {
+      showRetention(jobResult, downloadButton, payload, () => {
+        currentResultPayload = null;
+        compare.hidden = true;
+      });
+    }
+  });
   if (window.ToolChaining) {
     window.ToolChaining.renderNextTools({
       container: nextToolsBar,

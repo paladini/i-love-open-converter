@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-labelledby="title description">
+  <title id="title">Convert. Compress. Done.</title>
+  <desc id="description">A simple campaign for everyday PDF and image tasks, using the real compression result screen.</desc>
+  <defs>
+    <filter id="panel-shadow" x="-12%" y="-12%" width="124%" height="132%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#17152b" flood-opacity=".16"/></filter>
+    <clipPath id="screen"><rect x="46" y="555" width="988" height="430" rx="24"/></clipPath>
+  </defs>
+  <rect width="100%" height="100%" fill="#f7f8fc"/>
+  <circle cx="1050" cy="35" r="165" fill="#3e63e9" opacity=".08"/>
+  <image href="../../../../../src/i_love_open_converter/static/brand/exports/logo-horizontal-light.png" x="35" y="21" width="320" height="107" preserveAspectRatio="xMinYMid meet"/>
+  <text x="55" y="302" fill="#101c3b" font-family="Segoe UI, Arial, sans-serif" font-size="70" font-weight="750" letter-spacing="-2.8">Convert. Compress.</text>
+  <text x="55" y="389" fill="#3e63e9" font-family="Segoe UI, Arial, sans-serif" font-size="75" font-weight="750" letter-spacing="-2.8">Done.</text>
+  <text x="59" y="458" fill="#101c3b" opacity=".86" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="500">Free tools for PDFs and images.</text>
+  <g filter="url(#panel-shadow)"><rect x="38" y="547" width="1004" height="446" rx="32" fill="#fff"/></g>
+  <g clip-path="url(#screen)"><image href="../../../../screenshots/image-compress-result.jpg" x="-529.48717948718" y="80.8974358974358" width="1587.69230769231" height="1212.82051282051" preserveAspectRatio="none"/></g>
+  <rect x="46.5" y="555.5" width="987" height="429" rx="24" fill="none" stroke="#d8dce5"/>
+  
+</svg>
