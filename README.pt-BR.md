@@ -128,13 +128,13 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 ## Início rápido com Docker
 
-**Comece pelo Essentials** para converter e comprimir imagens, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O Essentials 1.9.0 não exporta fotos para PDF. Para usar essa função, [compile o Essentials a partir deste código](docs/deployment-profiles.pt-BR.md). O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR, modelos de resumo e tradução e permitem acessar URLs enviadas por você. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
+**Comece pelo Essentials** para converter e comprimir imagens, reunir fotos em PDF, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR, modelos de resumo e tradução e permitem acessar URLs enviadas por você. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
 
 Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar a imagem ou, em cópias com `local-essentials`, baixar dependências e compilar localmente. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
 
 ### Windows sem Git
 
-1. Inicie o Docker Desktop no modo de contêineres Linux. Baixe o [ZIP de início rápido da versão 1.9.0](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.0/i-love-open-converter-1.9.0-quick-start.zip). Extraia a pasta completa, inclusive os arquivos ocultos, em um local privado com permissão de escrita e sem sincronização na nuvem. Para outras versões, consulte a [página de versões](https://github.com/paladini/i-love-open-converter/releases) e procure o ZIP de início rápido ou use o código-fonte se ele incluir os atalhos.
+1. Inicie o Docker Desktop no modo de contêineres Linux. Baixe o [ZIP de início rápido da versão 1.9.1](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.1/i-love-open-converter-1.9.1-quick-start.zip). Extraia a pasta completa, inclusive os arquivos ocultos, em um local privado com permissão de escrita e sem sincronização na nuvem. Para outras versões, consulte a [página de versões](https://github.com/paladini/i-love-open-converter/releases) e procure o ZIP de início rápido ou use o código-fonte se ele incluir os atalhos.
 2. Clique duas vezes em **Start.cmd**. O navegador abre quando o aplicativo e o worker estiverem prontos.
 3. Ao terminar, clique duas vezes em **Stop.cmd**. Fechar o navegador mantém os serviços ativos. A parada preserva `data` e `.env`.
 
@@ -178,7 +178,7 @@ Deixe `ALLOWED_OPERATIONS` em branco para permitir todas as ferramentas instalad
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.9.0` |
+| `IMAGE_TAG` | `1.9.1` |
 | `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |

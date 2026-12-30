@@ -123,13 +123,13 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
-**Start with Essentials** for everyday image conversion and compression, PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The 1.9.0 Essentials image omits photo export. [Build Essentials from this checkout](docs/deployment-profiles.md#build-essentials-locally) to combine photos into a PDF. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
 
 Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
 
 ### Windows without Git
 
-1. Start Docker Desktop in Linux containers mode. Download the [1.9.0 quick-start ZIP](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.0/i-love-open-converter-1.9.0-quick-start.zip). Extract the entire folder, including hidden files, to a private, writable location outside cloud sync. For other versions, check their [release page](https://github.com/paladini/i-love-open-converter/releases) for a quick-start ZIP or use the source archive if it includes the launchers.
+1. Start Docker Desktop in Linux containers mode. Download the [1.9.1 quick-start ZIP](https://github.com/paladini/i-love-open-converter/releases/download/v1.9.1/i-love-open-converter-1.9.1-quick-start.zip). Extract the entire folder, including hidden files, to a private, writable location outside cloud sync. For other versions, check their [release page](https://github.com/paladini/i-love-open-converter/releases) for a quick-start ZIP or use the source archive if it includes the launchers.
 2. Double-click **Start.cmd**. Once the web app and worker are healthy, your browser opens automatically.
 3. Double-click **Stop.cmd** when done. Closing the browser leaves the services running. Stopping preserves `data` and `.env`.
 
@@ -173,7 +173,7 @@ Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATION
 | --- | --- |
 | `APP_BIND_ADDRESS` | `127.0.0.1` |
 | `APP_PORT` | `8080` |
-| `IMAGE_TAG` | `1.9.0` |
+| `IMAGE_TAG` | `1.9.1` |
 | `ALLOWED_OPERATIONS` | |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
