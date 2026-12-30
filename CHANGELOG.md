@@ -4,13 +4,20 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-30
+
 ### Added
 
-- Make manual region blur available in Essentials without automatic classifiers. (#191, @paladini)
+- Make manual region blur available in Essentials without automatic classifiers. (#191, #199, @paladini)
 - Add an opt-in model-free build guard for reviewed packs and known trained asset checks. (#194, @paladini)
 - Build and verify quick-start release packages against their tagged source on AMD64 and ARM64. (#183, @paladini)
 - Add an experimental Windows image converter and installer for developer evaluation. It is not a released distribution. (#144, #179, @paladini)
 - Assemble photos into an ordered PDF in Essentials without scanner dependencies. Preserve EXIF orientation on export. (#169, #181, @paladini)
+
+### Changed
+
+- Update pypdf to 7.4.2, including upstream fixes for memory limits and PDF stream handling. (#196, @dependabot)
+- Update Uvicorn, XlsxWriter, Playwright and Ruff. (#125, #126, #127, #129, @dependabot)
 
 ### Fixed
 
@@ -18,6 +25,7 @@ This changelog records user-facing changes included in each release.
 - Release invalid HTML render file handles before temporary cleanup on Windows and exercise the renderer limits. (#180, @paladini)
 - Exclude nested Python bytecode and caches from local container build contexts. (#182, @paladini)
 - Fix uploads on custom image-raster installations without PDF dependencies. (#177, @paladini)
+- Verify quick-start checksums with Windows or Unix line endings. (#185, @paladini)
 
 ## [1.9.0] - 2026-12-25
 

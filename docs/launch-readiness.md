@@ -12,16 +12,17 @@ Use the [iLovePDF catalog](https://www.ilovepdf.com/) and
 [iLoveIMG catalog](https://www.iloveimg.com/) as task references. Compare
 outputs on synthetic inputs. Avoid promises of parity or affiliation.
 
-| Task | Essentials 1.9.0 release | Acceptance or gap |
+| Task | Essentials 1.9.1 candidate | Acceptance or gap |
 | --- | --- | --- |
 | Merge, split, reorder or compress PDFs | Included | Check page count, fidelity, selectable text and size |
 | Compress, crop, resize and convert photos | Included | Check orientation, transparency, dimensions and batch filenames |
-| Convert photos to PDF | Omitted | Basic ordered photo export is on `main` after [#181](https://github.com/paladini/i-love-open-converter/pull/181), pending a release. Scanner workflows remain excluded. |
+| Convert photos to PDF | Included in candidate | Verify ordered export in the released image. Scanner workflows remain excluded. |
+| Blur selected image regions | Included in candidate | Verify selection, result and download without automatic classifiers. |
 | Office conversion, OCR, summaries and translation | Omitted | PDF and full include trained models |
 | Background removal and automatic face blur | Omitted | Images and full include trained models or classifiers |
 | Convert a public web address | Omitted | URL capture on supported builds makes outbound requests |
 
-Essentials is published from [1.9.0](https://github.com/paladini/i-love-open-converter/releases/tag/v1.9.0) in GHCR and Docker Hub for AMD64 and ARM64. The quick-start ZIP and its checksum are attached to that release. Basic photo export is available when building the newer `main` checkout until it is released. Read the [profile guide](deployment-profiles.md), keep version tags pinned and drain queues before switching profiles. Never silently install a model-enabled fallback. Only Essentials omits trained models among the standard profiles.
+Essentials is published from [1.9.0](https://github.com/paladini/i-love-open-converter/releases/tag/v1.9.0) in GHCR and Docker Hub for AMD64 and ARM64. The quick-start ZIP and its checksum are attached to that release. The 1.9.1 candidate adds basic photo export. Verify its images and quick-start ZIP before the announcement. Read the [profile guide](deployment-profiles.md), keep version tags pinned and drain queues before switching profiles. Never silently install a model-enabled fallback. Only Essentials omits trained models among the standard profiles.
 
 ## Delivery sequence
 
