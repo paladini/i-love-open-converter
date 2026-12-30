@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import unicodedata
+from dataclasses import replace
 from io import BytesIO
 from itertools import product
 from pathlib import Path
@@ -396,8 +397,8 @@ READMES = {
     "README.pt-BR.md": "Formatos e limites",
 }
 DOCUMENTATION_FORMAT_DIGESTS = {
-    "README.md": "9b4a6c57f508b698e90df1649977652bcf8fa69f049bc146054c8507023a6785",
-    "README.pt-BR.md": "6222c38a20303ec14b5ae122ef87d1579d608abc885d512b9b41229122898988",
+    "README.md": "9b42735b2b0e3b7ec848100568ae8ba293d78d6588c5f9b754242d4d6c44039d",
+    "README.pt-BR.md": "d350c7b195e8f49df8b67cb55d9532c2f7ab6f407b3b146b35bb9045c20a22c6",
 }
 
 PDF_TOOL_ROUTES = {
@@ -1279,7 +1280,9 @@ def test_html_image_input_format_matrix_runs_through_job_and_download(
         url = None
         files = {"files": (f"matrix{source_mode}", b"<h1>Local HTML</h1>", "text/html")}
 
-    with TestClient(create_app(settings)) as client:
+    with TestClient(
+        create_app(replace(settings, allow_url_capture=source_mode == "public URL"))
+    ) as client:
         submitted = client.post("/api/jobs", data=data, files=files)
         assert submitted.status_code == 202, submitted.text
         assert process_one_job(settings)
@@ -1334,7 +1337,9 @@ def test_html_pdf_input_matrix_runs_through_job_and_download(settings, monkeypat
         url = None
         files = {"files": (f"matrix{source_mode}", b"<h1>Local HTML</h1>", "text/html")}
 
-    with TestClient(create_app(settings)) as client:
+    with TestClient(
+        create_app(replace(settings, allow_url_capture=source_mode == "public URL"))
+    ) as client:
         submitted = client.post("/api/jobs", data=data, files=files)
         assert submitted.status_code == 202, submitted.text
         assert process_one_job(settings)
