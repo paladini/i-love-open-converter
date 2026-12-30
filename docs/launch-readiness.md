@@ -17,6 +17,7 @@ outputs on synthetic inputs. Avoid promises of parity or affiliation.
 | Merge, split, reorder or compress PDFs | Included | Check page count, fidelity, selectable text and size |
 | Compress, crop, resize and convert photos | Included | Check orientation, transparency, dimensions and batch filenames |
 | Convert photos to PDF | Included in candidate | Verify ordered export in the released image. Scanner workflows remain excluded. |
+| Blur selected image regions | Included in candidate | Verify selection, result and download without automatic classifiers. |
 | Office conversion, OCR, summaries and translation | Omitted | PDF and full include trained models |
 | Background removal and automatic face blur | Omitted | Images and full include trained models or classifiers |
 | Convert a public web address | Omitted | URL capture on supported builds makes outbound requests |

@@ -40,8 +40,8 @@ Defina `IMAGE_TAG=local-essentials` no arquivo `.env`, execute
 `docker compose up -d --pull never` e acesse http://127.0.0.1:8080.
 Mantenha o acesso local padrão. Para trocar uma instalação existente, siga
 as instruções de migração abaixo. Este perfil não instala um firewall no
-serviço web. A compilação local inclui **JPG para PDF**, recurso ausente
-no Essentials 1.9.0. Adicione fotos JPG ou PNG, organize as páginas, escolha
+serviço web. A compilação local e o Essentials 1.9.1 incluem **JPG para PDF**.
+O Essentials 1.9.0 não inclui esse recurso. Adicione fotos JPG ou PNG, organize as páginas, escolha
 o tamanho e as margens e baixe um único PDF. Para habilitar apenas essa
 ferramenta, defina `ALLOWED_OPERATIONS=image.to_pdf` nos dois serviços.
 O Essentials exclui o digitalizador, captura de HTML

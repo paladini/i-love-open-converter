@@ -123,7 +123,7 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
-**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, manual region blur, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
 
 Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
 
