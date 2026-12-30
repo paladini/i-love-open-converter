@@ -33,7 +33,7 @@ The core web, API, queue, and worker runtime is common to all profiles.
 
 `document-runtime` is a shared, dependency-only pack. The custom resolver
 rejects it as a direct selection, but includes it whenever a selected operation
-pack requires it. A custom image's enabled operation set comes from its selected packs, with compatibility exceptions for `image-privacy` and `pdf-core`. Selecting `image-privacy` also selects `image-manual-privacy` to retain manual blur for existing configurations. For example, selecting `pdf-office-export` closes
+pack requires it. A custom image's enabled operation set comes from its selected packs, with a compatibility exception for `pdf-core`. The removed `image-privacy` selection must be replaced with `image-manual-privacy` when rebuilding. For example, selecting `pdf-office-export` closes
 over `document-runtime`, `pdf-core`, and `pdf-ocr`, while enabling only
 `pdf.to_word`, `pdf.to_powerpoint`, and `pdf.to_excel`.
 
@@ -44,7 +44,6 @@ a second capability contract.
 | Pack ID | Product | Operation boundary | Manifest dependencies | Main runtime contents |
 | --- | --- | --- | --- | --- |
 | `image-raster` | images | Raster convert, JPG convert, resize, compress, rotate, meme, upscale, crop, watermark, and editor. | — | Pillow; operation templates and assets resolved from the manifest. |
-| `image-privacy` | images | Automatic face and plate blur. | `document-runtime` | OpenCV headless and its detection data. |
 | `image-manual-privacy` | images | Manually selected region blur. | `image-raster` | Pillow and the shared region editor, with no classifier. |
 | `image-background` | images | Background removal. | `image-raster` | `rembg[cpu]`, ONNX Runtime, and `u2netp.onnx`. |
 | `image-heif` | images | HEIC/HEIF/HIF conversion. | `image-raster` | Custom libheif build, libde265, libjpeg-turbo, `heif-info`, and `heif-dec`. |
@@ -75,7 +74,6 @@ does not directly enable operations.
 | Pack | Operation IDs |
 | --- | --- |
 | `image-raster` | `image.convert`, `image.from_jpg`, `image.resize`, `image.compress`, `image.rotate`, `image.meme`, `image.upscale`, `image.editor`, `image.crop`, `image.watermark` |
-| `image-privacy` | `image.blur_faces`, `image.blur_plates` |
 | `image-manual-privacy` | `image.blur_regions` |
 | `image-background` | `image.remove_background` |
 | `image-heif` | `image.from_heic` |

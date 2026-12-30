@@ -49,8 +49,6 @@ if TYPE_CHECKING:
     from .image_ops import (
         InvalidImageError,
         InvalidImageOptionsError,
-        NoFacesDetectedError,
-        NoPlatesDetectedError,
         UnsupportedImageError,
     )
     from .ocr_ops import NoOcrTextError, OcrProcessingError
@@ -404,24 +402,6 @@ def process_one_job(
             job_id,
             "office_failed",
             "Não foi possível converter o documento Office.",
-            settings.job_retention_hours,
-        )
-        shutil.rmtree(job_dir / "output", ignore_errors=True)
-    except NoFacesDetectedError:
-        mark_failed(
-            settings.database_path,
-            job_id,
-            "no_faces_detected",
-            "Nenhum rosto foi detectado. Revise a imagem e tente novamente.",
-            settings.job_retention_hours,
-        )
-        shutil.rmtree(job_dir / "output", ignore_errors=True)
-    except NoPlatesDetectedError:
-        mark_failed(
-            settings.database_path,
-            job_id,
-            "no_plates_detected",
-            "Nenhuma placa foi detectada. Confira a imagem ou selecione as regiões manualmente.",
             settings.job_retention_hours,
         )
         shutil.rmtree(job_dir / "output", ignore_errors=True)

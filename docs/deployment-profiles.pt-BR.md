@@ -196,7 +196,6 @@ html-render
 image-background
 image-heif
 image-manual-privacy
-image-privacy
 image-psd
 image-raster
 image-raw
@@ -215,10 +214,19 @@ pdf-text-edit
 pdf-translation
 ```
 
-Selecione `image-manual-privacy` para desfocar regiões manualmente com Pillow,
-sem detecção automática de rostos ou placas. Para manter a compatibilidade,
-selecionar o pacote `image-privacy` também seleciona o pacote manual. Instalações
-existentes precisam de uma nova compilação para receber essa separação.
+Selecione `image-manual-privacy` para desfocar regiões manualmente com Pillow.
+A detecção automática de rostos e placas e o pacote `image-privacy` foram
+removidos. Substitua `image-privacy` por `image-manual-privacy` na configuração
+da imagem customizada antes de recompilar. Antes de atualizar, remova
+`image.blur_faces` e `image.blur_plates` de `ALLOWED_OPERATIONS` no `.env`,
+se estiverem presentes, e acrescente `image.blur_regions` se desejar o desfoque
+manual. A inicialização rejeita IDs removidos para preservar a política definida.
+Se nenhum ID restar, indique explicitamente as ferramentas desejadas, por
+exemplo `ALLOWED_OPERATIONS=image.blur_regions`. Um valor vazio habilita todas
+as ferramentas instaladas no perfil escolhido. Conclua os trabalhos pendentes e
+faça backup dos arquivos antes de atualizar, pois trabalhos antigos de detecção
+automática não poderão ser processados. Imagens versionadas anteriores continuam
+disponíveis. Confira as regiões selecionadas antes de compartilhar.
 
 O `document-runtime` é selecionado automaticamente quando um pacote escolhido
 precisa dele; esse pacote não pode ser selecionado diretamente. O resolvedor

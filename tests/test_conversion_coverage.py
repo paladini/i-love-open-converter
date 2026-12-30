@@ -73,8 +73,6 @@ OPERATION_CASES = {
         "api",
         "test_background_removal_creates_transparent_png_and_rejects_other_formats",
     ),
-    "image.blur_faces": ("coverage", "test_privacy_blur_success_runs_through_job_and_download"),
-    "image.blur_plates": ("coverage", "test_privacy_blur_success_runs_through_job_and_download"),
     "image.blur_regions": ("api", "test_blur_tools_are_listed_and_manual_regions_process"),
     "image.editor": ("editor", "test_editor_returns_selected_output_format"),
     "image.crop": ("image_crop", "test_crop_batch_returns_ordered_images_in_a_zip"),
@@ -1165,42 +1163,6 @@ def test_raw_extension_matrix_runs_through_job_and_download(settings, monkeypatc
     with Image.open(BytesIO(download.content)) as result:
         assert result.format == "JPEG"
         assert result.size == (18, 14)
-
-
-@pytest.mark.parametrize(
-    ("operation", "detector_name"),
-    [
-        ("image.blur_faces", "_detect_face_regions"),
-        ("image.blur_plates", "_detect_plate_regions"),
-    ],
-)
-def test_privacy_blur_success_runs_through_job_and_download(
-    settings, monkeypatch, operation, detector_name
-):
-    from i_love_open_converter import image_ops
-
-    monkeypatch.setattr(image_ops, detector_name, lambda _image: [(30, 20, 50, 40)])
-    source = BytesIO()
-    image = Image.new("RGB", (100, 80), "white")
-    image.paste((0, 0, 0), (30, 20, 50, 40))
-    image.save(source, format="JPEG")
-    with TestClient(create_app(settings)) as client:
-        submitted = client.post(
-            "/api/jobs",
-            data={"operation": operation, "options": '{"format":"PNG"}'},
-            files={"files": ("privacy.jpg", source.getvalue(), "image/jpeg")},
-        )
-        assert submitted.status_code == 202, submitted.text
-        assert process_one_job(settings)
-        status = client.get(submitted.json()["status_url"]).json()
-        assert status["state"] == "succeeded"
-        download = client.get(status["download_url"])
-
-    assert download.status_code == 200
-    assert download.headers["content-type"] == "image/png"
-    with Image.open(BytesIO(download.content)) as result:
-        assert result.format == "PNG"
-        assert result.size == (100, 80)
 
 
 @pytest.mark.parametrize("output_format", ["PNG", "JPEG", "WEBP"])

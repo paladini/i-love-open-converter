@@ -357,8 +357,6 @@ async def validate_upload_options(
         "image.meme",
         "image.upscale",
         "image.remove_background",
-        "image.blur_faces",
-        "image.blur_plates",
         "image.blur_regions",
         "image.editor",
         "image.from_jpg",
@@ -374,7 +372,7 @@ async def validate_upload_options(
             status_code=422,
             detail={"error": {"code": "invalid_options", "message": "Selecione uma imagem."}},
         )
-    if operation in {"image.blur_plates", "image.blur_regions"} and len(files) != 1:
+    if operation == "image.blur_regions" and len(files) != 1:
         raise HTTPException(
             status_code=422,
             detail={"error": {"code": "invalid_options", "message": "Selecione uma imagem."}},
@@ -417,7 +415,6 @@ async def validate_upload_options(
                 "image.meme",
                 "image.upscale",
                 "image.remove_background",
-                "image.blur_faces",
             }
         )
         and len(files) != 1
@@ -1100,11 +1097,6 @@ async def validate_upload_options(
                 status_code=422,
                 detail={"error": {"code": "invalid_options", "message": "Recorte inválido."}},
             ) from exc
-    if operation == "image.blur_plates" and set(parsed_options) - {"format"}:
-        raise HTTPException(
-            status_code=422,
-            detail={"error": {"code": "invalid_options", "message": "Opções inválidas."}},
-        )
     if operation == "image.blur_regions":
         if set(parsed_options) - {"format", "regions"} or "regions" not in parsed_options:
             raise HTTPException(

@@ -9,6 +9,7 @@ from pathlib import Path
 from types import MappingProxyType
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from i_love_open_converter.capabilities import (
@@ -38,7 +39,7 @@ def _manifest_for(*enabled_operation_ids: str):
 def test_default_manifest_describes_all_operations_and_runtime_requirements():
     manifest = DEFAULT_CAPABILITY_MANIFEST
 
-    assert len(manifest.implemented_operation_ids) == 53
+    assert len(manifest.implemented_operation_ids) == 51
     assert set(manifest.operations) == manifest.implemented_operation_ids
     assert {operation.pack for operation in manifest.operations.values()} <= set(manifest.packs)
     assert manifest.included_pack_ids == frozenset(manifest.packs)
@@ -235,3 +236,38 @@ assert not any(name.split(".", 1)[0] in blocked for name in sys.modules)
     )
 
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("operation", ["image.blur_faces", "image.blur_plates"])
+def test_retired_classifier_operations_reject_new_and_queued_jobs(settings, jpeg_bytes, operation):
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/jobs",
+            data={"operation": operation},
+            files={"files": ("private.jpg", jpeg_bytes, "image/jpeg")},
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "unsupported_operation"
+
+    job_id = str(uuid4())
+    create_job(
+        settings.database_path,
+        job_id=job_id,
+        operation=operation,
+        options={"format": "PNG"},
+        retention_hours=settings.job_retention_hours,
+        artifacts=[],
+    )
+    input_dir = settings.jobs_dir / job_id / "input"
+    input_dir.mkdir(parents=True)
+    (input_dir / "private.jpg").write_bytes(jpeg_bytes)
+    publish_operation_policy(
+        settings.database_path, DEFAULT_CAPABILITY_MANIFEST.implemented_operation_ids
+    )
+    assert process_one_job(settings, DEFAULT_CAPABILITY_MANIFEST)
+    job = get_job(settings.database_path, job_id)
+    assert job is not None
+    assert job["state"] == "failed"
+    assert job["error_code"] == "operation_unavailable"
+    assert not input_dir.exists()
+    assert not list((settings.jobs_dir / job_id / "output").glob("*"))

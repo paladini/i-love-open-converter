@@ -194,7 +194,6 @@ html-render
 image-background
 image-heif
 image-manual-privacy
-image-privacy
 image-psd
 image-raster
 image-raw
@@ -213,10 +212,17 @@ pdf-text-edit
 pdf-translation
 ```
 
-Select `image-manual-privacy` for manual region blur with Pillow and no
-automatic face or plate detection. For compatibility, selecting the existing
-`image-privacy` pack also selects the manual pack. Existing installations need
-a new build to receive this split.
+Select `image-manual-privacy` for manual region blur with Pillow. Automatic face
+and plate detection and the `image-privacy` pack have been removed. Replace
+`image-privacy` with `image-manual-privacy` in custom build settings before
+rebuilding. Before upgrading, remove `image.blur_faces` and `image.blur_plates`
+from `ALLOWED_OPERATIONS` in `.env` if present, and add `image.blur_regions`
+if manual blur is needed. Startup rejects removed IDs instead of silently
+changing the administrator policy. If no IDs remain, explicitly list the tools
+you want to allow, for example `ALLOWED_OPERATIONS=image.blur_regions`. An empty
+value enables every tool installed in the chosen profile. Finish queued jobs and back up inputs, since old
+queued automatic detection jobs cannot run after the upgrade. Earlier versioned
+images remain available. Review all selected regions before sharing.
 
 `document-runtime` is selected automatically when a chosen pack requires it;
 it cannot be selected directly. The resolver adds each selected pack's complete

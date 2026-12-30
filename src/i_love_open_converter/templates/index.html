@@ -255,8 +255,6 @@
               <div class="pdf-thumb-panel" id="pdf-thumbnail-grid" hidden></div>
               <div class="wm-preview-panel" id="watermark-preview-panel" hidden></div>
               <p class="upscale-note" data-option="remove-background-note" hidden data-i18n="removeBackgroundNote">O modelo funciona localmente. O resultado depende da imagem e pode não remover todas as bordas com perfeição.</p>
-              <p class="upscale-note" data-option="blur-faces-note" hidden data-i18n="blurFacesNote">A detecção pode não encontrar todos os rostos. Placas e outros objetos não são detectados; revise a imagem antes de compartilhar.</p>
-              <p class="upscale-note" data-option="blur-plates-note" hidden data-i18n="blurPlatesNote">A detecção automática pode não encontrar todas as placas. Revise a imagem antes de compartilhar.</p>
               <p class="upscale-note" data-option="blur-regions-note" hidden data-i18n="blurRegionsNote">Marque as áreas que deseja ocultar na prévia. Apenas as regiões selecionadas serão desfocadas.</p>
               <p class="upscale-note" data-option="svg-note" hidden data-i18n="fromSvgNote">Conversão local de SVG estático. Scripts, animações e recursos externos são recusados.</p>
               <p class="upscale-note" data-option="psd-note" hidden data-i18n="fromPsdNote">O PSD é achatado localmente em uma imagem. Documentos com objetos inteligentes não são aceitos.</p>
@@ -311,7 +309,7 @@
         </div>
 
         <section class="tool-group image-group" aria-labelledby="image-tools-heading">
-          <div class="group-title"><span class="group-icon image-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4 3.2 2.7 2.3-2 4 3.3"/></svg></span><h3 id="image-tools-heading" data-i18n="imageGroup">Imagens</h3><span class="tool-count" data-i18n="imageCount">18 disponíveis</span></div>
+          <div class="group-title"><span class="group-icon image-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4 3.2 2.7 2.3-2 4 3.3"/></svg></span><h3 id="image-tools-heading" data-i18n="imageGroup">Imagens</h3><span class="tool-count" data-i18n="imageCount">16 disponíveis</span></div>
           <div class="tool-grid">
             {% if 'image.convert' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.convert" data-catalog-order="4" aria-describedby="convert-hint" aria-pressed="false">
@@ -340,12 +338,6 @@
             {% endif %}
             {% if 'image.remove_background' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.remove_background" data-catalog-order="8"><span class="tool-icon icon-mint"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4.5" y="4.5" width="19" height="19" rx="3"/><path d="M14 4.5v19M4.5 14h19" stroke-dasharray="2.5 2.5"/><circle cx="11.5" cy="11.5" r="3.2"/></svg></span><span class="tool-card-copy"><strong data-i18n="removeBackgroundTitle">Remover fundo</strong><small data-i18n="removeBackgroundHint">Remoção local com IA; PNG transparente até 40 MP.</small></span></button>
-            {% endif %}
-            {% if 'image.blur_faces' in enabled_operations %}
-            <button class="tool-card" type="button" data-tool="image.blur_faces" data-catalog-category="img-security" data-catalog-order="13"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="11.5" r="4.5"/><path d="M6.5 22.5a7.5 7.5 0 0 1 15 0"/><path d="M9.5 11.5h9"/></svg></span><span class="tool-card-copy"><strong data-i18n="blurFacesTitle">Desfocar cara</strong><small data-i18n="blurFacesHint">Desfoque facial local para privacidade, até 40 MP.</small></span></button>
-            {% endif %}
-            {% if 'image.blur_plates' in enabled_operations %}
-            <button class="tool-card" type="button" data-tool="image.blur_plates" data-catalog-category="img-security" data-catalog-order="14"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="9" width="21" height="10" rx="2.5"/><path d="M7.5 14h4m5 0h4" stroke-width="2.2"/></svg></span><span class="tool-card-copy"><strong data-i18n="blurPlatesTitle">Desfocar placas</strong><small data-i18n="blurPlatesHint">Detecção local; revise o resultado antes de compartilhar.</small></span></button>
             {% endif %}
             {% if 'image.blur_regions' in enabled_operations %}
             <button class="tool-card" type="button" data-tool="image.blur_regions" data-catalog-category="img-security" data-catalog-order="15"><span class="tool-icon icon-blue"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5.5" y="5.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><path d="m9 19 10-10M9 14l5-5m0 10 5-5"/></svg></span><span class="tool-card-copy"><strong data-i18n="blurRegionsTitle">Desfocar objetos</strong><small data-i18n="blurRegionsHint">Marque manualmente as regiões na prévia.</small></span></button>
