@@ -23,7 +23,7 @@ banco SQLite, mantém o perfil completo por compatibilidade.
 
 As tags são `<versão>-essentials`, `<major>.<minor>-essentials` e `essentials`.
 Prefira a versão exata para repetir a instalação. Os perfis `full` e `pdf`
-podem acessar URLs públicas a pedido do usuário. Essa opção não existe no
+podem acessar URLs públicas somente quando `ALLOW_URL_CAPTURE=1` é configurado explicitamente no `.env`. A captura fica desativada por padrão. O contêiner web ainda tem acesso à rede e essa configuração não é um firewall. Essa opção não existe no
 Essentials nem no `images`. Dos quatro perfis padrão, só o Essentials dispensa
 modelos treinados.
 
@@ -92,7 +92,7 @@ instalada impedem a inicialização. Operações conhecidas ausentes do perfil
 continuam desativadas. A lista restringe os envios diretos, as prévias e as
 sugestões de próximas ferramentas. Ela mantém os pacotes e as opções internas
 das operações permitidas. Por exemplo, exclua `html.to_pdf` e `html.to_image`
-da lista para impedir a captura por URL. Não há painel público de configuração.
+da lista para desativar essas ferramentas. A captura por URL fica desativada por padrão e pode ser ativada com `ALLOW_URL_CAPTURE=1`. Não há painel público de configuração.
 
 1. Aguarde a conclusão das tarefas pendentes e execute `docker compose stop`.
 2. Edite o `.env` e execute `docker compose up -d --force-recreate`. O Compose

@@ -16,6 +16,13 @@ def _positive_int(name: str, default: int) -> int:
     return value
 
 
+def _allow_url_capture() -> bool:
+    value = os.getenv("ALLOW_URL_CAPTURE", "0")
+    if value not in {"0", "1"}:
+        raise ValueError("ALLOW_URL_CAPTURE must be 0 or 1")
+    return value == "1"
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = Path(os.getenv("DATA_DIR", "./data"))
@@ -25,6 +32,7 @@ class Settings:
     job_retention_hours: int = _positive_int("JOB_RETENTION_HOURS", 24)
     app_port: int = _positive_int("APP_PORT", 8080)
     worker_poll_seconds: float = float(os.getenv("WORKER_POLL_SECONDS", "1"))
+    allow_url_capture: bool = field(default_factory=_allow_url_capture)
     allowed_operations: str = field(default_factory=lambda: os.getenv("ALLOWED_OPERATIONS", ""))
 
     @property

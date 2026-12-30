@@ -113,8 +113,8 @@ counts and the measurement method.
 | Scanned PDF (up to 20 pages) | Optional local OCR for Word, Excel, Markdown, summary, or translation | DOCX, XLSX, ZIP, TXT, or PDF; OCR accuracy varies |
 | PDF | Export to Markdown or extract embedded images | ZIP archive |
 | Word, PowerPoint, Excel | Convert to PDF | PDF |
-| HTML (.html, .htm) or public URL | HTML to PDF | PDF |
-| HTML (.html, .htm) or public URL | HTML to images | ZIP archive |
+| HTML (.html, .htm) or public URL when enabled | HTML to PDF | PDF |
+| HTML (.html, .htm) or public URL when enabled | HTML to images | ZIP archive |
 | JPEG, PNG, WebP, BMP, TIFF | Scan to PDF with per-page crop, rotation, and color, grayscale, or black-and-white preview; A4, Letter, or image-sized pages; automatic, portrait, or landscape orientation; standard or no margins | PDF; up to 40 megapixels and 16,000 pixels per side |
 
 Per-job defaults: 100 MB per file, 500 MB per request, 10 files, and 24-hour retention.
@@ -123,7 +123,7 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
-**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, manual region blur, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models and can fetch a URL you submit. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, manual region blur, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models. Public URL capture is disabled by default and can be enabled explicitly with `ALLOW_URL_CAPTURE=1`. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
 
 Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
 
@@ -158,7 +158,7 @@ The app reports when the conversion worker is unavailable; jobs waiting in the q
 ## Limits and privacy
 
 - Defaults: 100 MB per file, 500 MB per request, 10 files per job, and 24-hour retention. Change settings in `.env`.
-- URL capture supports bounded public HTTP(S) resources only; JavaScript and login pages are unsupported. The worker processes files offline.
+- When `ALLOW_URL_CAPTURE=1`, the web service can fetch bounded public HTTP(S) resources; JavaScript and login pages are unsupported. The worker processes files offline.
 - PDF signing includes visual marks and PKCS#12 certificate-backed digital signatures. The checker reports cryptographic integrity, detectable changes, and local certification-policy analysis, which can differ between validators. It does not evaluate certificate trust, revocation, or trusted time. Visual marks are appearances only. Review redactions and generated summaries before sharing.
 - No accounts, third-party analytics, or telemetry are built in. Keep the app on a trusted network or behind an authenticated proxy.
 
@@ -175,6 +175,7 @@ Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATION
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.9.1` |
 | `ALLOWED_OPERATIONS` | |
+| `ALLOW_URL_CAPTURE` | `0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |

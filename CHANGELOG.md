@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Changed
+
+- Disable public URL capture by default. Administrators may explicitly enable it with `ALLOW_URL_CAPTURE=1`. (#192, @paladini)
+
 ## [1.9.1] - 2026-12-30
 
 ### Added
