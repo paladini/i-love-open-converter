@@ -82,6 +82,12 @@ class CapabilityManifest:
         if not all(requested) or len(set(requested)) != len(requested):
             raise CapabilityManifestError("ALLOWED_OPERATIONS contains empty or duplicate IDs.")
         unknown = set(requested) - self.operations.keys()
+        if unknown & {"image.blur_faces", "image.blur_plates"}:
+            raise CapabilityManifestError(
+                "ALLOWED_OPERATIONS contains removed automatic detection IDs: "
+                + ", ".join(sorted(unknown & {"image.blur_faces", "image.blur_plates"}))
+                + ". Remove them before upgrading. Use image.blur_regions for manual blur."
+            )
         if unknown:
             raise CapabilityManifestError(
                 f"Unknown ALLOWED_OPERATIONS IDs: {', '.join(sorted(unknown))}."

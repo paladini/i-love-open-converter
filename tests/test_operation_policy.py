@@ -147,3 +147,19 @@ def test_policy_change_stops_stale_worker_and_fails_newly_disabled_queued_job(se
         assert not (settings.jobs_dir / submitted.json()["job_id"] / "input").exists()
     with TestClient(create_app(settings)) as client:
         assert 'data-tool="image.convert"' in client.get("/").text
+
+
+@pytest.mark.parametrize("retired", ["image.blur_faces", "image.blur_plates"])
+def test_retired_allowlist_fails_closed_until_admin_updates_it(settings, retired):
+    old = replace(settings, allowed_operations=f"image.resize,{retired}")
+    with pytest.raises(CapabilityManifestError, match="Remove them before upgrading"):
+        create_app(old)
+    with pytest.raises(CapabilityManifestError, match="image.blur_regions"):
+        process_one_job(old)
+    assert not settings.database_path.exists()
+    updated = replace(settings, allowed_operations="image.resize,image.blur_regions")
+    with TestClient(create_app(updated)) as client:
+        home = client.get("/")
+        assert home.status_code == 200
+        assert 'data-tool="image.blur_regions"' in home.text
+        assert f'data-tool="{retired}"' not in home.text
