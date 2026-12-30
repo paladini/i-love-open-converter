@@ -120,6 +120,7 @@ def _dependency_closure(selected: set[str], packs_by_id: dict[str, dict[str, Any
 def validate_model_free_dependencies(manifest: dict[str, Any], included: set[str]) -> None:
     """Reject unreviewed lockfile dependencies and system packages for this policy."""
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     packages: dict[str, list[dict[str, Any]]] = {}
     for package in lock["package"]:
         packages.setdefault(_package_name(package["name"]), []).append(package)
@@ -131,6 +132,30 @@ def validate_model_free_dependencies(manifest: dict[str, Any], included: set[str
         )
     if any("[" in req for pack in packs for req in pack["python_packages"]):
         raise ProfileError("Model-free build cannot select unreviewed package extras.")
+    selected_groups = [pack["id"] for pack in packs if pack is not manifest["core_runtime"]]
+    project_reqs = list(project["project"]["dependencies"])
+    for group in selected_groups:
+        project_reqs.extend(project.get("dependency-groups", {}).get(group, []))
+    if any(not isinstance(req, str) or "[" in req for req in project_reqs):
+        raise ProfileError("Model-free build cannot select unreviewed project dependency extras.")
+    locked_project = [
+        package
+        for package in lock["package"]
+        if package.get("source", {}).get("editable") == "."
+        and package["name"] == project["project"]["name"]
+    ]
+    if len(locked_project) != 1:
+        raise ProfileError("Model-free build requires one matching locked project.")
+    locked_requirements = list(locked_project[0].get("dependencies", []))
+    for group in selected_groups:
+        locked_requirements.extend(locked_project[0].get("dev-dependencies", {}).get(group, []))
+    if any(dep.get("extra") or dep.get("extras") for dep in locked_requirements):
+        raise ProfileError("Model-free build cannot select unreviewed locked project extras.")
+    manifest_roots = {_package_name(req) for pack in packs for req in pack["python_packages"]}
+    if {_package_name(req) for req in project_reqs} != manifest_roots or {
+        _package_name(dep["name"]) for dep in locked_requirements
+    } != manifest_roots:
+        raise ProfileError("Model-free project, lockfile and manifest dependencies differ.")
     pending = [_package_name(req) for pack in packs for req in pack["python_packages"]]
     seen: set[str] = set()
     while pending:

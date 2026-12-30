@@ -70,7 +70,7 @@ def test_model_free_contract_rejects_changed_reviewed_pack(source_manifest):
     next(pack for pack in manifest["packs"] if pack["id"] == "image-raster")[
         "python_packages"
     ].append("onnxruntime")
-    with pytest.raises(PROFILE_ERROR, match="unreviewed Python dependency"):
+    with pytest.raises(PROFILE_ERROR, match="dependencies differ"):
         resolve_profile(manifest, "essentials", require_model_free=True)
 
 
@@ -85,9 +85,48 @@ def test_model_free_contract_rejects_unreviewed_transitive_dependency(
         1,
     )
     (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        (ROOT / "pyproject.toml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
     monkeypatch.setitem(resolve_profile.__globals__, "ROOT", tmp_path)
     with pytest.raises(PROFILE_ERROR, match="onnxruntime"):
         resolve_profile(source_manifest, "essentials", require_model_free=True)
+
+
+@pytest.mark.parametrize("source", ["project", "group", "locked-project", "locked-group"])
+def test_model_free_plan_rejects_extras_in_project_and_lock(tmp_path, source):
+    script = tmp_path / "scripts" / "feature_profiles.py"
+    manifest = tmp_path / "src" / "i_love_open_converter" / "capabilities.json"
+    script.parent.mkdir(parents=True)
+    manifest.parent.mkdir(parents=True)
+    script.write_bytes((ROOT / "scripts/feature_profiles.py").read_bytes())
+    manifest.write_bytes((ROOT / "src/i_love_open_converter/capabilities.json").read_bytes())
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    if source == "project":
+        project = project.replace('"uvicorn==0.56.0"', '"uvicorn[standard]==0.56.0"')
+    elif source == "group":
+        project = project.replace('image-raster = ["pillow==', 'image-raster = ["pillow[test]==')
+    elif source == "locked-project":
+        lock = lock.replace(
+            '    { name = "uvicorn" },\n]', '    { name = "uvicorn", extra = ["standard"] },\n]', 1
+        )
+    else:
+        lock = lock.replace(
+            'image-raster = [\n    { name = "pillow" },',
+            'image-raster = [\n    { name = "pillow", extra = ["test"] },',
+            1,
+        )
+    (tmp_path / "pyproject.toml").write_text(project, encoding="utf-8")
+    (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(script), "plan", "--profile", "essentials", "--require-model-free"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert "extras" in result.stderr
 
 
 @pytest.mark.parametrize(
