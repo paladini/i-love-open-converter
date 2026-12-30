@@ -48,7 +48,9 @@
       ],
       "system_packages": [],
       "executables": [],
-      "models": [],
+      "models": [
+        "OpenCV bundled Haar classifier assets"
+      ],
       "assets": [],
       "architectures": [
         "linux/amd64",
@@ -267,7 +269,9 @@
       ],
       "system_packages": [],
       "executables": [],
-      "models": [],
+      "models": [
+        "OpenCV bundled Haar classifier assets"
+      ],
       "assets": [],
       "architectures": [
         "linux/amd64",
@@ -363,7 +367,10 @@
         "gs",
         "tesseract"
       ],
-      "models": [],
+      "models": [
+        "Tesseract English trained data",
+        "Tesseract Portuguese trained data"
+      ],
       "assets": [],
       "architectures": [
         "linux/amd64",
@@ -536,7 +543,9 @@
       "system_packages": [],
       "apt_packages": [],
       "executables": [],
-      "models": [],
+      "models": [
+        "OpenCV bundled Haar classifier assets"
+      ],
       "assets": [],
       "requires": [
         "document-runtime"
