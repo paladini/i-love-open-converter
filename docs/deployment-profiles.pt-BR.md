@@ -195,6 +195,7 @@ Estes pacotes podem ser selecionados diretamente:
 html-render
 image-background
 image-heif
+image-manual-privacy
 image-privacy
 image-psd
 image-raster

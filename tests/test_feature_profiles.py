@@ -247,6 +247,7 @@ def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, a
     selection = resolve_profile(source_manifest, "essentials", architecture=architecture)
     assert set(selection["included_packs"]) == {
         "image-raster",
+        "image-manual-privacy",
         "pdf-core",
         "document-runtime",
     }
@@ -255,7 +256,12 @@ def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, a
     path = tmp_path / "capabilities.json"
     path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
     built = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
-    assert {"image.compress", "pdf.merge", "image.to_pdf"} <= built.implemented_operation_ids
+    assert {
+        "image.compress",
+        "pdf.merge",
+        "image.to_pdf",
+        "image.blur_regions",
+    } <= built.implemented_operation_ids
     assert "scan" not in built.module_ids
     assert "/tools/scan-to-pdf" not in built.route_paths
     assert "/api/scan/preview" not in built.route_paths
@@ -266,10 +272,73 @@ def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, a
             "pdf.summary",
             "pdf.translate",
             "image.remove_background",
+            "image.blur_faces",
+            "image.blur_plates",
             "html.to_pdf",
             "html.to_image",
         }
     )
+
+
+def test_custom_privacy_pack_preserves_manual_blur_without_unrelated_raster_tools(source_manifest):
+    selection = resolve_profile(source_manifest, "custom", ("image-privacy",))
+    assert {"image.blur_regions", "image.blur_faces", "image.blur_plates"} <= set(
+        selection["operations"]
+    )
+    assert "image.resize" not in selection["operations"]
+
+
+def test_manual_privacy_pack_omits_classifiers_and_unrelated_tools(source_manifest):
+    selection = resolve_profile(source_manifest, "custom", ("image-manual-privacy",))
+    assert selection["operations"] == ["image.blur_regions"]
+    assert set(selection["included_packs"]) == {"image-raster", "image-manual-privacy"}
+    assert selection["python_groups"] == ["image-raster"]
+    assert selection["models"] == []
+
+
+def test_essentials_manual_blur_end_to_end_without_classifiers(
+    essentials_manifest, settings, monkeypatch
+):
+    # Imports of either classifier runtime fail if this job inadvertently invokes them.
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    image = Image.effect_noise((80, 80), 90).convert("RGB")
+    data = BytesIO()
+    image.save(data, format="PNG")
+    with TestClient(create_app(settings, capability_manifest=essentials_manifest)) as client:
+        page = client.get("/")
+        assert 'data-tool="image.blur_regions"' in page.text
+        assert 'data-tool="image.blur_faces"' not in page.text
+        assert 'data-tool="image.blur_plates"' not in page.text
+        for operation in ("image.blur_faces", "image.blur_plates"):
+            rejected = client.post(
+                "/api/jobs",
+                data={"operation": operation},
+                files={"files": ("photo.png", data.getvalue(), "image/png")},
+            )
+            assert rejected.status_code == 422
+        response = client.post(
+            "/api/jobs",
+            data={
+                "operation": "image.blur_regions",
+                "options": json.dumps(
+                    {
+                        "format": "PNG",
+                        "regions": [{"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5}],
+                    }
+                ),
+            },
+            files={"files": ("photo.png", data.getvalue(), "image/png")},
+        )
+        assert response.status_code == 202, response.text
+        assert process_one_job(settings, essentials_manifest)
+        status = client.get(response.json()["status_url"]).json()
+        assert status["state"] == "succeeded", status
+        download = client.get(status["download_url"])
+        assert download.status_code == 200
+        with Image.open(BytesIO(download.content)) as output:
+            assert output.getpixel((40, 40)) != image.getpixel((40, 40))
+            assert output.getpixel((2, 2)) == image.getpixel((2, 2))
 
 
 def test_custom_pdf_core_preserves_form_suggestions(source_manifest):
@@ -320,6 +389,7 @@ def test_packaged_tools_keep_their_local_scripts_and_styles(
     if profile == "essentials":
         assert (static / "js/pdf-organize.js").is_file()
         assert (static / "js/pdf-tool.js").is_file()
+        assert (static / "js/region-editor.js").is_file()
         assert not (static / "js/pdf-translate.js").exists()
 
 

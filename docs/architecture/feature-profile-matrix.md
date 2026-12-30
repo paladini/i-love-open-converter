@@ -27,14 +27,13 @@ The core web, API, queue, and worker runtime is common to all profiles.
 | --- | --- | --- |
 | `full` | All packs in the manifest, including the shared `document-runtime` pack. | None; all dependencies are already selected. |
 | `images` | All packs with `product: images`, including `image-to-pdf`. | `document-runtime` and `html-render`; SVG needs the HTML rendering runtime, but the HTML operations are not enabled by that dependency alone. |
-| `essentials` | Explicit selection of `image-raster` and `pdf-core`. | `document-runtime` only. |
+| `essentials` | Explicit selection of `image-raster`, `image-manual-privacy`, and `pdf-core`. | `document-runtime` only. |
 | `pdf` | All packs with `product: pdf`, plus `image-to-pdf` for the cross-product scan workflow. | `document-runtime`. Other required PDF packs, including `pdf-core` and `pdf-ocr`, are selected as PDF product packs. |
 | `custom` | The explicitly named operation packs. | The transitive dependency closure from `requires`; dependency packs do not expose their own operations unless explicitly selected. |
 
 `document-runtime` is a shared, dependency-only pack. The custom resolver
 rejects it as a direct selection, but includes it whenever a selected operation
-pack requires it. A custom image's enabled operation set comes only from the
-explicitly selected packs. For example, selecting `pdf-office-export` closes
+pack requires it. A custom image's enabled operation set comes from its selected packs, with compatibility exceptions for `image-privacy` and `pdf-core`. Selecting `image-privacy` also selects `image-manual-privacy` to retain manual blur for existing configurations. For example, selecting `pdf-office-export` closes
 over `document-runtime`, `pdf-core`, and `pdf-ocr`, while enabling only
 `pdf.to_word`, `pdf.to_powerpoint`, and `pdf.to_excel`.
 
@@ -45,7 +44,8 @@ a second capability contract.
 | Pack ID | Product | Operation boundary | Manifest dependencies | Main runtime contents |
 | --- | --- | --- | --- | --- |
 | `image-raster` | images | Raster convert, JPG convert, resize, compress, rotate, meme, upscale, crop, watermark, and editor. | — | Pillow; operation templates and assets resolved from the manifest. |
-| `image-privacy` | images | Face, plate, and manually selected region blur. | `document-runtime` | OpenCV headless and its detection data; manual region editing also uses shared browser assets. |
+| `image-privacy` | images | Automatic face and plate blur. | `document-runtime` | OpenCV headless and its detection data. |
+| `image-manual-privacy` | images | Manually selected region blur. | `image-raster` | Pillow and the shared region editor, with no classifier. |
 | `image-background` | images | Background removal. | `image-raster` | `rembg[cpu]`, ONNX Runtime, and `u2netp.onnx`. |
 | `image-heif` | images | HEIC/HEIF/HIF conversion. | `image-raster` | Custom libheif build, libde265, libjpeg-turbo, `heif-info`, and `heif-dec`. |
 | `image-raw` | images | Camera RAW conversion. | `image-raster` | rawpy and LibRaw; OpenMP, LittleCMS, and GPL demosaic packs are disabled. |
@@ -75,7 +75,8 @@ does not directly enable operations.
 | Pack | Operation IDs |
 | --- | --- |
 | `image-raster` | `image.convert`, `image.from_jpg`, `image.resize`, `image.compress`, `image.rotate`, `image.meme`, `image.upscale`, `image.editor`, `image.crop`, `image.watermark` |
-| `image-privacy` | `image.blur_faces`, `image.blur_plates`, `image.blur_regions` |
+| `image-privacy` | `image.blur_faces`, `image.blur_plates` |
+| `image-manual-privacy` | `image.blur_regions` |
 | `image-background` | `image.remove_background` |
 | `image-heif` | `image.from_heic` |
 | `image-raw` | `image.from_raw` |

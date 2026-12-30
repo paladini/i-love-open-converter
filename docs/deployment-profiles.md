@@ -193,6 +193,7 @@ These packs can be selected directly:
 html-render
 image-background
 image-heif
+image-manual-privacy
 image-privacy
 image-psd
 image-raster
