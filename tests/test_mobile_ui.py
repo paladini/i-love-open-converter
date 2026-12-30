@@ -7,6 +7,7 @@ import socket
 import threading
 import time
 from contextlib import contextmanager
+from dataclasses import replace
 from io import BytesIO
 from typing import TYPE_CHECKING
 from urllib.error import URLError
@@ -1370,7 +1371,10 @@ def test_public_url_conversion_controls_are_usable_at_360px(settings, tool, oper
         if language == "pt-BR"
         else "Your images are ready."
     )
-    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+    with (
+        _serve_app(replace(settings, allow_url_capture=True)) as base_url,
+        sync_playwright() as playwright,
+    ):
         browser = playwright.chromium.launch()
         context = browser.new_context(viewport={"width": 360, "height": 800})
         page = context.new_page()
@@ -2087,4 +2091,23 @@ def test_scan_to_pdf_resizes_proxy_after_exif_orientation(settings, orientation)
             assert source_size[1] > source_size[0]
         finally:
             context.close()
+            browser.close()
+
+
+@pytest.mark.parametrize("tool", ["html-to-pdf", "html-to-image"])
+def test_html_default_hides_url_mode_but_accepts_local_file(settings, tool):
+    with _serve_app(settings) as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.goto(f"{base_url}/tools/{tool}", wait_until="networkidle")
+            expect(page.locator('input[name="source-mode"][value="url"]')).to_be_hidden()
+            expect(page.locator("#file")).to_be_attached()
+            page.locator("#file").set_input_files(
+                {"name": "local.html", "mimeType": "text/html", "buffer": b"<p>Local</p>"}
+            )
+            expect(page.locator("#submit")).to_be_enabled()
+            page.locator("#language").select_option("en")
+            expect(page.locator(".local-note")).to_contain_text("URL capture is disabled")
+        finally:
             browser.close()

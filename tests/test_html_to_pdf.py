@@ -51,9 +51,8 @@ def test_html_to_pdf_page_is_bilingual_and_explains_local_resource_limits(settin
 
     assert page.status_code == 200
     assert 'accept=".html,.htm,text/html"' in page.text
-    assert 'value="url"' in page.text
-    assert "Public URL" in page.text
-    assert "JavaScript and login pages are unsupported" in page.text
+    assert '<fieldset class="option-grid" hidden>' in page.text
+    assert "URL capture is disabled" in page.text
     assert "HTML local" in home.text
     assert "HTML to PDF" in home.text
     assert "html.to_pdf" in script.text
@@ -133,7 +132,7 @@ def test_html_to_pdf_captures_public_url_without_persisting_the_url(settings, mo
         lambda url: requested.append(url) or b"<h1>Public page</h1>",
     )
     monkeypatch.setattr(pdf_ops, "convert_html", _fake_convert)
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(replace(settings, allow_url_capture=True))) as client:
         response = client.post(
             "/api/jobs",
             data={"operation": "html.to_pdf", "url": "https://public.example/page?token=secret"},
@@ -160,7 +159,7 @@ def test_html_to_pdf_url_fetch_failure_creates_no_job(settings, monkeypatch):
         raise main_module.UrlSnapshotError
 
     monkeypatch.setattr(main_module, "fetch_public_html", reject_url)
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(replace(settings, allow_url_capture=True))) as client:
         response = client.post(
             "/api/jobs",
             data={"operation": "html.to_pdf", "url": "http://127.0.0.1/admin"},
@@ -281,3 +280,52 @@ def test_html_worker_checks_renderer_output(settings, monkeypatch, scenario):
     assert status.json()["error"]["code"] == "html_failed"
     assert download.status_code == 409
     assert not list(settings.jobs_dir.glob("*/output/*"))
+
+
+@pytest.mark.parametrize(
+    "operation,options,route",
+    [
+        ("html.to_pdf", "{}", "/tools/html-to-pdf"),
+        ("html.to_image", '{"format":"jpg"}', "/tools/html-to-image"),
+    ],
+)
+def test_url_capture_is_disabled_before_fetch_by_default(
+    settings, monkeypatch, operation, options, route
+):
+    calls = []
+    monkeypatch.setattr(main_module, "fetch_public_html", lambda url: calls.append(url))
+    with TestClient(create_app(settings)) as client:
+        page = client.get(route)
+        assert '<fieldset class="option-grid" hidden>' in page.text
+        assert "URL capture is disabled" in page.text
+        result = client.post(
+            "/api/jobs",
+            data={"operation": operation, "options": options},
+            files={"url": (None, "https://public.example/path")},
+        )
+        assert result.status_code == 403
+        assert result.json()["error"]["code"] == "url_capture_disabled"
+    assert calls == []
+    assert _job_count(settings) == 0
+    assert not list(settings.jobs_dir.iterdir())
+
+
+def test_url_capture_setting_is_explicit_and_fails_closed(monkeypatch):
+    from i_love_open_converter.config import Settings
+
+    monkeypatch.delenv("ALLOW_URL_CAPTURE", raising=False)
+    assert not Settings().allow_url_capture
+    monkeypatch.setenv("ALLOW_URL_CAPTURE", "1")
+    assert Settings().allow_url_capture
+    monkeypatch.setenv("ALLOW_URL_CAPTURE", "true")
+    with pytest.raises(ValueError, match="ALLOW_URL_CAPTURE"):
+        Settings()
+
+
+def test_url_capture_opt_in_displays_source_selector(settings):
+    with TestClient(create_app(replace(settings, allow_url_capture=True))) as client:
+        for route in ("/tools/html-to-pdf", "/tools/html-to-image"):
+            page = client.get(route)
+            assert '<fieldset class="option-grid">' in page.text
+            assert "Public URL" in page.text
+            assert "URL capture is disabled" not in page.text

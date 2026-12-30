@@ -84,6 +84,13 @@ async def validate_upload_options(
                 "error": {"code": "unsupported_operation", "message": "Operação indisponível."}
             },
         )
+    if url_mode and not settings.allow_url_capture:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": {"code": "url_capture_disabled", "message": "URL capture is disabled."}
+            },
+        )
     if len(files) > settings.max_files_per_job:
         raise HTTPException(
             status_code=422,

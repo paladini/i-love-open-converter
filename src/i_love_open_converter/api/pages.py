@@ -43,6 +43,7 @@ def register_pages(
             "index.html",
             {
                 "request": request,
+                "allow_url_capture": settings.allow_url_capture,
                 "max_file_size_mb": settings.max_file_size_mb,
                 "pdf_coming_soon": coming_soon,
                 "pdfa_available": pdfa_is_available,
@@ -158,11 +159,19 @@ def register_pages(
 
     @app.get("/tools/html-to-pdf", include_in_schema=False)
     async def html_to_pdf(request: Request):
-        return TEMPLATES.TemplateResponse(request, "html-to-pdf.html", {"request": request})
+        return TEMPLATES.TemplateResponse(
+            request,
+            "html-to-pdf.html",
+            {"request": request, "allow_url_capture": settings.allow_url_capture},
+        )
 
     @app.get("/tools/html-to-image", include_in_schema=False)
     async def html_to_image(request: Request):
-        return TEMPLATES.TemplateResponse(request, "html-to-image.html", {"request": request})
+        return TEMPLATES.TemplateResponse(
+            request,
+            "html-to-image.html",
+            {"request": request, "allow_url_capture": settings.allow_url_capture},
+        )
 
     @app.get("/tools/office-to-pdf/{family}", include_in_schema=False)
     async def office_to_pdf(request: Request, family: str):

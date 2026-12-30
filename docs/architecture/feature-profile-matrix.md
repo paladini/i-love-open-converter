@@ -57,7 +57,7 @@ a second capability contract.
 | `pdf-markdown` | pdf | Export PDF text, tables, headings, and embedded images to Markdown. | `document-runtime`, `pdf-ocr` | pymupdf4llm and pypdf plus shared PyMuPDF, Pillow, and NumPy. The optional OCR setting uses the `pdf-ocr` dependency. |
 | `pdf-office-export` | pdf | PDF to Word, PowerPoint, and Excel. | `document-runtime`, `pdf-core`, `pdf-ocr` | pdf2docx, python-pptx, and xlsxwriter. OCR remains an optional path for supported scanned inputs. |
 | `office-import` | pdf | Word, PowerPoint, and Excel to PDF. | `document-runtime` | `olefile` validates legacy `.doc`, `.ppt`, and `.xls` inputs; LibreOffice Writer, Calc, and Impress plus headless Java perform conversion. |
-| `html-render` | pdf | HTML file or bounded public URL to PDF or images. | `document-runtime` | WeasyPrint, lxml, Pango, HarfBuzz subset support, and fonts. The web process handles bounded URL fetches; the worker has no network. |
+| `html-render` | pdf | HTML file or bounded public URL to PDF or images. | `document-runtime` | WeasyPrint, lxml, Pango, HarfBuzz subset support, and fonts. The web process handles bounded URL fetches only when `ALLOW_URL_CAPTURE=1`; the worker has no network. |
 | `pdf-ocr` | pdf | Searchable PDF OCR and optional OCR paths in PDF export, Markdown, summary, and translation workflows. | `document-runtime` | OCRmyPDF, Ghostscript, Tesseract, and English/Portuguese trained data. |
 | `pdf-pdfa` | pdf | PDF to PDF/A conversion with output validation. | `document-runtime` | Ghostscript, sRGB ICC profile, Java, and veraPDF. |
 | `pdf-summary` | pdf | Local PDF summaries. | `document-runtime`, `pdf-ocr` | PyMuPDF extractive fallback plus optional CTranslate2, SentencePiece, and FLAN-T5-small INT8 model. |
@@ -155,7 +155,7 @@ transitive package can be removed independently of its tested pack boundary.
 - Compose supplies the same image tag to `web` and `worker`; both mount the
   same data directory and SQLite queue. The worker uses `network_mode: none`
   and bounded memory, PID, and temporary storage. Only the web process handles
-  the supported public-URL fetch path.
+  the supported public-URL fetch path, which is disabled unless explicitly enabled with `ALLOW_URL_CAPTURE=1`.
 - The packaged manifest filters catalog/API operations and worker dispatch as
   one contract. An operation omitted from the chosen image is absent from the
   catalog and rejected by the API. Selecting a dependency pack does not expose
