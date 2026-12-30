@@ -405,25 +405,25 @@ wheels = [
 
 [[package]]
 name = "ctranslate2"
-version = "4.9.3"
+version = "4.9.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "pyyaml" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/41/94a8df33a4978627d4acdc19301958db06daccfb34af66a2c67aae4ee551/ctranslate2-4.9.3-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:40fc0835e1b9ab3eed074786bc1b371925aa5d5ea3852d5505ebeb10aaa0d772", size = 1670021, upload-time = "2026-12-12T17:38:08.699Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/d6/a16bc03c141edabe02ab02424dea6d2e84b65fd18adf5c82af07f4a59ca7/ctranslate2-4.9.3-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:dd95fead89042cc9953eb739dfe8e9fd2a3064fd4aada4ec8b25dfa7ff5cf120", size = 12204572, upload-time = "2026-12-12T17:38:10.046Z" },
-    { url = "https://files.pythonhosted.org/packages/df/71/6404af57676494e5458392cb981fcdbc63698a1f22a79445425f08b51ce0/ctranslate2-4.9.3-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ec9217bf9c5e429637baffc15a57e672ced511651d93bdf0b2fab4a712ce3350", size = 2126865, upload-time = "2026-12-12T17:38:11.786Z" },
-    { url = "https://files.pythonhosted.org/packages/1f/2b/c5e252c9c37196f6ea350f7b7e7531c38d1e0f65b8af0926bc8ba6b38cc3/ctranslate2-4.9.3-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:805a9255944e0228d1efc76a2bc83b38ab60518ea85ec388732a5341e0bf75a7", size = 28294623, upload-time = "2026-12-12T17:38:13.686Z" },
-    { url = "https://files.pythonhosted.org/packages/39/ee/df49c61cc19c7ddf64501df1d65e6242463721330b75e9735122746c169f/ctranslate2-4.9.3-cp314-cp314-win_amd64.whl", hash = "sha256:ed1d14a7ccdedcb2776b2e6a12753adb20daa48e971f4cb382e1848b5b1e9bcd", size = 23397856, upload-time = "2026-12-12T17:38:16.196Z" },
-    { url = "https://files.pythonhosted.org/packages/d3/fd/fa53bb42cbd30fd6bfb31186fc45cf3a676a8d68341ab87a5390a67afef3/ctranslate2-4.9.3-cp314-cp314-win_arm64.whl", hash = "sha256:85ee72720e658558487371fa603ae444f193b85f723ccb682b34638e6a8a102b", size = 2444629, upload-time = "2026-12-12T17:38:18.057Z" },
-    { url = "https://files.pythonhosted.org/packages/c2/9e/08590abf8c5eeda41be8d3d869acc4347e33266be403ab1c1fe96a94b6f5/ctranslate2-4.9.3-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:0b68adbed267d6e380c4b18845c05168fcde9db489ae57f39c8027a09db06610", size = 1698215, upload-time = "2026-12-12T17:38:19.232Z" },
-    { url = "https://files.pythonhosted.org/packages/a0/69/fcd36e8d6a9921dd4de348be9a70dcd8bbc2510cdb24cf024f19a44ab61e/ctranslate2-4.9.3-cp314-cp314t-macosx_11_0_x86_64.whl", hash = "sha256:89b1349a5e956dfbf2f885ece82ee1a801e5f0da846d791317d1ac920d86bede", size = 12231514, upload-time = "2026-12-12T17:38:20.518Z" },
-    { url = "https://files.pythonhosted.org/packages/bb/3a/31a69090d3188a458790f5df8324d627e40b6620992f0af58654ff7d08ae/ctranslate2-4.9.3-cp314-cp314t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3f8f06ba20ed495cc8432d906b37c8ed83f7beb99f8960b0389c5cf3fbea6510", size = 2115929, upload-time = "2026-12-12T17:38:22.416Z" },
-    { url = "https://files.pythonhosted.org/packages/23/7a/722a63ca62471d74cf260c50cdea9d3c39b451972abc4ff7d4e6d14cae0e/ctranslate2-4.9.3-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d173eee2d9c7b55c55e8b4bb2918c7c9f1ac15631fc9bdc1a71fbdab53b67fd4", size = 28277803, upload-time = "2026-12-12T17:38:24.209Z" },
-    { url = "https://files.pythonhosted.org/packages/de/48/4231cdffca779c63fafd10bed01886fd33aa84792a94eb61b2e9baf7d121/ctranslate2-4.9.3-cp314-cp314t-win_amd64.whl", hash = "sha256:727684d8dc7f850cf28c5dfc78fb1fa7922cdc0dc71d25be8128cb9c25e1b8e7", size = 23425877, upload-time = "2026-12-12T17:38:27.11Z" },
-    { url = "https://files.pythonhosted.org/packages/4f/3e/637551ee2442a042bbc856d9c3827999b15c4e09e8e0ac8dc1c336c8a6c3/ctranslate2-4.9.3-cp314-cp314t-win_arm64.whl", hash = "sha256:3a77a481c82aedd7b7247992028f4fc10205a1b6a28375e89307b8191a3e130d", size = 2461397, upload-time = "2026-12-12T17:38:29.03Z" },
+    { url = "https://files.pythonhosted.org/packages/16/60/c21499176d29a369de3b326a665d28b1093619fa8dccc2c99bd4ace7d499/ctranslate2-4.9.5-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:c59725e7cf2d1766c8449af9b1e369aeff1f0658360e72d7288b7e2ed5fd6582", size = 1810444, upload-time = "2026-12-24T20:36:32.411Z" },
+    { url = "https://files.pythonhosted.org/packages/43/da/52e0130e0013505036daddc51850e15268fcc3d42d6d61f85bd3a5cb4336/ctranslate2-4.9.5-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:b0da7b853f33e6b0f9ca7404103263ee2d5114865be6fafed3650fec596691cd", size = 12797865, upload-time = "2026-12-24T20:36:33.602Z" },
+    { url = "https://files.pythonhosted.org/packages/43/06/e883620ca6c04b14579464ac3b142e85534c31314ed8243e69afa0959303/ctranslate2-4.9.5-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:884bdd3416079584f1ba9b94ace4016d5b0d5627a1ca9adc50c0c6dcd57ac234", size = 2306404, upload-time = "2026-12-24T20:36:35.374Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/92/0bc846ceaafc9e15df67ae0ada65cbb58ef8d1497a6d2de5105f09f3cf2e/ctranslate2-4.9.5-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2640e70e1999e0e15d8565f34e597c19533c2ebe29cef8da503058d548702caf", size = 30678103, upload-time = "2026-12-24T20:36:36.867Z" },
+    { url = "https://files.pythonhosted.org/packages/38/cc/5cc2c606472b5c490c8b8908b74e5cb5b34f6206e1b09ff644ca957283e0/ctranslate2-4.9.5-cp314-cp314-win_amd64.whl", hash = "sha256:63a8dad7a02731170338c978d9ec622af2260926a3b5e7463caaaf5e91629ea6", size = 24706666, upload-time = "2026-12-24T20:36:39.195Z" },
+    { url = "https://files.pythonhosted.org/packages/36/b8/54195fa77886ad0b301575b66f8492e3e295ad1c3882e5591a796fd588d5/ctranslate2-4.9.5-cp314-cp314-win_arm64.whl", hash = "sha256:1b3db4715769c3faaa33c71a1eb480d9ada50fefa1c97ad9326b00bc867436fa", size = 2594907, upload-time = "2026-12-24T20:36:40.961Z" },
+    { url = "https://files.pythonhosted.org/packages/be/fb/039d137d860e1543e5329fc883834afa0c2ef41b4155c41b4f83ca0d0842/ctranslate2-4.9.5-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:7ff68f3d422ac13d158dfa98d6e04bb09236c97cba23150d1ef59fded468f450", size = 1840199, upload-time = "2026-12-24T20:36:42.449Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/62/1a24fb81cf4c81564a0a42f2cec341d4f866091028d6d889e957e5bfc03c/ctranslate2-4.9.5-cp314-cp314t-macosx_11_0_x86_64.whl", hash = "sha256:cb100f8ac8879bae0277e3219fe3f9b46664e41731b25b87741a0fcc33e9962c", size = 12825212, upload-time = "2026-12-24T20:36:43.646Z" },
+    { url = "https://files.pythonhosted.org/packages/d1/64/aced69e6ce33a44c8a557fb8f5fedac37080c707d2e4343684cca5852fee/ctranslate2-4.9.5-cp314-cp314t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:6e75859be867dddaa998d26781b49e45b58dfd92e4f14bca1d34769834d293e5", size = 2291378, upload-time = "2026-12-24T20:36:45.164Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/ef/54becc84aa1ba7dc56614c7d5c77f9c5c6cebffce04cabc71c1f25e981b7/ctranslate2-4.9.5-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a2bd8c0a30beca08c4ccfb42936b74a5b85c44476c909c6fd32230d02333ceaa", size = 30651978, upload-time = "2026-12-24T20:36:46.831Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/22/730235ae9ec5591af63240b1ef7e5ab99bd0d201e88c3ac5256a2cf2a1a8/ctranslate2-4.9.5-cp314-cp314t-win_amd64.whl", hash = "sha256:4bb507ccff7367ffb9fc8bf4b514d00b3e339af7ca3ff87db058689c0368b8a5", size = 24735257, upload-time = "2026-12-24T20:36:49.047Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/bc/fcc7ad2dbf8ec49a1b3c0093c01b0e0946d18b13b45918f44473810c74c1/ctranslate2-4.9.5-cp314-cp314t-win_arm64.whl", hash = "sha256:eff0fd81bfefea1575681ec63d133a38d1298ba181676de06dd32f1400ddee06", size = 2615431, upload-time = "2026-12-24T20:36:50.794Z" },
 ]
 
 [[package]]
@@ -759,11 +759,11 @@ pdf-signatures = [
     { name = "pyhanko", specifier = "==0.38.2" },
 ]
 pdf-summary = [
-    { name = "ctranslate2", specifier = "==4.9.3" },
+    { name = "ctranslate2", specifier = "==4.9.5" },
     { name = "sentencepiece", specifier = "==0.2.3" },
 ]
 pdf-translation = [
-    { name = "ctranslate2", specifier = "==4.9.3" },
+    { name = "ctranslate2", specifier = "==4.9.5" },
     { name = "sentencepiece", specifier = "==0.2.3" },
 ]
 
