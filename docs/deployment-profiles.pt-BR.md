@@ -215,6 +215,11 @@ pdf-text-edit
 pdf-translation
 ```
 
+Selecione `image-manual-privacy` para desfocar regiões manualmente com Pillow,
+sem detecção automática de rostos ou placas. Para manter a compatibilidade,
+selecionar o pacote `image-privacy` também seleciona o pacote manual. Instalações
+existentes precisam de uma nova compilação para receber essa separação.
+
 O `document-runtime` é selecionado automaticamente quando um pacote escolhido
 precisa dele; esse pacote não pode ser selecionado diretamente. O resolvedor
 adiciona todas as dependências dos pacotes selecionados e valida a arquitetura

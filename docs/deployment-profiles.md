@@ -213,6 +213,11 @@ pdf-text-edit
 pdf-translation
 ```
 
+Select `image-manual-privacy` for manual region blur with Pillow and no
+automatic face or plate detection. For compatibility, selecting the existing
+`image-privacy` pack also selects the manual pack. Existing installations need
+a new build to receive this split.
+
 `document-runtime` is selected automatically when a chosen pack requires it;
 it cannot be selected directly. The resolver adds each selected pack's complete
 dependency closure and validates the target architecture and Python dependency
