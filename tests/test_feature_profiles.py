@@ -296,6 +296,46 @@ def test_manual_privacy_pack_omits_classifiers_and_unrelated_tools(source_manife
     assert selection["models"] == []
 
 
+def test_manual_only_custom_profile_runs_without_optional_image_or_document_libraries(
+    tmp_path, source_manifest
+):
+    selection = resolve_profile(source_manifest, "custom", ("image-manual-privacy",))
+    PROFILE_TOOLS["prepare_build_context"](
+        ROOT / "src/i_love_open_converter",
+        tmp_path / "i_love_open_converter",
+        source_manifest,
+        selection,
+    )
+    script = """
+import sys
+from io import BytesIO
+from pathlib import Path
+from fastapi.testclient import TestClient
+from PIL import Image
+for name in ("cv2", "numpy", "pymupdf", "pypdf", "weasyprint"):
+    sys.modules[name] = None
+from i_love_open_converter.config import Settings
+from i_love_open_converter.main import create_app
+from i_love_open_converter.worker import process_one_job
+settings = Settings(data_dir=Path.cwd() / "data")
+image = Image.effect_noise((80, 80), 90).convert("RGB")
+buffer = BytesIO()
+image.save(buffer, "PNG")
+with TestClient(create_app(settings)) as client:
+    result = client.post("/api/jobs", data={"operation": "image.blur_regions", "options":
+        '{"format":"PNG","regions":[{"x":0.25,"y":0.25,"width":0.5,"height":0.5}]}'},
+        files={"files": ("noise.png", buffer.getvalue(), "image/png")})
+    assert result.status_code == 202, result.text
+    assert process_one_job(settings)
+    status = client.get(result.json()["status_url"]).json()
+    assert status["state"] == "succeeded", status
+    with Image.open(BytesIO(client.get(status["download_url"]).content)) as output:
+        assert output.getpixel((40, 40)) != image.getpixel((40, 40))
+        assert output.getpixel((2, 2)) == image.getpixel((2, 2))
+"""
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
+
+
 def test_essentials_manual_blur_end_to_end_without_classifiers(
     essentials_manifest, settings, monkeypatch
 ):
