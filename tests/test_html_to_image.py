@@ -58,9 +58,8 @@ def test_html_to_image_page_and_catalog_are_bilingual(settings):
 
     assert page.status_code == 200
     assert 'accept=".html,.htm,text/html"' in page.text
-    assert 'value="url"' in page.text
-    assert "Public URL" in page.text
-    assert "JavaScript and login pages are unsupported" in page.text
+    assert '<fieldset class="option-grid" hidden>' in page.text
+    assert "URL capture is disabled" in page.text
     assert 'option value="jpg"' in page.text
     assert 'option value="svg"' in page.text
     assert "HTML para imagem" in home.text
@@ -76,7 +75,7 @@ def test_html_to_image_captures_public_url_and_queues_requested_format(settings,
         lambda url: requested.append(url) or b"<h1>Page</h1>",
     )
     monkeypatch.setattr(pdf_ops, "convert_html_to_images", _fake_convert)
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(replace(settings, allow_url_capture=True))) as client:
         response = client.post(
             "/api/jobs",
             data={

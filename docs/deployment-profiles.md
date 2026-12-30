@@ -23,7 +23,7 @@ keeps the full compatibility profile.
 
 The release tags are `<version>-essentials`, `<major>.<minor>-essentials`
 and `essentials`. Keep the version pinned for repeatable installations.
-The `full` and `pdf` profiles can fetch public URLs on request. Essentials
+The `full` and `pdf` profiles can fetch public URLs only when `ALLOW_URL_CAPTURE=1` is explicitly set in `.env`. This grants the web service outbound access to submitted public pages. URL capture is disabled by default. The web container still has network access and this setting is not a firewall. Essentials
 and `images` do not offer this operation. Only Essentials omits trained
 models among the four standard profiles.
 
@@ -91,7 +91,7 @@ empty entries and lists that leave no installed operation stop startup.
 A known ID missing from this profile stays disabled. The list restricts
 operations, including direct submissions, previews and suggested next tools.
 It does not remove packages or change options inside an allowed operation.
-For example, omit both `html.to_pdf` and `html.to_image` to exclude URL capture.
+URL capture is disabled by default; explicitly set `ALLOW_URL_CAPTURE=1` only if you want the web service to fetch submitted public pages.
 There is no public settings endpoint.
 
 1. Let pending jobs finish, then run `docker compose stop`.

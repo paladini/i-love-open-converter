@@ -118,8 +118,8 @@ bytes exatos e o método de medição.
 | PDF digitalizado (até 20 páginas) | OCR local opcional para Word, Excel, Markdown, resumo ou tradução | DOCX, XLSX, ZIP, TXT ou PDF; a precisão do OCR varia |
 | PDF | Exportar para Markdown ou extrair imagens incorporadas | Arquivo ZIP |
 | Word, PowerPoint, Excel | Converter para PDF | PDF |
-| HTML (`.html`, `.htm`) ou URL pública | HTML para PDF | PDF |
-| HTML (`.html`, `.htm`) ou URL pública | HTML para imagens | Arquivo ZIP |
+| HTML (`.html`, `.htm`) ou URL pública quando habilitada | HTML para PDF | PDF |
+| HTML (`.html`, `.htm`) ou URL pública quando habilitada | HTML para imagens | Arquivo ZIP |
 | JPEG, PNG, WebP, BMP, TIFF | Digitalizar para PDF com recorte, rotação e prévia por página em cores, tons de cinza ou preto e branco; páginas A4, Carta (Letter) ou com dimensões da imagem; orientação automática, retrato ou paisagem; margens padrão ou sem margens | PDF; até 40 megapixels e 16.000 pixels por lado |
 
 Limites por job: 100 MB por arquivo, 500 MB por requisição, 10 arquivos e retenção por 24 horas.
@@ -128,7 +128,7 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 ## Início rápido com Docker
 
-**Comece pelo Essentials** para converter e comprimir imagens, reunir fotos em PDF, desfocar áreas selecionadas, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR, modelos de resumo e tradução e permitem acessar URLs enviadas por você. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
+**Comece pelo Essentials** para converter e comprimir imagens, reunir fotos em PDF, desfocar áreas selecionadas, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR e modelos de resumo e tradução. A captura de URLs fica desativada por padrão e pode ser ativada explicitamente com `ALLOW_URL_CAPTURE=1`. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
 
 Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar a imagem ou, em cópias com `local-essentials`, baixar dependências e compilar localmente. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
 
@@ -163,7 +163,7 @@ O app avisa quando o worker de conversão está indisponível; os jobs que aguar
 ## Limites e privacidade
 
 - Padrões: 100 MB por arquivo, 500 MB por requisição, 10 arquivos por job e retenção de 24 horas. Altere em `.env`.
-- A captura de URLs aceita recursos HTTP(S) públicos com limites; JavaScript e páginas autenticadas não são suportados. O worker processa arquivos offline.
+- Com `ALLOW_URL_CAPTURE=1`, o serviço web acessa recursos HTTP(S) públicos com limites; JavaScript e páginas autenticadas não são suportados. O worker processa arquivos offline.
 - O PDF oferece marcas visuais e assinaturas digitais com certificado PKCS#12. O verificador informa integridade criptográfica, alterações detectáveis e uma análise local da política de certificação, que pode divergir entre validadores. Ele não avalia confiança do certificado, revogação ou horário confiável. Marcas visuais são apenas aparência. Confira ocultações e resumos antes de compartilhar.
 - O app não inclui contas, analytics ou telemetria. Mantenha-o em rede confiável ou atrás de um proxy autenticado.
 
@@ -180,6 +180,7 @@ Deixe `ALLOWED_OPERATIONS` em branco para permitir todas as ferramentas instalad
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.9.1` |
 | `ALLOWED_OPERATIONS` | |
+| `ALLOW_URL_CAPTURE` | `0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |
