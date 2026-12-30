@@ -60,7 +60,7 @@ independente não tem afiliação com iLovePDF ou iLoveIMG.
 - **PDFs:** mesclar, dividir, comprimir, girar, organizar, editar, assinar,
   aplicar OCR, resumir, traduzir, comparar, ocultar e converter documentos.
 - **Imagens:** converter, comprimir, redimensionar, recortar, editar, aplicar
-  marcas d’água, remover fundos, desfocar rostos ou placas e criar PDFs a
+  marcas d’água, remover fundos, desfocar regiões manualmente e criar PDFs a
   partir de páginas digitalizadas.
 - **Documentos e páginas web:** converter arquivos Office, transformar páginas
   HTML em PDFs ou imagens e exportar PDFs para Markdown ou planilhas.

@@ -29,7 +29,7 @@ const messages = {
     toolsEyebrow: "A CAIXA DE FERRAMENTAS", toolsTitle: "O que vamos transformar?", toolsNote: "Escolha uma ferramenta para começar",
     categoryLabel: "Categorias de ferramentas", categoryAll: "Todas", categoryOrganize: "Organizar PDF", categoryOptimize: "Otimizar PDF", categoryConvert: "Converter PDF", categoryEdit: "Editar PDF", categorySecurity: "Segurança PDF", categoryIntelligence: "PDF Intelligence", categoryComingSoon: "Esta categoria será incluída em uma próxima etapa.",
     categoryWorkflows: "Fluxos de trabalho", imageOptimize: "Otimizar", imageCreate: "Criar", imageEdit: "Editar", imageConvert: "Converter", imageSecurity: "Segurança", comingSoon: "Em breve",
-    imageGroup: "Imagens", imageCount: "18 disponíveis", pdfGroup: "PDF", pdfCount: "33 ferramentas", convertCardTitle: "Converter para JPG",
+    imageGroup: "Imagens", imageCount: "16 disponíveis", pdfGroup: "PDF", pdfCount: "33 ferramentas", convertCardTitle: "Converter para JPG",
     fromSvgTitle: "Converter de SVG", fromSvgHint: "PNG, JPG ou WebP até 40 MP", fromSvgNote: "Conversão local de SVG estático. Scripts, animações e recursos externos são recusados.", svgFileTypes: "SVG estático · até 10 MiB", svgUnavailable: "A conversão de SVG exige um worker Linux isolado.",
     fromPsdTitle: "Converter de PSD", fromPsdHint: "PNG, JPG ou WebP até 40 MP", fromPsdNote: "O PSD é achatado localmente em uma imagem. Documentos com objetos inteligentes não são aceitos.", psdFileTypes: "PSD · RGB ou escala de cinza, 8 bits · até {maxFileMb} MB · 40 MP", psdUnavailable: "A conversão de PSD exige um worker Linux isolado.",
     fromHeicTitle: "Converter de HEIC", fromHeicHint: "JPG local · até 40 MP e 32.768 px por lado", fromHeicNote: "Conversão HEIC/HEIF local para JPG. Cada arquivo deve conter uma imagem estática de até 40 MP e 32.768 px por lado.", heicFileTypes: "HEIC, HEIF ou HIF · até {maxFileMb} MB · 40 MP · 32.768 px por lado", heicUnavailable: "A conversão de HEIC exige um worker Linux isolado com o decodificador local.", heicTooLarge: "A imagem HEIC/HEIF excede o limite de 40 MP ou a dimensão máxima.",
@@ -112,7 +112,7 @@ const messages = {
     toolsEyebrow: "THE TOOLBOX", toolsTitle: "What shall we transform?", toolsNote: "Choose a tool to get started",
     categoryLabel: "Tool categories", categoryAll: "All", categoryOrganize: "Organize PDF", categoryOptimize: "Optimize PDF", categoryConvert: "Convert PDF", categoryEdit: "Edit PDF", categorySecurity: "PDF security", categoryIntelligence: "PDF Intelligence", categoryComingSoon: "This category will be included in a future stage.",
     categoryWorkflows: "Workflows", imageOptimize: "Optimize", imageCreate: "Create", imageEdit: "Edit", imageConvert: "Convert", imageSecurity: "Security", comingSoon: "Coming soon",
-    imageGroup: "Images", imageCount: "18 available", pdfGroup: "PDF", pdfCount: "33 tools", convertCardTitle: "Convert to JPG",
+    imageGroup: "Images", imageCount: "16 available", pdfGroup: "PDF", pdfCount: "33 tools", convertCardTitle: "Convert to JPG",
     fromSvgTitle: "Convert from SVG", fromSvgHint: "PNG, JPG, or WebP up to 40 MP", fromSvgNote: "Local static SVG conversion. Scripts, animations, and external resources are rejected.", svgFileTypes: "Static SVG · up to 10 MiB", svgUnavailable: "SVG conversion requires an isolated Linux worker.",
     fromPsdTitle: "Convert from PSD", fromPsdHint: "PNG, JPG, or WebP up to 40 MP", fromPsdNote: "PSD files are flattened into one image locally. Documents with smart objects are not supported.", psdFileTypes: "PSD · RGB or grayscale, 8-bit · up to {maxFileMb} MB · 40 MP", psdUnavailable: "PSD conversion requires an isolated Linux worker.",
     fromHeicTitle: "Convert from HEIC", fromHeicHint: "Local JPG · up to 40 MP and 32,768 px on either side", fromHeicNote: "Local HEIC/HEIF to JPG conversion. Each file must contain one static image up to 40 MP and 32,768 px on either side.", heicFileTypes: "HEIC, HEIF, or HIF · up to {maxFileMb} MB · 40 MP · 32,768 px on either side", heicUnavailable: "HEIC conversion requires an isolated Linux worker with the local decoder.", heicTooLarge: "The HEIC/HEIF image is over the 40 MP or maximum dimension limit.",
@@ -402,8 +402,6 @@ const operationTitles = {
   "image.meme": "memeTitle",
   "image.upscale": "upscaleTitle",
   "image.remove_background": "removeBackgroundTitle",
-  "image.blur_faces": "blurFacesTitle",
-  "image.blur_plates": "blurPlatesTitle",
   "image.blur_regions": "blurRegionsTitle",
   "image.editor": "editorTitle",
   "image.crop": "cropImageTitle",
@@ -451,12 +449,11 @@ function selectTool(operation, userInitiated = false) {
   if (operation === "image.convert" || operation === "image.meme") outputFormat.value = "JPEG";
   if (operation === "image.upscale") outputFormat.value = "PNG";
   if (operation === "image.remove_background") outputFormat.value = "PNG";
-  if (operation === "image.blur_faces") outputFormat.value = "PNG";
   if (operation === "image.from_svg") outputFormat.value = "PNG";
   if (operation === "image.from_psd") outputFormat.value = "PNG";
   if (operation === "image.from_heic") outputFormat.value = "JPEG";
   if (operation === "image.from_raw") outputFormat.value = "JPEG";
-  if (["image.blur_plates", "image.blur_regions"].includes(operation)) outputFormat.value = "PNG";
+  if (operation === "image.blur_regions") outputFormat.value = "PNG";
   document.querySelector('#extract-images-link').hidden = operation !== 'pdf.to_image' || !capabilityData?.enabled.has('pdf.extract_images');
   document.querySelectorAll("[data-tool]").forEach((tool) => {
     const selected = tool.dataset.tool === operation;
@@ -497,8 +494,6 @@ function selectTool(operation, userInitiated = false) {
   document.querySelector('[data-option="upscale-scale"]').hidden = operation !== "image.upscale";
   document.querySelector('[data-option="upscale-limit"]').hidden = operation !== "image.upscale";
   document.querySelector('[data-option="remove-background-note"]').hidden = operation !== "image.remove_background";
-  document.querySelector('[data-option="blur-faces-note"]').hidden = operation !== "image.blur_faces";
-  document.querySelector('[data-option="blur-plates-note"]').hidden = operation !== "image.blur_plates";
   document.querySelector('[data-option="blur-regions-note"]').hidden = operation !== "image.blur_regions";
   document.querySelector('[data-option="svg-note"]').hidden = operation !== "image.from_svg";
   document.querySelector('[data-option="psd-note"]').hidden = operation !== "image.from_psd";
@@ -522,7 +517,7 @@ function selectTool(operation, userInitiated = false) {
           : operation === "image.from_jpg"
             ? ".jpg,.jpeg,image/jpeg"
             : ".jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff";
-  fileInput.multiple = ["pdf.merge", "pdf.compress", "pdf.rotate", "image.to_pdf"].includes(operation) || (operation.startsWith("image.") && operation !== "image.editor" && operation !== "image.meme" && operation !== "image.upscale" && operation !== "image.remove_background" && operation !== "image.blur_faces" && operation !== "image.blur_plates" && operation !== "image.blur_regions" && operation !== "image.from_svg" && operation !== "image.from_psd");
+  fileInput.multiple = ["pdf.merge", "pdf.compress", "pdf.rotate", "image.to_pdf"].includes(operation) || (operation.startsWith("image.") && operation !== "image.editor" && operation !== "image.meme" && operation !== "image.upscale" && operation !== "image.remove_background" && operation !== "image.blur_regions" && operation !== "image.from_svg" && operation !== "image.from_psd");
   document.querySelector("#drop-title").textContent = t(isPdf ? "pdfDropTitle" : "imageDropTitle");
   const fileTypes = document.querySelector("#file-types");
   fileTypes.dataset.i18n = isPdf ? "pdfFileTypes" : operation === "image.from_jpg" ? "jpgFileTypes" : operation === "image.from_svg" ? "svgFileTypes" : operation === "image.from_psd" ? "psdFileTypes" : operation === "image.from_heic" ? "heicFileTypes" : operation === "image.from_raw" ? "rawFileTypes" : "fileTypes";
@@ -564,12 +559,12 @@ const categoryOperations = {
   edit: ["pdf.watermark", "pdf.page_numbers", "image.watermark"],
   security: [],
   intelligence: [],
-  images: ["image.convert", "image.from_jpg", "image.from_svg", "image.from_psd", "image.from_heic", "image.from_raw", "image.resize", "image.compress", "image.rotate", "image.to_pdf", "image.meme", "image.upscale", "image.remove_background", "image.blur_faces", "image.editor", "image.crop", "image.watermark"],
+  images: ["image.convert", "image.from_jpg", "image.from_svg", "image.from_psd", "image.from_heic", "image.from_raw", "image.resize", "image.compress", "image.rotate", "image.to_pdf", "image.meme", "image.upscale", "image.remove_background", "image.editor", "image.crop", "image.watermark"],
   "img-optimize": ["image.resize", "image.compress", "image.rotate"],
   "img-edit": ["image.crop", "image.watermark", "image.editor", "image.remove_background"],
   "img-convert": ["image.convert", "image.from_jpg", "image.from_svg", "image.from_psd", "image.from_heic", "image.from_raw"],
   "img-create": ["image.meme", "image.upscale"],
-  "img-security": ["image.blur_faces", "image.blur_plates", "image.blur_regions"],
+  "img-security": ["image.blur_regions"],
 };
 
 const catalogTaskAliases = {

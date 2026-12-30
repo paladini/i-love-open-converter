@@ -1658,10 +1658,10 @@ def test_home_page_has_image_and_pdf_groups_and_local_assets(settings):
     assert "PDF" in response.text
     assert "image.convert" in response.text
     assert "https://" not in response.text
-    assert response.text.count('class="tool-card"') + response.text.count('class="tool-card ') == 52
+    assert response.text.count('class="tool-card"') + response.text.count('class="tool-card ') == 50
     assert "Fluxos de trabalho" in response.text
     assert "PDF para Markdown" in response.text
-    assert "Desfocar cara" in response.text
+    assert "Desfocar cara" not in response.text
     assert 'data-category="workflows"' in response.text
     assert 'data-category="img-optimize"' in response.text
     assert 'data-tool="image.meme"' in response.text
@@ -1676,7 +1676,7 @@ def test_home_page_has_image_and_pdf_groups_and_local_assets(settings):
     assert 'data-starter-tool="image.compress"' in response.text
     assert response.text.count('class="starter-action"') == 4
     assert 'value="GIF" data-format-for="image.convert,image.from_jpg"' in response.text
-    assert 'data-tool="image.blur_faces"' in response.text
+    assert 'data-tool="image.blur_faces"' not in response.text
     assert 'data-option="remove-background-note"' in response.text
     assert 'id="upscale-dimensions"' in response.text
     assert 'id="meme-top-text"' in response.text
@@ -1695,13 +1695,8 @@ def test_home_page_has_image_and_pdf_groups_and_local_assets(settings):
     assert 'upscaleScaleLabel: "Scale"' in script
     assert 'removeBackgroundTitle: "Remover fundo"' in script
     assert 'removeBackgroundTitle: "Remove background"' in script
-    assert 'blurFacesTitle: "Desfocar cara"' in script
-    assert 'blurFacesTitle: "Blur faces"' in script
-    assert 'blurFacesHint: "Desfoque frontal e de perfil local; até 40 MP."' in script
-    assert 'blurFacesHint: "Blur frontal and profile faces locally; up to 40 MP."' in script
-    assert 'data-option="blur-faces-note"' in response.text
-    assert 'imageCount: "18 available"' in script
-    assert 'data-tool="image.blur_plates"' in response.text
+    assert 'imageCount: "16 available"' in script
+    assert 'data-tool="image.blur_plates"' not in response.text
     assert 'data-tool="image.blur_regions"' in response.text
     assert 'data-i18n-aria="blurRegionsLabel"' in response.text
     assert 'blurRegionsLabel: "Seleção de regiões"' in script
@@ -1995,27 +1990,6 @@ def test_background_removal_worker_failure_has_no_partial_output(settings, jpeg_
     assert not list((settings.jobs_dir / submitted.json()["job_id"] / "output").glob("*"))
 
 
-def test_face_blur_no_faces_fails_without_downloadable_output(settings, jpeg_bytes, monkeypatch):
-    from i_love_open_converter import image_ops
-
-    monkeypatch.setattr(image_ops, "_detect_face_regions", lambda _image: [])
-    with TestClient(create_app(settings)) as client:
-        submitted = client.post(
-            "/api/jobs",
-            data={"operation": "image.blur_faces", "options": json.dumps({"format": "PNG"})},
-            files=_multipart("photo.jpg", jpeg_bytes),
-        )
-        assert submitted.status_code == 202
-        assert process_one_job(settings)
-        status = client.get(submitted.json()["status_url"])
-        download = client.get(f"{submitted.json()['status_url']}/download")
-
-    assert status.json()["state"] == "failed"
-    assert status.json()["error"]["code"] == "no_faces_detected"
-    assert download.status_code == 409
-    assert not list((settings.jobs_dir / submitted.json()["job_id"] / "output").glob("*"))
-
-
 def test_blur_tools_are_listed_and_manual_regions_process(settings, jpeg_bytes):
     with TestClient(create_app(settings)) as client:
         page = client.get("/")
@@ -2037,7 +2011,7 @@ def test_blur_tools_are_listed_and_manual_regions_process(settings, jpeg_bytes):
         status = client.get(submitted.json()["status_url"])
         download = client.get(f"{submitted.json()['status_url']}/download")
 
-    assert 'data-tool="image.blur_plates"' in page.text
+    assert 'data-tool="image.blur_plates"' not in page.text
     assert 'data-tool="image.blur_regions"' in page.text
     assert 'id="blur-region-canvas"' in page.text
     assert status.json()["state"] == "succeeded"
@@ -2065,30 +2039,7 @@ def test_manual_blur_invalid_region_is_rejected_before_job_creation(settings, jp
         assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
 
 
-def test_plate_blur_no_detection_fails_without_downloadable_output(
-    settings, jpeg_bytes, monkeypatch
-):
-    from i_love_open_converter import image_ops
-
-    monkeypatch.setattr(image_ops, "_detect_plate_regions", lambda _image: [])
-    with TestClient(create_app(settings)) as client:
-        submitted = client.post(
-            "/api/jobs",
-            data={"operation": "image.blur_plates", "options": json.dumps({"format": "PNG"})},
-            files=_multipart("photo.jpg", jpeg_bytes),
-        )
-        assert submitted.status_code == 202
-        assert process_one_job(settings)
-        status = client.get(submitted.json()["status_url"])
-        download = client.get(f"{submitted.json()['status_url']}/download")
-
-    assert status.json()["state"] == "failed"
-    assert status.json()["error"]["code"] == "no_plates_detected"
-    assert download.status_code == 409
-    assert not list((settings.jobs_dir / submitted.json()["job_id"] / "output").glob("*"))
-
-
-@pytest.mark.parametrize("operation", ["image.blur_plates", "image.blur_regions"])
+@pytest.mark.parametrize("operation", ["image.blur_regions"])
 @pytest.mark.parametrize(
     "rejection", ["no_file", "multiple_files", "invalid_format", "unsupported_input", "over_40_mp"]
 )
@@ -2121,32 +2072,6 @@ def test_sensitive_blur_api_rejects_invalid_requests(
         response = client.post("/api/jobs", data=data, files=files)
 
     assert response.status_code in {400, 415, 422}
-    with sqlite3.connect(settings.database_path) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
-
-
-def test_face_blur_rejects_multiple_files_and_over_40_megapixels(settings, jpeg_bytes, monkeypatch):
-    from i_love_open_converter import http_runtime as main
-
-    multiple = [
-        ("files", ("one.jpg", jpeg_bytes, "image/jpeg")),
-        ("files", ("two.jpg", jpeg_bytes, "image/jpeg")),
-    ]
-    with TestClient(create_app(settings)) as client:
-        multiple_response = client.post(
-            "/api/jobs",
-            data={"operation": "image.blur_faces"},
-            files=multiple,
-        )
-        monkeypatch.setattr(main, "inspect_image_dimensions", lambda _path: (5000, 9000))
-        oversized = client.post(
-            "/api/jobs",
-            data={"operation": "image.blur_faces"},
-            files=_multipart("photo.jpg", jpeg_bytes),
-        )
-
-    assert multiple_response.status_code == 422
-    assert oversized.status_code == 422
     with sqlite3.connect(settings.database_path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM conversion_jobs").fetchone()[0] == 0
 

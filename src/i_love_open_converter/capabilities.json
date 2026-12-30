@@ -41,29 +41,6 @@
       "included": true
     },
     {
-      "id": "image-privacy",
-      "product": "images",
-      "python_packages": [
-        "opencv-python-headless"
-      ],
-      "system_packages": [],
-      "executables": [],
-      "models": [
-        "OpenCV bundled Haar classifier assets"
-      ],
-      "assets": [],
-      "architectures": [
-        "linux/amd64",
-        "linux/arm64"
-      ],
-      "worker_network": "none",
-      "requires": [
-        "document-runtime"
-      ],
-      "apt_packages": [],
-      "included": true
-    },
-    {
       "id": "image-background",
       "product": "images",
       "python_packages": [
@@ -834,38 +811,6 @@
       "name": {
         "pt-BR": "Remover fundo",
         "en": "Remove background"
-      }
-    },
-    {
-      "id": "image.blur_faces",
-      "product": "images",
-      "pack": "image-privacy",
-      "status": "implemented",
-      "handler": "image",
-      "modules": [
-        "image"
-      ],
-      "template": "index.html",
-      "assets": [],
-      "name": {
-        "pt-BR": "Desfocar rostos",
-        "en": "Blur faces"
-      }
-    },
-    {
-      "id": "image.blur_plates",
-      "product": "images",
-      "pack": "image-privacy",
-      "status": "implemented",
-      "handler": "image",
-      "modules": [
-        "image"
-      ],
-      "template": "index.html",
-      "assets": [],
-      "name": {
-        "pt-BR": "Desfocar placas",
-        "en": "Blur license plates"
       }
     },
     {
@@ -1864,7 +1809,6 @@
     "image-background",
     "image-heif",
     "image-manual-privacy",
-    "image-privacy",
     "image-psd",
     "image-raster",
     "image-raw",

@@ -658,9 +658,6 @@ image-background = [
     { name = "onnxruntime" },
     { name = "rembg", extra = ["cpu"] },
 ]
-image-privacy = [
-    { name = "opencv-python-headless" },
-]
 image-psd = [
     { name = "olefile" },
     { name = "psd-tools", extra = ["composite"] },
@@ -734,7 +731,6 @@ image-background = [
     { name = "onnxruntime", specifier = "==1.32.0" },
     { name = "rembg", extras = ["cpu"], specifier = "==2.0.92" },
 ]
-image-privacy = [{ name = "opencv-python-headless", specifier = "==4.14.0.94" }]
 image-psd = [
     { name = "olefile", specifier = "==0.47" },
     { name = "psd-tools", extras = ["composite"], specifier = "==1.28.0" },

@@ -57,7 +57,7 @@ not affiliated with iLovePDF or iLoveIMG.
 - **PDFs:** merge, split, compress, rotate, organize, edit, sign, OCR,
   summarize, translate, compare, redact, and convert documents.
 - **Images:** convert, compress, resize, crop, edit, add watermarks, remove
-  backgrounds, blur faces or plates, and create PDFs from scanned pages.
+  backgrounds, manually blur image regions, and create PDFs from scanned pages.
 - **Documents and web pages:** convert Office files, turn HTML pages into PDFs
   or images, and export PDFs to Markdown or spreadsheets.
 - **Guided workflows:** find tools with task shortcuts or search, then pass

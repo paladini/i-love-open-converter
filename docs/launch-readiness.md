@@ -19,7 +19,8 @@ outputs on synthetic inputs. Avoid promises of parity or affiliation.
 | Convert photos to PDF | Included in candidate | Verify ordered export in the released image. Scanner workflows remain excluded. |
 | Blur selected image regions | Included in candidate | Verify selection, result and download without automatic classifiers. |
 | Office conversion, OCR, summaries and translation | Omitted | PDF and full include trained models |
-| Background removal and automatic face blur | Omitted | Images and full include trained models or classifiers |
+| Background removal | Omitted | Images and full include trained models |
+| Automatic face and plate blur | Omitted | Removed from the next version; select regions manually |
 | Convert a public web address | Omitted | URL capture on supported builds makes outbound requests |
 
 Essentials is published from [1.9.0](https://github.com/paladini/i-love-open-converter/releases/tag/v1.9.0) in GHCR and Docker Hub for AMD64 and ARM64. The quick-start ZIP and its checksum are attached to that release. The 1.9.1 candidate adds basic photo export. Verify its images and quick-start ZIP before the announcement. Read the [profile guide](deployment-profiles.md), keep version tags pinned and drain queues before switching profiles. Never silently install a model-enabled fallback. Only Essentials omits trained models among the standard profiles.

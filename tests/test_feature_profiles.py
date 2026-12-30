@@ -54,7 +54,7 @@ def test_model_free_contract_accepts_reviewed_essentials_and_rejects_other_profi
                 resolve_profile(
                     source_manifest, profile, architecture=architecture, require_model_free=True
                 )
-        for pack in ("pdf-core", "pdf-office-export", "image-to-pdf", "image-privacy"):
+        for pack in ("pdf-core", "pdf-office-export", "image-to-pdf"):
             with pytest.raises(PROFILE_ERROR, match="unreviewed packs"):
                 resolve_profile(
                     source_manifest,
@@ -395,12 +395,9 @@ def test_essentials_keeps_only_local_document_tools(source_manifest, tmp_path, a
     )
 
 
-def test_custom_privacy_pack_preserves_manual_blur_without_unrelated_raster_tools(source_manifest):
-    selection = resolve_profile(source_manifest, "custom", ("image-privacy",))
-    assert {"image.blur_regions", "image.blur_faces", "image.blur_plates"} <= set(
-        selection["operations"]
-    )
-    assert "image.resize" not in selection["operations"]
+def test_retired_privacy_pack_is_rejected(source_manifest):
+    with pytest.raises(PROFILE_ERROR, match="image-manual-privacy"):
+        resolve_profile(source_manifest, "custom", ("image-privacy",))
 
 
 def test_manual_privacy_pack_omits_classifiers_and_unrelated_tools(source_manifest):
@@ -682,3 +679,11 @@ def test_essentials_worker_rejects_scanner_job_queued_by_full(
         assert status["state"] == "failed"
         assert status["error"]["code"] == "operation_unavailable"
         assert not (settings.jobs_dir / submitted.json()["job_id"] / "input").exists()
+
+
+@pytest.mark.parametrize("profile", ["full", "images", "pdf", "essentials"])
+def test_classifier_tools_are_absent_from_all_canonical_profiles(source_manifest, profile):
+    selection = resolve_profile(source_manifest, profile)
+    assert {"image.blur_faces", "image.blur_plates"}.isdisjoint(selection["operations"])
+    assert "image-privacy" not in selection["included_packs"]
+    assert "image-privacy" not in selection["python_groups"]

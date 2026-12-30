@@ -285,8 +285,8 @@ def test_raw_catalog_and_form_are_available_in_both_languages(settings):
     assert 'fromRawTitle: "Converter de RAW"' in script
     assert 'fromRawTitle: "Convert from RAW"' in script
     assert ".3fr" in script and ".srw" in script and ".x3f" not in script
-    assert 'imageCount: "18 dispon\u00edveis"' in script
-    assert 'imageCount: "18 available"' in script
+    assert 'imageCount: "16 dispon\u00edveis"' in script
+    assert 'imageCount: "16 available"' in script
 
 
 def test_real_camera_raw_fixture_decodes_and_renders_a_bounded_image():

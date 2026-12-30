@@ -9,7 +9,6 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 import i_love_open_converter.image_ops as image_ops
 from i_love_open_converter.image_ops import (
     InvalidImageError,
-    NoFacesDetectedError,
     UnsupportedImageError,
     _fit_meme_caption,
     convert_image,
@@ -397,57 +396,6 @@ def test_background_removal_applies_exif_orientation_before_inference(tmp_path, 
         assert result.mode == "RGBA"
 
 
-def test_face_blur_blurs_detected_region_and_preserves_dimensions(tmp_path, monkeypatch):
-    source = tmp_path / "source.png"
-    destination = tmp_path / "blurred.png"
-    image = Image.new("RGB", (100, 80), "white")
-    ImageDraw.Draw(image).rectangle((30, 20, 49, 39), fill="black")
-    image.save(source)
-    monkeypatch.setattr(image_ops, "_detect_face_regions", lambda _image: [(30, 20, 50, 40)])
-
-    process_image(source, destination, "image.blur_faces", {"format": "PNG"})
-
-    with Image.open(destination) as result:
-        assert result.size == (100, 80)
-        assert result.getpixel((10, 10)) == (255, 255, 255)
-        assert result.getpixel((40, 30)) != (0, 0, 0)
-
-
-def test_face_blur_applies_exif_orientation_before_detection(tmp_path, monkeypatch):
-    source = tmp_path / "rotated.jpg"
-    destination = tmp_path / "oriented-blur.png"
-    original = Image.new("RGB", (8, 12), "blue")
-    exif = Image.Exif()
-    exif[274] = 6
-    original.save(source, exif=exif)
-    original.close()
-    seen_sizes = []
-
-    def detect(image):
-        seen_sizes.append(image.size)
-        return [(2, 2, 8, 8)]
-
-    monkeypatch.setattr(image_ops, "_detect_face_regions", detect)
-
-    process_image(source, destination, "image.blur_faces", {"format": "PNG"})
-
-    assert seen_sizes == [(12, 8)]
-    with Image.open(destination) as result:
-        assert result.size == (12, 8)
-
-
-def test_face_blur_fails_when_no_faces_are_detected(tmp_path, monkeypatch):
-    source = tmp_path / "source.png"
-    destination = tmp_path / "blurred.png"
-    Image.new("RGB", (8, 6), "white").save(source)
-    monkeypatch.setattr(image_ops, "_detect_face_regions", lambda _image: [])
-
-    with pytest.raises(NoFacesDetectedError):
-        process_image(source, destination, "image.blur_faces", {"format": "PNG"})
-
-    assert not destination.exists()
-
-
 def test_manual_region_blur_only_changes_selected_area_and_preserves_size(tmp_path):
     source = tmp_path / "source.png"
     destination = tmp_path / "blurred.png"
@@ -488,43 +436,3 @@ def test_manual_blur_regions_reject_more_than_twenty_rectangles():
     regions = [{"x": 0, "y": 0, "width": 0.1, "height": 0.1}] * 21
     with pytest.raises(image_ops.InvalidImageOptionsError):
         image_ops.validate_image_blur_regions(regions, 100, 80)
-
-
-def test_plate_blur_fails_when_detection_is_empty(tmp_path, monkeypatch):
-    source = tmp_path / "source.png"
-    destination = tmp_path / "blurred.png"
-    Image.new("RGB", (8, 6), "white").save(source)
-    monkeypatch.setattr(image_ops, "_detect_plate_regions", lambda _image: [])
-
-    with pytest.raises(image_ops.NoPlatesDetectedError):
-        process_image(source, destination, "image.blur_plates", {"format": "PNG"})
-
-    assert not destination.exists()
-
-
-def test_plate_blur_blurs_detected_region_and_preserves_size(tmp_path, monkeypatch):
-    source = tmp_path / "source.png"
-    destination = tmp_path / "blurred.png"
-    image = Image.new("RGB", (100, 80), "white")
-    ImageDraw.Draw(image).rectangle((30, 20, 49, 39), fill="black")
-    image.save(source)
-    monkeypatch.setattr(image_ops, "_detect_plate_regions", lambda _image: [(30, 20, 50, 40)])
-
-    process_image(source, destination, "image.blur_plates", {"format": "PNG"})
-
-    with Image.open(destination) as result:
-        assert result.size == (100, 80)
-        assert result.getpixel((5, 5)) == (255, 255, 255)
-        assert result.getpixel((40, 30)) != (0, 0, 0)
-
-
-def test_bundled_plate_cascades_load_and_detect_on_local_image():
-    image = Image.new("RGB", (800, 600), "white")
-
-    cv2, cascades = image_ops._plate_cascades()
-    regions = image_ops._detect_plate_regions(image)
-
-    assert cv2.__file__
-    assert cascades
-    assert any(not cascade.empty() for cascade in cascades)
-    assert regions == []

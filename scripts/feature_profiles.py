@@ -206,6 +206,11 @@ def resolve_profile(
             raise ProfileError("The custom profile needs at least one --packs value.")
         if len(custom_packs) != len(set(custom_packs)):
             raise ProfileError("Custom pack names cannot be repeated.")
+        if "image-privacy" in custom_packs:
+            raise ProfileError(
+                "The image-privacy pack was removed. Select image-manual-privacy "
+                "for manual region blur; automatic face and plate detection are unavailable."
+            )
         unknown = sorted(set(custom_packs) - packs_by_id.keys())
         if unknown:
             raise ProfileError(f"Unknown capability packs: {', '.join(unknown)}.")
@@ -216,9 +221,6 @@ def resolve_profile(
                 f"selected directly: {', '.join(dependency_only)}."
             )
         selected = set(custom_packs)
-        # Preserve manual blur for existing custom image-privacy installations.
-        if "image-privacy" in selected:
-            selected.add("image-manual-privacy")
         # Existing custom pdf-core installations include OCR-assisted forms.
         if "pdf-core" in selected:
             selected.add("pdf-forms")

@@ -610,25 +610,7 @@ async def process_upload_form(
                                 }
                             },
                         )
-                if operation == "image.blur_faces":
-                    try:
-                        width, height = runtime.inspect_image_dimensions(destination)
-                    except runtime.InvalidImageError as exc:
-                        raise HTTPException(
-                            status_code=422,
-                            detail={"error": {"code": "invalid_file"}},
-                        ) from exc
-                    if width * height > runtime.MAX_FACE_BLUR_PIXELS:
-                        raise HTTPException(
-                            status_code=422,
-                            detail={
-                                "error": {
-                                    "code": "invalid_options",
-                                    "message": "A imagem excede o limite de 40 MP.",
-                                }
-                            },
-                        )
-                if operation in {"image.blur_plates", "image.blur_regions"}:
+                if operation == "image.blur_regions":
                     try:
                         width, height = runtime.inspect_image_dimensions(destination)
                     except runtime.InvalidImageError as exc:

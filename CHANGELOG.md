@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Removed
+
+- Remove automatic face and plate blur and the `image-privacy` pack. Select `image-manual-privacy` and mark regions manually instead. Finish queued jobs and preserve inputs before upgrading. (#191, @paladini)
+
 ## [1.9.1] - 2026-12-30
 
 ### Added

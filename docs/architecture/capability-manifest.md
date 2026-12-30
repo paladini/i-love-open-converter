@@ -61,7 +61,7 @@ transitive pack dependencies as well as selected packs.
 
 | Pack or dependency | Known model or trained data | Current opt-in policy |
 | --- | --- | --- |
-| `image-privacy`, `image-to-pdf`, `pdf-office-export` | Haar classifier files shipped by OpenCV. Face and plate detection use them. Scanner and Office export install them without necessarily using them. | Rejected. |
+| `image-to-pdf`, `pdf-office-export` | Haar classifier files shipped by OpenCV. Scanner and Office export install them without necessarily using them. Automatic face and plate detection have been removed. | Rejected. |
 | `image-background` | U2NetP for background removal. | Rejected. |
 | `pdf-ocr` | Tesseract English and Portuguese trained data. | Rejected, including when pulled in by another pack. |
 | `pdf-summary`, `pdf-translation` | FLAN-T5 and Argos translation models. | Rejected, including their OCR dependency. |
