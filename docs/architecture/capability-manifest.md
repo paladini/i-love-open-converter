@@ -48,3 +48,44 @@ so they read the same contract.
 The manifest does not define a third-party plugin API. New first-party
 operations still need reviewed source code, tests, locked dependencies, and a
 registered handler/module before a profile can include them.
+
+## Trained assets and the opt-in build check
+
+The `models` field inventories known trained assets installed by a pack, not
+only models used by an enabled operation. The OpenCV wheel includes Haar
+classifier files even in the scanner pack. PDF Office export installs that
+wheel through `pdf2docx`. The OCR pack installs English and Portuguese
+Tesseract trained data. The background, summary and translation packs install
+their respective neural models. The profile selection includes models from
+transitive pack dependencies as well as selected packs.
+
+| Pack or dependency | Known model or trained data | Current opt-in policy |
+| --- | --- | --- |
+| `image-privacy`, `image-to-pdf`, `pdf-office-export` | Haar classifier files shipped by OpenCV. Face and plate detection use them. Scanner and Office export install them without necessarily using them. | Rejected. |
+| `image-background` | U2NetP for background removal. | Rejected. |
+| `pdf-ocr` | Tesseract English and Portuguese trained data. | Rejected, including when pulled in by another pack. |
+| `pdf-summary`, `pdf-translation` | FLAN-T5 and Argos translation models. | Rejected, including their OCR dependency. |
+| `image-raster`, `pdf-core`, `document-runtime` | No known trained assets in the reviewed packages and dependency closure. | Accepted after dependency and payload checks. |
+| All remaining packs | Not yet reviewed for this policy. | Rejected until separately reviewed. |
+
+Classical edge detection and image transforms are not classified as trained
+models merely because they use OpenCV. The wheel's included classifiers still
+need to be accounted for in an image that installs that wheel.
+
+For a conservative, opt-in check during the transition, build with
+`--build-arg REQUIRE_MODEL_FREE=1`. The default remains `0` for compatibility.
+The check currently accepts Essentials and a custom `image-raster` selection.
+It rejects every unreviewed pack, including dependencies, and checks the Python
+lockfile dependency closure and system packages against a reviewed allowlist.
+Custom `pdf-core` currently selects `pdf-forms` and OCR for compatibility, so
+it is rejected under this opt-in policy. The check does not strip packages or
+silently disable operations. Its output records `require_model_free` in the
+profile selection.
+
+The image build also checks known inference modules, the Tesseract executable,
+and known model file patterns in the application environment and standard
+asset locations. This targeted check does not prove that all files or native
+libraries contain no trained data. Add evidence and tests before expanding the
+reviewed boundary. Model-free does not mean offline: network isolation is a
+separate concern. This policy does not change existing published profiles,
+versions or tags.

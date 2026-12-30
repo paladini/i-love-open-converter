@@ -2,19 +2,23 @@
 
 ARG PROFILE=full
 ARG FEATURE_PACKS=
+ARG REQUIRE_MODEL_FREE=0
 
 FROM python:3.14-slim AS profile-definition
 ARG PROFILE
 ARG FEATURE_PACKS
+ARG REQUIRE_MODEL_FREE
 ARG TARGETPLATFORM
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY src/i_love_open_converter/capabilities.json ./src/i_love_open_converter/capabilities.json
 COPY scripts/feature_profiles.py ./scripts/feature_profiles.py
-RUN python /app/scripts/feature_profiles.py plan \
+RUN case "$REQUIRE_MODEL_FREE" in 0) model_free_flag='' ;; 1) model_free_flag='--require-model-free' ;; *) echo 'REQUIRE_MODEL_FREE must be 0 or 1' >&2; exit 1 ;; esac; \
+    python /app/scripts/feature_profiles.py plan \
         --profile "$PROFILE" \
         --packs "$FEATURE_PACKS" \
         --architecture "$TARGETPLATFORM" \
+        $model_free_flag \
     > /app/profile-selection.json \
     && python -c "import json; from pathlib import Path; root=Path('/app/profile-selection'); root.mkdir(); [ (root / pack).touch() for pack in json.loads(Path('/app/profile-selection.json').read_text(encoding='utf-8'))['included_packs'] ]"
 
@@ -153,6 +157,7 @@ RUN set -eu; \
 FROM python:3.14-slim AS app-builder
 ARG PROFILE
 ARG FEATURE_PACKS
+ARG REQUIRE_MODEL_FREE
 ARG TARGETPLATFORM
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -168,9 +173,11 @@ COPY licenses ./licenses
 COPY scripts/feature_profiles.py ./scripts/feature_profiles.py
 COPY --from=profile-definition /app/profile-selection /app/profile-selection
 COPY src/i_love_open_converter ./profile-source
-RUN python scripts/feature_profiles.py prepare \
+RUN case "$REQUIRE_MODEL_FREE" in 0) model_free_flag='' ;; 1) model_free_flag='--require-model-free' ;; *) exit 1 ;; esac; \
+    python scripts/feature_profiles.py prepare \
         --profile "$PROFILE" \
         --packs "$FEATURE_PACKS" \
+        $model_free_flag \
         --architecture "$TARGETPLATFORM" \
         --manifest /app/profile-source/capabilities.json \
         --source-root /app/profile-source \
@@ -184,8 +191,10 @@ RUN set -eu; \
         python /app/docker/install_translation_models.py; \
     fi
 RUN --mount=type=cache,target=/root/.cache/uv \
+    case "$REQUIRE_MODEL_FREE" in 0) model_free_flag='' ;; 1) model_free_flag='--require-model-free' ;; *) exit 1 ;; esac; \
     uv run --no-project python scripts/feature_profiles.py sync \
         --profile "$PROFILE" --packs "$FEATURE_PACKS" \
+        $model_free_flag \
         --manifest /app/src/i_love_open_converter/capabilities.json
 COPY --from=rawpy-builder /profile-assets/rawpy/wheel /tmp/rawpy-wheel
 RUN if uv run --no-project python -c "from pathlib import Path; raise SystemExit(0 if any(Path('/tmp/rawpy-wheel').glob('rawpy-*.whl')) else 1)"; then \
@@ -194,6 +203,7 @@ RUN if uv run --no-project python -c "from pathlib import Path; raise SystemExit
     rm -rf /tmp/rawpy-wheel
 
 FROM python:3.14-slim AS runtime
+ARG REQUIRE_MODEL_FREE
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -231,6 +241,9 @@ ENV VERAPDF_BIN=/opt/verapdf/verapdf \
 
 COPY docker/profile-smoke.py /tmp/profile-smoke.py
 RUN --network=none /app/.venv/bin/python /tmp/profile-smoke.py
+COPY docker/check_model_free.py /tmp/check_model_free.py
+RUN --network=none if [ "$REQUIRE_MODEL_FREE" = 1 ]; then /app/.venv/bin/python /tmp/check_model_free.py; fi \
+    && rm /tmp/check_model_free.py
 
 FROM scratch AS smoke-fixtures
 COPY tests/fixtures/raw/Canon-EOS-D60.CRW tests/fixtures/heic/example.heic /smoke-fixtures/
