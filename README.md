@@ -175,6 +175,7 @@ Leave `ALLOWED_OPERATIONS` empty for all installed tools. Set `ALLOWED_OPERATION
 | `APP_PORT` | `8080` |
 | `IMAGE_TAG` | `1.9.1` |
 | `ALLOWED_OPERATIONS` | |
+| `ALLOW_URL_CAPTURE` | `0` |
 | `MAX_FILE_SIZE_MB` | `100` |
 | `MAX_TOTAL_UPLOAD_MB` | `500` |
 | `MAX_FILES_PER_JOB` | `10` |
