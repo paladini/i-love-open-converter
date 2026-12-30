@@ -103,8 +103,10 @@ def test_model_free_plan_rejects_extras_in_project_and_lock(tmp_path, source):
     manifest.write_bytes((ROOT / "src/i_love_open_converter/capabilities.json").read_bytes())
     project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    original_project, original_lock = project, lock
     if source == "project":
-        project = project.replace('"uvicorn==0.56.0"', '"uvicorn[standard]==0.56.0"')
+        project, count = re.subn(r'("uvicorn)(==[^"]+")', r"\1[standard]\2", project)
+        assert count == 1
     elif source == "group":
         project = project.replace('image-raster = ["pillow==', 'image-raster = ["pillow[test]==')
     elif source == "locked-project":
@@ -117,6 +119,10 @@ def test_model_free_plan_rejects_extras_in_project_and_lock(tmp_path, source):
             'image-raster = [\n    { name = "pillow", extra = ["test"] },',
             1,
         )
+    if source in {"project", "group"}:
+        assert project != original_project
+    else:
+        assert lock != original_lock
     (tmp_path / "pyproject.toml").write_text(project, encoding="utf-8")
     (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
     result = subprocess.run(
