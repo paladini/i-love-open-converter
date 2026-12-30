@@ -20,7 +20,9 @@ SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "essentials", "custom"}
 PROFILE_SHARED_PACKS = {"images": ("image-to-pdf",), "pdf": ("image-to-pdf",)}
 # Conservative reviewed boundary. Other packs must be split and audited before
 # opting them in. Dependency closure is checked, not only selected operations.
-MODEL_FREE_REVIEWED_PACKS = frozenset({"image-raster", "pdf-core", "document-runtime"})
+MODEL_FREE_REVIEWED_PACKS = frozenset(
+    {"image-raster", "image-manual-privacy", "pdf-core", "document-runtime"}
+)
 MODEL_FREE_PYTHON_PACKAGES = frozenset(
     {
         "annotated-doc",
@@ -214,13 +216,16 @@ def resolve_profile(
                 f"selected directly: {', '.join(dependency_only)}."
             )
         selected = set(custom_packs)
+        # Preserve manual blur for existing custom image-privacy installations.
+        if "image-privacy" in selected:
+            selected.add("image-manual-privacy")
         # Existing custom pdf-core installations include OCR-assisted forms.
         if "pdf-core" in selected:
             selected.add("pdf-forms")
     elif custom_packs:
         raise ProfileError("--packs is only valid with the custom profile.")
     elif profile == "essentials":
-        selected = {"image-raster", "pdf-core"}
+        selected = {"image-raster", "image-manual-privacy", "pdf-core"}
     elif profile == "full":
         selected = set(packs_by_id)
     else:
