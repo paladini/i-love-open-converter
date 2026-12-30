@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import re
 import runpy
@@ -30,6 +31,75 @@ load_inputs = PROFILE_TOOLS["load_inputs"]
 def source_manifest():
     manifest, _ = load_inputs()
     return manifest
+
+
+def test_model_free_contract_accepts_reviewed_essentials_and_rejects_other_profiles(
+    source_manifest,
+):
+    for architecture in ("linux/amd64", "linux/arm64"):
+        selected = resolve_profile(
+            source_manifest, "essentials", architecture=architecture, require_model_free=True
+        )
+        assert selected["require_model_free"] is True
+        assert selected["models"] == []
+        resolve_profile(
+            source_manifest,
+            "custom",
+            ("image-raster",),
+            architecture=architecture,
+            require_model_free=True,
+        )
+        for profile in ("full", "images", "pdf"):
+            with pytest.raises(PROFILE_ERROR, match="unreviewed packs"):
+                resolve_profile(
+                    source_manifest, profile, architecture=architecture, require_model_free=True
+                )
+        for pack in ("pdf-core", "pdf-office-export", "image-to-pdf", "image-privacy"):
+            with pytest.raises(PROFILE_ERROR, match="unreviewed packs"):
+                resolve_profile(
+                    source_manifest,
+                    "custom",
+                    (pack,),
+                    architecture=architecture,
+                    require_model_free=True,
+                )
+
+
+def test_model_free_contract_rejects_changed_reviewed_pack(source_manifest):
+    manifest = copy.deepcopy(source_manifest)
+    next(pack for pack in manifest["packs"] if pack["id"] == "image-raster")[
+        "python_packages"
+    ].append("onnxruntime")
+    with pytest.raises(PROFILE_ERROR, match="unreviewed Python dependency"):
+        resolve_profile(manifest, "essentials", require_model_free=True)
+
+
+def test_model_free_contract_rejects_unreviewed_transitive_dependency(
+    source_manifest, tmp_path, monkeypatch
+):
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    # Add a dependency to an existing reviewed package in a copied lockfile.
+    lock = lock.replace(
+        'name = "pypdf"\nversion =',
+        'name = "pypdf"\ndependencies = [{ name = "onnxruntime" }]\nversion =',
+        1,
+    )
+    (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
+    monkeypatch.setitem(resolve_profile.__globals__, "ROOT", tmp_path)
+    with pytest.raises(PROFILE_ERROR, match="onnxruntime"):
+        resolve_profile(source_manifest, "essentials", require_model_free=True)
+
+
+@pytest.mark.parametrize(
+    "filename",
+    ["haarcascade_frontalface_default.xml", "sample.onnx", "eng.traineddata", "sample.tflite"],
+)
+def test_known_model_payload_check_finds_embedded_assets(tmp_path, filename):
+    check = runpy.run_path(str(ROOT / "docker/check_model_free.py"))
+    model = tmp_path / "nested" / filename
+    model.parent.mkdir()
+    model.write_text("synthetic", encoding="utf-8")
+    assert check["known_model_files"]((tmp_path,)) == [model]
 
 
 def test_canonical_profiles_keep_cross_product_dependencies_without_enabling_them(

@@ -18,6 +18,35 @@ MANIFEST_PATH = ROOT / "src/i_love_open_converter/capabilities.json"
 PYPROJECT_PATH = ROOT / "pyproject.toml"
 SUPPORTED_PROFILES = frozenset({"full", "images", "pdf", "essentials", "custom"})
 PROFILE_SHARED_PACKS = {"images": ("image-to-pdf",), "pdf": ("image-to-pdf",)}
+# Conservative reviewed boundary. Other packs must be split and audited before
+# opting them in. Dependency closure is checked, not only selected operations.
+MODEL_FREE_REVIEWED_PACKS = frozenset({"image-raster", "pdf-core", "document-runtime"})
+MODEL_FREE_PYTHON_PACKAGES = frozenset(
+    {
+        "annotated-doc",
+        "annotated-types",
+        "anyio",
+        "click",
+        "fastapi",
+        "h11",
+        "idna",
+        "jinja2",
+        "markupsafe",
+        "numpy",
+        "opentelemetry-api",
+        "pillow",
+        "pydantic",
+        "pydantic-core",
+        "pymupdf",
+        "pypdf",
+        "python-multipart",
+        "starlette",
+        "typing-extensions",
+        "typing-inspection",
+        "uvicorn",
+    }
+)
+MODEL_FREE_APT_PACKAGES = frozenset({"ca-certificates", "libc6"})
 # Literal /static/ URLs put the quote before the prefix. Jinja's path argument puts it after '='.
 STATIC_REFERENCE = re.compile(r"""(?:["']/static/|\bpath\s*=\s*["']/?)([^'"?#\s]+)""")
 
@@ -88,6 +117,37 @@ def _dependency_closure(selected: set[str], packs_by_id: dict[str, dict[str, Any
     return included
 
 
+def validate_model_free_dependencies(manifest: dict[str, Any], included: set[str]) -> None:
+    """Reject unreviewed lockfile dependencies and system packages for this policy."""
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    packages: dict[str, list[dict[str, Any]]] = {}
+    for package in lock["package"]:
+        packages.setdefault(_package_name(package["name"]), []).append(package)
+    packs = [manifest["core_runtime"]] + [p for p in manifest["packs"] if p["id"] in included]
+    apt = {name for pack in packs for name in pack["apt_packages"]}
+    if unexpected_apt := apt - MODEL_FREE_APT_PACKAGES:
+        raise ProfileError(
+            f"Model-free build contains unreviewed system packages: {sorted(unexpected_apt)}."
+        )
+    if any("[" in req for pack in packs for req in pack["python_packages"]):
+        raise ProfileError("Model-free build cannot select unreviewed package extras.")
+    pending = [_package_name(req) for pack in packs for req in pack["python_packages"]]
+    seen: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        if name not in MODEL_FREE_PYTHON_PACKAGES or name not in packages:
+            raise ProfileError(f"Model-free build contains unreviewed Python dependency: {name}.")
+        seen.add(name)
+        # Follow every marker branch, making changes fail closed across platforms.
+        for package in packages[name]:
+            for dependency in package.get("dependencies", []):
+                if dependency.get("extra") or dependency.get("extras"):
+                    raise ProfileError("Model-free build contains unreviewed dependency extras.")
+                pending.append(_package_name(dependency["name"]))
+
+
 def _profile_operations(manifest: dict[str, Any], profile: str) -> list[dict[str, Any]]:
     operations = copy.deepcopy(manifest["operations"])
     if profile == "essentials":
@@ -105,6 +165,7 @@ def resolve_profile(
     custom_packs: tuple[str, ...] = (),
     *,
     architecture: str | None = None,
+    require_model_free: bool = False,
 ) -> dict[str, Any]:
     if profile not in SUPPORTED_PROFILES:
         raise ProfileError(
@@ -147,6 +208,17 @@ def resolve_profile(
         raise ProfileError(f"Profile {profile!r} references unknown packs: {', '.join(missing)}.")
     included = _dependency_closure(selected, packs_by_id)
 
+    if require_model_free:
+        unreviewed = sorted(included - MODEL_FREE_REVIEWED_PACKS)
+        if unreviewed:
+            raise ProfileError(
+                f"Model-free build contains unreviewed packs: {', '.join(unreviewed)}."
+            )
+        models = sorted(model for pack_id in included for model in packs_by_id[pack_id]["models"])
+        if models or manifest["core_runtime"]["models"]:
+            raise ProfileError("Model-free build includes declared model assets.")
+        validate_model_free_dependencies(manifest, included)
+
     if architecture is not None:
         if architecture not in {"linux/amd64", "linux/arm64"}:
             raise ProfileError(f"Unsupported architecture {architecture!r}.")
@@ -178,6 +250,7 @@ def resolve_profile(
     )
     return {
         "profile": profile,
+        "require_model_free": require_model_free,
         "selected_packs": sorted(selected),
         "included_packs": sorted(included),
         "operations": sorted(active_operations),
@@ -293,6 +366,7 @@ def parse_args() -> argparse.Namespace:
         command.add_argument("--profile", choices=sorted(SUPPORTED_PROFILES), required=True)
         command.add_argument("--packs", default="", help="Comma-separated custom pack IDs.")
         command.add_argument("--architecture", choices=("linux/amd64", "linux/arm64"))
+        command.add_argument("--require-model-free", action="store_true")
         command.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
         if name == "has-pack":
             command.add_argument("pack_id")
@@ -316,6 +390,7 @@ def main() -> int:
             args.profile,
             custom_packs,
             architecture=args.architecture,
+            require_model_free=args.require_model_free,
         )
         if args.command == "plan":
             print(json.dumps(selection, ensure_ascii=False, indent=2))
