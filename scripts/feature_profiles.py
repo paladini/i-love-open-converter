@@ -314,6 +314,8 @@ def profile_manifest(manifest: dict[str, Any], selection: dict[str, Any]) -> dic
     for pack in result["packs"]:
         pack["included"] = pack["id"] in included
     for operation in result["operations"]:
+        if "pdf-ocr" not in included:
+            operation["modules"] = [module for module in operation["modules"] if module != "ocr"]
         if operation["id"] not in selection["operations"]:
             operation["status"] = "omitted"
             operation["handler"] = None

@@ -64,9 +64,7 @@ também ativa `pdf-forms` e instala OCR. Para editar formulários manualmente se
 composição feita durante a compilação da imagem; ele não cria outro serviço ou
 fila. Um pacote de dependência é instalado quando necessário, mas isso não
 habilita automaticamente suas próprias operações. Por exemplo, selecionar
-`pdf-office-export` inclui `document-runtime`, `pdf-core` e `pdf-ocr` como
-dependências, mas habilita somente as operações de exportação de PDF para
-Word, PowerPoint e Excel.
+`pdf-office-export` inclui `document-runtime` e `pdf-core` como dependências e habilita as exportações para Word, PowerPoint e Excel. `pdf-markdown` e `pdf-office-export` não instalam OCR por padrão. Para manter exportações com OCR após recompilar, selecione também `pdf-ocr`. Conclua os trabalhos com OCR na fila e preserve os arquivos antes da atualização. O pacote Office ainda inclui OpenCV e seus classificadores.
 
 As operações omitidas de um perfil não aparecem no catálogo e não são aceitas
 pela API. Uma variável de ambiente em tempo de execução não adiciona uma
@@ -237,8 +235,7 @@ Na compilação da imagem, os grupos escolhidos são instalados a partir do
 
 Primeiro confira o plano e depois compile a mesma seleção. Este exemplo
 habilita a exportação de PDF para Word, PowerPoint e Excel. Os pacotes
-`pdf-core` e `pdf-ocr` são dependências, mas as demais operações deles não são
-habilitadas nesta imagem customizada.
+`pdf-core` é uma dependência, mas suas demais operações não são habilitadas. OCR não é incluído a menos que seja selecionado explicitamente.
 
 ```sh
 uv run python scripts/feature_profiles.py plan \

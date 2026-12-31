@@ -315,6 +315,7 @@ def process_one_job(
     if (
         operation_capability is None
         or handler is None
+        or (bool(job["options"].get("ocr")) and "pdf-ocr" not in manifest.included_pack_ids)
         or (
             operation == "image.to_pdf"
             and "scan_pages" in job["options"]

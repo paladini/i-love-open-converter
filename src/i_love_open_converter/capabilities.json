@@ -229,8 +229,7 @@
       ],
       "worker_network": "none",
       "requires": [
-        "document-runtime",
-        "pdf-ocr"
+        "document-runtime"
       ],
       "apt_packages": [],
       "included": true
@@ -256,8 +255,7 @@
       "worker_network": "none",
       "requires": [
         "document-runtime",
-        "pdf-core",
-        "pdf-ocr"
+        "pdf-core"
       ],
       "apt_packages": [],
       "included": true
