@@ -180,14 +180,13 @@ def test_custom_profile_closes_pack_dependencies_and_keeps_other_operations_omit
         "document-runtime",
         "pdf-core",
         "pdf-office-export",
-        "pdf-ocr",
     }
     assert set(selection["operations"]) == {
         "pdf.to_word",
         "pdf.to_powerpoint",
         "pdf.to_excel",
     }
-    assert {"document-runtime", "pdf-office-export", "pdf-ocr"} <= set(selection["python_groups"])
+    assert {"document-runtime", "pdf-office-export"} <= set(selection["python_groups"])
     assert "pdf-core" in selection["python_groups"]
 
     selected_manifest = profile_manifest(source_manifest, selection)
@@ -207,11 +206,10 @@ def test_markdown_profile_keeps_ocr_optional_without_enabling_other_pdf_operatio
     assert set(selection["included_packs"]) == {
         "document-runtime",
         "pdf-markdown",
-        "pdf-ocr",
     }
     assert selection["operations"] == ["pdf.to_markdown"]
     assert "pdf.ocr" not in selection["operations"]
-    assert {"document-runtime", "pdf-markdown", "pdf-ocr"} <= set(selection["python_groups"])
+    assert {"document-runtime", "pdf-markdown"} <= set(selection["python_groups"])
 
 
 @pytest.mark.parametrize(
@@ -734,3 +732,79 @@ def test_classifier_tools_are_absent_from_all_canonical_profiles(source_manifest
     assert {"image.blur_faces", "image.blur_plates"}.isdisjoint(selection["operations"])
     assert "image-privacy" not in selection["included_packs"]
     assert "image-privacy" not in selection["python_groups"]
+
+
+@pytest.mark.parametrize(
+    "pack,operation,route",
+    [
+        ("pdf-markdown", "pdf.to_markdown", "/tools/pdf-to-markdown"),
+        ("pdf-office-export", "pdf.to_word", "/tools/pdf-to-word"),
+        ("pdf-office-export", "pdf.to_excel", "/tools/pdf-to-excel"),
+    ],
+)
+def test_export_without_ocr_rejects_options_and_hides_controls(
+    source_manifest, settings, tmp_path, pdf_bytes, pack, operation, route
+):
+    selection = resolve_profile(source_manifest, "custom", (pack,))
+    assert "pdf-ocr" not in selection["included_packs"]
+    built = profile_manifest(source_manifest, selection)
+    active = next(op for op in built["operations"] if op["id"] == operation)
+    assert "ocr" not in active["modules"]
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(built), encoding="utf-8")
+    manifest = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+    files = {"files": ("sample.pdf", pdf_bytes, "application/pdf")}
+    with TestClient(create_app(settings, capability_manifest=manifest)) as client:
+        page = client.get(route)
+        assert page.status_code == 200
+        assert 'data-ocr-available="false"' in page.text
+        assert 'class="option-grid" hidden' in page.text
+        rejected = client.post(
+            "/api/jobs",
+            files=files,
+            data={"operation": operation, "options": json.dumps({"ocr": True, "language": "eng"})},
+        )
+        assert rejected.status_code == 422
+        assert rejected.json()["error"]["code"] == "ocr_unavailable"
+        assert not list(settings.jobs_dir.iterdir())
+        accepted = client.post("/api/jobs", files=files, data={"operation": operation})
+        assert accepted.status_code == 202
+
+
+def test_old_ocr_export_job_fails_closed_and_removes_inputs(
+    source_manifest, settings, tmp_path, pdf_bytes
+):
+    with TestClient(create_app(settings)) as client:
+        job = client.post(
+            "/api/jobs",
+            files={"files": ("sample.pdf", pdf_bytes, "application/pdf")},
+            data={
+                "operation": "pdf.to_markdown",
+                "options": json.dumps({"ocr": True, "language": "eng"}),
+            },
+        )
+        assert job.status_code == 202
+    selection = resolve_profile(source_manifest, "custom", ("pdf-markdown",))
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
+    manifest = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+    with TestClient(create_app(settings, capability_manifest=manifest)) as client:
+        assert process_one_job(settings, manifest)
+        status = client.get(job.json()["status_url"]).json()
+        assert status["state"] == "failed"
+        assert status["error"]["code"] == "operation_unavailable"
+        assert not (settings.jobs_dir / job.json()["job_id"] / "input").exists()
+
+
+@pytest.mark.parametrize("pack", ["pdf-markdown", "pdf-office-export"])
+def test_custom_export_can_explicitly_add_ocr(source_manifest, pack):
+    selection = resolve_profile(source_manifest, "custom", (pack, "pdf-ocr"))
+    assert "pdf-ocr" in selection["included_packs"]
+    assert "pdf.ocr" in selection["operations"]
+    built = profile_manifest(source_manifest, selection)
+    operation = next(
+        op
+        for op in built["operations"]
+        if op["id"] == ("pdf.to_markdown" if pack == "pdf-markdown" else "pdf.to_word")
+    )
+    assert "ocr" in operation["modules"]
