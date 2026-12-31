@@ -22,7 +22,14 @@ esac
   fail 'Start Docker with Linux containers first.'
 docker compose version >/dev/null || fail 'Install the Docker Compose v2 plugin.'
 export APP_BIND_ADDRESS=127.0.0.1
-compose() { docker compose -f compose.yaml "$@"; }
+url_overlay=0
+compose() {
+  if [ "$url_overlay" = 1 ]; then
+    docker compose -f compose.yaml -f compose.url-access.yaml "$@"
+  else
+    docker compose -f compose.yaml "$@"
+  fi
+}
 if [ "${1:-}" = stop ]; then
   compose stop
   exit
@@ -47,12 +54,16 @@ if [ ! -e .env ]; then
   [ ! -e "$temp" ] || fail 'Another installation is configuring this folder. Try again.'
   trap - EXIT
 fi
+if compose config --environment | grep -Fxq 'ALLOW_URL_CAPTURE=1'; then
+  [ -r compose.url-access.yaml ] || fail 'URL capture needs compose.url-access.yaml. Extract all release files.'
+  url_overlay=1
+  echo 'URL capture is enabled. The web service can access public sites.'
+fi
 mkdir -p data
 images=$(compose config --images)
 pull=missing
 local_image=ghcr.io/paladini/i-love-open-converter:local-essentials
 if printf '%s\n' "$images" | grep -Fxq "$local_image"; then
-  pull=never
   if ! docker image inspect "$local_image" >/dev/null 2>&1; then
     echo 'Building Essentials locally. Docker will download base images and dependencies.'
     docker build --build-arg PROFILE=essentials -t "$local_image" .
@@ -61,7 +72,7 @@ fi
 echo 'Waiting for the web app and worker. The first download may take several minutes.'
 compose up -d --pull "$pull" --wait --wait-timeout 180 ||
   fail 'Check Docker, free space, data permissions and APP_PORT in .env. Run sh converter.sh stop to stop partial startup.'
-address=$(compose port web 8080)
+address=$(compose port gateway 8080)
 case "$address" in
   127.0.0.1:*) ;;
   *) fail 'Cannot verify the local URL. Check the published port.' ;;

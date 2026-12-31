@@ -1,0 +1,7 @@
+# Explicit opt-in for installations that need public URL capture.
+# Also set ALLOW_URL_CAPTURE=1. This gives the web process internet access.
+services:
+  web:
+    networks: [private, ingress]
+    environment:
+      ILOC_COMPOSE_ISOLATED_WEB: "0"

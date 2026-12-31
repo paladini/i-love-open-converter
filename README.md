@@ -123,9 +123,11 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
-**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, manual region blur, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models. Public URL capture is disabled by default and can be enabled explicitly with `ALLOW_URL_CAPTURE=1`. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
+**Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, manual region blur, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models. Public URL capture is disabled by default and requires an explicit network opt-in described below. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
 
-Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
+Fresh installations use `.env.essentials`. First use needs internet access to download the application and gateway images or, for a checkout marked `local-essentials`, build the application with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
+
+The published 1.9.1 ZIP uses the earlier direct web port. The gateway and network instructions below apply to this checkout and future releases that include them.
 
 ### Windows without Git
 
@@ -149,16 +151,18 @@ mkdir -p data &&
 docker compose up -d --wait
 ```
 
-Open <http://127.0.0.1:8080>. Compose binds the unauthenticated web service to the Docker host's loopback address by default. The web app and worker run as separate services, and data stays in `./data`.
+Open <http://127.0.0.1:8080>. Compose binds the unauthenticated gateway to the Docker host's loopback address by default. The web app uses a Docker internal network with no default external route, and the worker uses no network. The gateway is attached to both networks and forwards only to the web service. These boundaries do not isolate your host or browser, and containers or host services you attach may still be reachable. Data stays in `./data`.
 
-For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy process running directly on the Docker host can use `http://127.0.0.1:8080` as its upstream. A proxy container attached to the same Compose network can use `http://web:8080` (see [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/)); this route does not depend on the published host port. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
+For the optional URL capture in Full or PDF, set `ALLOW_URL_CAPTURE=1` in `.env`. The launchers detect this setting and explicitly attach web to a network with outbound access. When using Compose directly, run `docker compose -f compose.yaml -f compose.url-access.yaml up -d --wait`. Using the base file alone with URL capture enabled fails at startup with a message. The gateway needs its image downloaded once. Cached restart works without downloading it again.
+
+For access from a trusted LAN, set `APP_BIND_ADDRESS` in `.env` to a specific private address assigned to the Docker host, for example `APP_BIND_ADDRESS=192.168.1.20`, and restrict access with the host firewall. A reverse proxy process running directly on the Docker host can use `http://127.0.0.1:8080` as its upstream. A proxy container attached to the Compose ingress network can use `http://gateway:8080`; one explicitly attached to the private network can use `http://web:8080`. Attaching other containers changes the privacy boundary. For a proxy on another host, bind to the Docker host's private address and allow only the proxy through the firewall. Avoid `0.0.0.0` unless access from every host interface is intentional. Docker Engine versions older than 28.0.0 have a documented same-layer-2 caveat for localhost-published ports; see [SECURITY.md](SECURITY.md).
 
 The app reports when the conversion worker is unavailable; jobs waiting in the queue are kept on this server and start when it returns. Check the worker's Compose health with `docker compose ps worker`, or query `http://127.0.0.1:8080/api/worker-status`. The web `/healthz` endpoint checks web/database liveness separately.
 
 ## Limits and privacy
 
 - Defaults: 100 MB per file, 500 MB per request, 10 files per job, and 24-hour retention. Change settings in `.env`.
-- When `ALLOW_URL_CAPTURE=1`, the web service can fetch bounded public HTTP(S) resources; JavaScript and login pages are unsupported. The worker processes files offline.
+- When `ALLOW_URL_CAPTURE=1` and the URL-access network overlay is active, the web service can fetch bounded public HTTP(S) resources; JavaScript and login pages are unsupported. The worker processes files offline.
 - PDF signing includes visual marks and PKCS#12 certificate-backed digital signatures. The checker reports cryptographic integrity, detectable changes, and local certification-policy analysis, which can differ between validators. It does not evaluate certificate trust, revocation, or trusted time. Visual marks are appearances only. Review redactions and generated summaries before sharing.
 - No accounts, third-party analytics, or telemetry are built in. Keep the app on a trusted network or behind an authenticated proxy.
 

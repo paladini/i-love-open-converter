@@ -128,9 +128,11 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 ## Início rápido com Docker
 
-**Comece pelo Essentials** para converter e comprimir imagens, reunir fotos em PDF, desfocar áreas selecionadas, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR e modelos de resumo e tradução. A captura de URLs fica desativada por padrão e pode ser ativada explicitamente com `ALLOW_URL_CAPTURE=1`. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
+**Comece pelo Essentials** para converter e comprimir imagens, reunir fotos em PDF, desfocar áreas selecionadas, mesclar, dividir e editar PDFs. Ele não inclui modelos de IA, OCR, digitalizador ou captura de URLs. O perfil opcional `images` inclui um modelo para remover fundos. Os perfis `pdf` e `full` incluem OCR e modelos de resumo e tradução. A captura de URLs fica desativada por padrão e exige a ativação explícita de rede descrita abaixo. O `full` também inclui remoção de fundos. [Compare perfis e planeje a atualização](docs/deployment-profiles.pt-BR.md).
 
-Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar a imagem ou, em cópias com `local-essentials`, baixar dependências e compilar localmente. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
+Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar as imagens do aplicativo e do gateway ou, em cópias com `local-essentials`, baixar dependências e compilar o aplicativo. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
+
+O ZIP publicado da versão 1.9.1 usa a porta web direta da versão anterior. As instruções de gateway e rede abaixo valem para esta cópia do código e para versões futuras que as incluam.
 
 ### Windows sem Git
 
@@ -154,16 +156,18 @@ mkdir -p data &&
 docker compose up -d --wait
 ```
 
-Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o serviço web, que não tem autenticação, ao endereço de loopback do host Docker. O aplicativo web e o worker são serviços separados, e os dados ficam em `./data`.
+Abra <http://127.0.0.1:8080>. Por padrão, o Compose vincula o gateway, que não tem autenticação, ao endereço de loopback do host Docker. O aplicativo web usa uma rede interna do Docker sem rota externa padrão, e o worker não usa rede. O gateway participa das duas redes e encaminha apenas ao serviço web. Esses limites não isolam seu computador nem o navegador, e contêineres ou serviços locais conectados podem continuar acessíveis. Os dados ficam em `./data`.
 
-Para acessar pela rede local confiável, defina `APP_BIND_ADDRESS` no arquivo `.env` com um endereço privado específico do host Docker, por exemplo `APP_BIND_ADDRESS=192.168.1.20`, e restrinja o acesso pelo firewall do host. Um processo de proxy reverso executado diretamente no host Docker pode usar `http://127.0.0.1:8080` como destino. Um proxy em contêiner conectado à mesma rede do Compose pode usar `http://web:8080` (consulte a [documentação de rede do Docker Compose](https://docs.docker.com/compose/how-tos/networking/)); essa rota não depende da porta publicada no host. Para um proxy em outro host, vincule o serviço ao endereço privado do host Docker e permita no firewall somente o proxy. Evite `0.0.0.0`, a menos que queira expor o serviço por todas as interfaces. Versões do Docker Engine anteriores à 28.0.0 têm uma ressalva documentada para acesso de hosts na mesma rede de camada 2 a portas publicadas em localhost; consulte [SECURITY.md](SECURITY.md).
+Para usar a captura opcional de URLs nos perfis Full ou PDF, defina `ALLOW_URL_CAPTURE=1` no `.env`. Os atalhos detectam a configuração e conectam o web a uma rede com acesso externo. Ao usar Compose diretamente, execute `docker compose -f compose.yaml -f compose.url-access.yaml up -d --wait`. Usar apenas o arquivo base com captura ativa impede a inicialização e mostra uma mensagem. A imagem do gateway precisa ser baixada uma vez. Reinícios com a imagem em cache dispensam novo download.
+
+Para acessar pela rede local confiável, defina `APP_BIND_ADDRESS` no arquivo `.env` com um endereço privado específico do host Docker, por exemplo `APP_BIND_ADDRESS=192.168.1.20`, e restrinja o acesso pelo firewall do host. Um proxy reverso executado no host Docker pode usar `http://127.0.0.1:8080`. Um proxy em contêiner conectado à rede de entrada do Compose pode usar `http://gateway:8080`; um conectado explicitamente à rede privada pode usar `http://web:8080`. Conectar outros contêineres altera o limite de privacidade. Para um proxy em outro host, vincule o serviço ao endereço privado do host Docker e permita no firewall somente o proxy. Evite `0.0.0.0`, a menos que queira expor o serviço por todas as interfaces. Versões do Docker Engine anteriores à 28.0.0 têm uma ressalva documentada para acesso de hosts na mesma rede de camada 2 a portas publicadas em localhost; consulte [SECURITY.md](SECURITY.md).
 
 O app avisa quando o worker de conversão está indisponível; os jobs que aguardam na fila são mantidos neste servidor e começam quando ele retorna. Confira a saúde do worker no Compose com `docker compose ps worker` ou consulte `http://127.0.0.1:8080/api/worker-status`. O endpoint web `/healthz` verifica separadamente a disponibilidade do app e do banco.
 
 ## Limites e privacidade
 
 - Padrões: 100 MB por arquivo, 500 MB por requisição, 10 arquivos por job e retenção de 24 horas. Altere em `.env`.
-- Com `ALLOW_URL_CAPTURE=1`, o serviço web acessa recursos HTTP(S) públicos com limites; JavaScript e páginas autenticadas não são suportados. O worker processa arquivos offline.
+- Com `ALLOW_URL_CAPTURE=1` e o arquivo de rede para URLs ativo, o serviço web acessa recursos HTTP(S) públicos com limites; JavaScript e páginas autenticadas não são suportados. O worker processa arquivos offline.
 - O PDF oferece marcas visuais e assinaturas digitais com certificado PKCS#12. O verificador informa integridade criptográfica, alterações detectáveis e uma análise local da política de certificação, que pode divergir entre validadores. Ele não avalia confiança do certificado, revogação ou horário confiável. Marcas visuais são apenas aparência. Confira ocultações e resumos antes de compartilhar.
 - O app não inclui contas, analytics ou telemetria. Mantenha-o em rede confiável ou atrás de um proxy autenticado.
 

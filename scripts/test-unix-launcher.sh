@@ -4,7 +4,7 @@ project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 dir="$project/Private files"
 mkdir "$dir"
-cp converter.sh .env.example .env.essentials compose.yaml "$dir/"
+cp converter.sh .env.example .env.essentials compose.yaml compose.url-access.yaml "$dir/"
 export PATH="$project:$PATH" ILOC_NO_BROWSER=1 APP_BIND_ADDRESS=0.0.0.0
 export LOG="$project/log"
 unset DOCKER_HOST DOCKER_CONTEXT
@@ -16,12 +16,17 @@ case "$*" in
   'context inspect '*) echo unix:///var/run/docker.sock ;;
   'info '*) echo linux ;;
   'compose version') ;;
+  'compose -f compose.yaml config --environment') echo "ALLOW_URL_CAPTURE=${CAPTURE:-0}" ;;
   'compose -f compose.yaml config --images') echo ghcr.io/paladini/i-love-open-converter:local-essentials ;;
+  'compose -f compose.yaml -f compose.url-access.yaml config --images') echo ghcr.io/paladini/i-love-open-converter:local-essentials ;;
   'image inspect '*) exit 1 ;;
   'build --build-arg PROFILE=essentials '*) ;;
-  'compose -f compose.yaml up -d --pull never --wait --wait-timeout 180')
+  'compose -f compose.yaml up -d --pull missing --wait --wait-timeout 180')
     [ "$APP_BIND_ADDRESS" = 127.0.0.1 ] && [ -z "${BUSY:-}" ] ;;
-  'compose -f compose.yaml port web 8080') echo 127.0.0.1:18088 ;;
+  'compose -f compose.yaml -f compose.url-access.yaml up -d --pull missing --wait --wait-timeout 180')
+    [ "$APP_BIND_ADDRESS" = 127.0.0.1 ] ;;
+  'compose -f compose.yaml port gateway 8080') echo 127.0.0.1:18088 ;;
+  'compose -f compose.yaml -f compose.url-access.yaml port gateway 8080') echo 127.0.0.1:18088 ;;
   'compose -f compose.yaml stop') ;;
   *) exit 2 ;;
 esac
@@ -52,3 +57,5 @@ mv "$dir/.env" "$dir/saved"
 touch "$dir/data/i-love-open-converter.sqlite3"
 run
 grep -F 'IMAGE_TAG=' "$dir/.env.example" | grep -Fxf - "$dir/.env"
+CAPTURE=1 run | grep -F 'web service can access public sites'
+grep -F 'compose -f compose.yaml -f compose.url-access.yaml up -d' "$LOG"

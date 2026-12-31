@@ -23,7 +23,7 @@ keeps the full compatibility profile.
 
 The release tags are `<version>-essentials`, `<major>.<minor>-essentials`
 and `essentials`. Keep the version pinned for repeatable installations.
-The `full` and `pdf` profiles can fetch public URLs only when `ALLOW_URL_CAPTURE=1` is explicitly set in `.env`. This grants the web service outbound access to submitted public pages. URL capture is disabled by default. The web container still has network access and this setting is not a firewall. Essentials
+The `full` and `pdf` profiles can fetch public URLs only when `ALLOW_URL_CAPTURE=1` is explicitly set in `.env` and web is attached to the URL-access network overlay. The launchers select the overlay when URL capture is enabled. For direct Compose use, run `docker compose -f compose.yaml -f compose.url-access.yaml up -d --wait`. This grants the web service outbound access to submitted public pages. By default web uses an internal network without a default external route, with a gateway that forwards inbound traffic to web. The gateway and host are separate trust boundaries, and connecting additional services can change what web can reach. The published 1.9.1 ZIP uses the earlier direct web network. Essentials
 and `images` do not offer this operation. Only Essentials omits trained
 models among the four standard profiles.
 
@@ -91,11 +91,11 @@ empty entries and lists that leave no installed operation stop startup.
 A known ID missing from this profile stays disabled. The list restricts
 operations, including direct submissions, previews and suggested next tools.
 It does not remove packages or change options inside an allowed operation.
-URL capture is disabled by default; explicitly set `ALLOW_URL_CAPTURE=1` only if you want the web service to fetch submitted public pages.
+URL capture is disabled by default. If you enable `ALLOW_URL_CAPTURE=1`, use the URL-access overlay described above when invoking Compose directly.
 There is no public settings endpoint.
 
 1. Let pending jobs finish, then run `docker compose stop`.
-2. Edit `.env` and run `docker compose up -d --force-recreate`. Compose passes
+2. Edit `.env` and run `docker compose up -d --force-recreate`. If URL capture is enabled, include `-f compose.yaml -f compose.url-access.yaml`. Compose passes
    the same setting to both services and starts web first.
 3. Check `docker compose ps`, open the catalog and try an allowed tool.
    If effective operation sets differ, the worker stops before claiming jobs.

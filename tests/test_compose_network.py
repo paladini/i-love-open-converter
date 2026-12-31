@@ -78,7 +78,41 @@ def test_compose_config_renders_default_and_explicit_web_bind_address():
     default_config = render_config(None)
     override_config = render_config("192.168.1.20")
 
-    assert default_config["services"]["web"]["ports"][0]["host_ip"] == "127.0.0.1"
-    assert override_config["services"]["web"]["ports"][0]["host_ip"] == "192.168.1.20"
+    assert "ports" not in default_config["services"]["web"]
+    assert default_config["services"]["gateway"]["ports"][0]["host_ip"] == "127.0.0.1"
+    assert override_config["services"]["gateway"]["ports"][0]["host_ip"] == "192.168.1.20"
+    assert set(default_config["services"]["web"]["networks"]) == {"private"}
+    assert default_config["networks"]["private"]["internal"] is True
+    assert set(default_config["services"]["gateway"]["networks"]) == {"private", "ingress"}
+    assert default_config["services"]["gateway"]["read_only"] is True
     assert default_config["services"]["worker"]["network_mode"] == "none"
     assert override_config["services"]["worker"]["network_mode"] == "none"
+
+
+def test_url_access_overlay_explicitly_attaches_web_to_ingress():
+    docker = DOCKER
+    if docker is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+    result = subprocess.run(
+        [
+            docker,
+            "compose",
+            "-f",
+            "compose.yaml",
+            "-f",
+            "compose.url-access.yaml",
+            "config",
+            "--format",
+            "json",
+        ],
+        capture_output=True,
+        check=False,
+        cwd=ROOT,
+        text=True,
+    )
+    if result.returncode != 0 and "not a docker command" in result.stderr:
+        pytest.skip("Docker Compose CLI is unavailable")
+    assert result.returncode == 0, result.stderr
+    config = json.loads(result.stdout)
+    assert set(config["services"]["web"]["networks"]) == {"private", "ingress"}
+    assert config["services"]["worker"]["network_mode"] == "none"

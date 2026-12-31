@@ -23,7 +23,7 @@ banco SQLite, mantém o perfil completo por compatibilidade.
 
 As tags são `<versão>-essentials`, `<major>.<minor>-essentials` e `essentials`.
 Prefira a versão exata para repetir a instalação. Os perfis `full` e `pdf`
-podem acessar URLs públicas somente quando `ALLOW_URL_CAPTURE=1` é configurado explicitamente no `.env`. A captura fica desativada por padrão. O contêiner web ainda tem acesso à rede e essa configuração não é um firewall. Essa opção não existe no
+podem acessar URLs públicas somente quando `ALLOW_URL_CAPTURE=1` é configurado no `.env` e o web é conectado ao arquivo de rede para URLs. Os atalhos selecionam esse arquivo quando a captura está ativa. Ao usar Compose diretamente, execute `docker compose -f compose.yaml -f compose.url-access.yaml up -d --wait`. Isso concede ao web acesso externo para buscar as páginas enviadas. Por padrão o web usa uma rede interna sem rota externa padrão, com um gateway para o tráfego de entrada. O gateway e o host são limites de confiança separados, e conectar outros serviços pode mudar o que o web alcança. O ZIP publicado da versão 1.9.1 usa a rede web direta anterior. Essa opção não existe no
 Essentials nem no `images`. Dos quatro perfis padrão, só o Essentials dispensa
 modelos treinados.
 
@@ -92,10 +92,10 @@ instalada impedem a inicialização. Operações conhecidas ausentes do perfil
 continuam desativadas. A lista restringe os envios diretos, as prévias e as
 sugestões de próximas ferramentas. Ela mantém os pacotes e as opções internas
 das operações permitidas. Por exemplo, exclua `html.to_pdf` e `html.to_image`
-da lista para desativar essas ferramentas. A captura por URL fica desativada por padrão e pode ser ativada com `ALLOW_URL_CAPTURE=1`. Não há painel público de configuração.
+da lista para desativar essas ferramentas. A captura por URL fica desativada por padrão. Se usar `ALLOW_URL_CAPTURE=1`, inclua o arquivo de rede para URLs descrito acima ao executar Compose diretamente. Não há painel público de configuração.
 
 1. Aguarde a conclusão das tarefas pendentes e execute `docker compose stop`.
-2. Edite o `.env` e execute `docker compose up -d --force-recreate`. O Compose
+2. Edite o `.env` e execute `docker compose up -d --force-recreate`. Se a captura de URLs estiver ativa, inclua `-f compose.yaml -f compose.url-access.yaml`. O Compose
    usa a mesma configuração nos dois serviços e inicia o `web` primeiro.
 3. Confira `docker compose ps`, abra o catálogo e teste uma ferramenta
    permitida. Se os conjuntos de operações efetivas divergirem, o `worker`

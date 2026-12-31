@@ -21,6 +21,11 @@ FILES = (
     "LICENSE",
     "SECURITY.md",
 )
+GATEWAY_FILES = ("compose.url-access.yaml", "docker/local-gateway.conf")
+GATEWAY_IMAGE = (
+    "image: nginx:1.29-alpine@sha256:"
+    "5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de"
+)
 
 
 def blob(ref: str, name: str) -> bytes:
@@ -60,7 +65,10 @@ def release_files(version: str) -> tuple[date, dict[str, bytes]]:
         for line in files["compose.yaml"].decode().splitlines()
         if line.strip().startswith("image:")
     ]
-    if images != [f"image: ghcr.io/paladini/i-love-open-converter:${{IMAGE_TAG:-{version}}}"] * 2:
+    application_image = f"image: ghcr.io/paladini/i-love-open-converter:${{IMAGE_TAG:-{version}}}"
+    if images == [application_image, GATEWAY_IMAGE, application_image]:
+        files.update({name: blob(ref, name) for name in GATEWAY_FILES})
+    elif images != [application_image, application_image]:
         raise ValueError("Unexpected Compose image defaults")
     # The 1.9.0 ZIP predates this generator. Its guide is pinned by Git blob ID.
     if version == "1.9.0":

@@ -20,6 +20,16 @@ if not exist ".env" (
     )
 )
 if not exist ".env" goto failed
+set "url_capture="
+for /f "tokens=1,* delims==" %%A in ('%compose% config --environment ^| findstr /b /c:"ALLOW_URL_CAPTURE="') do if "%%A"=="ALLOW_URL_CAPTURE" if "%%B"=="1" set "url_capture=1"
+if "%url_capture%"=="1" (
+    if not exist "compose.url-access.yaml" (
+        echo URL capture needs compose.url-access.yaml. Extract all release files.
+        goto failed
+    )
+    echo URL capture is enabled. The web service can access public sites.
+    set "compose=docker --context desktop-linux compose -f compose.yaml -f compose.url-access.yaml"
+)
 if not exist "data\" mkdir "data"
 if not exist "data\" goto failed
 
@@ -27,7 +37,6 @@ set "local_image=ghcr.io/paladini/i-love-open-converter:local-essentials"
 set "pull=missing"
 %compose% config --images | findstr /l /c:"%local_image%" >nul
 if not errorlevel 1 (
-    set "pull=never"
     docker --context desktop-linux image inspect "%local_image%" >nul 2>&1
     if errorlevel 1 (
         echo Building Essentials locally. Docker will download base images and dependencies.
@@ -44,7 +53,7 @@ if errorlevel 1 (
 )
 
 set "port="
-for /f "tokens=1,2 delims=:" %%H in ('%compose% port web 8080') do if "%%H"=="127.0.0.1" set "port=%%I"
+for /f "tokens=1,2 delims=:" %%H in ('%compose% port gateway 8080') do if "%%H"=="127.0.0.1" set "port=%%I"
 if not defined port (
     echo Cannot confirm a local URL. Check Docker Desktop before opening the app.
     goto failed

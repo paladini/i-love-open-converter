@@ -322,6 +322,17 @@ def test_url_capture_setting_is_explicit_and_fails_closed(monkeypatch):
         Settings()
 
 
+def test_url_capture_requires_explicit_network_overlay_in_compose(monkeypatch):
+    from i_love_open_converter.config import Settings
+
+    monkeypatch.setenv("ALLOW_URL_CAPTURE", "1")
+    monkeypatch.setenv("ILOC_COMPOSE_ISOLATED_WEB", "1")
+    with pytest.raises(ValueError, match="compose.url-access.yaml"):
+        Settings()
+    monkeypatch.setenv("ILOC_COMPOSE_ISOLATED_WEB", "0")
+    assert Settings().allow_url_capture
+
+
 def test_url_capture_opt_in_displays_source_selector(settings):
     with TestClient(create_app(replace(settings, allow_url_capture=True))) as client:
         for route in ("/tools/html-to-pdf", "/tools/html-to-image"):

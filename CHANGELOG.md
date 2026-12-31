@@ -6,7 +6,8 @@ This changelog records user-facing changes included in each release.
 
 ### Changed
 
-- Disable public URL capture by default. Administrators may explicitly enable it with `ALLOW_URL_CAPTURE=1`. (#192, @paladini)
+- Disable public URL capture by default. Administrators may explicitly enable it with `ALLOW_URL_CAPTURE=1` and the URL-access network overlay. (#192, @paladini)
+- Place web on an internal Docker network by default, with a loopback gateway. The worker remains network-isolated. (#192, @paladini)
 
 ### Removed
 

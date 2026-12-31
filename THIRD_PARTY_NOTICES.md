@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Local gateway
+
+Compose uses the separate [official nginx image](https://hub.docker.com/_/nginx) as an inbound gateway. nginx is distributed under the [2-clause BSD license](https://github.com/nginx/nginx/blob/master/LICENSE). Its license and the licenses for image packages are available under `/usr/share/licenses/` in the gateway image.
+
 ## Background-removal model
 
 The U2NetP ONNX weights are distributed by the [rembg project](https://github.com/danielgatis/rembg) from the [U-2-Net project](https://github.com/xuebinqin/U-2-Net). The U-2-Net project is licensed under Apache License 2.0; a copy is included at [licenses/U-2-Net-APACHE-2.0.txt](licenses/U-2-Net-APACHE-2.0.txt). Model source: <https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx>.

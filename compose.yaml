@@ -3,12 +3,13 @@ services:
     image: ghcr.io/paladini/i-love-open-converter:${IMAGE_TAG:-1.9.1}
     init: true
     restart: unless-stopped
-    ports:
-      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    networks: [private]
     environment: &app-environment
       DATA_DIR: /data
       ALLOWED_OPERATIONS: "${ALLOWED_OPERATIONS:-}"
       ALLOW_URL_CAPTURE: "${ALLOW_URL_CAPTURE:-0}"
+      # The optional URL overlay changes this when it attaches web to ingress.
+      ILOC_COMPOSE_ISOLATED_WEB: "1"
       PDF_CREDENTIAL_SOCKET: /run/i-love-open-converter/secret.sock
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-100}
       MAX_TOTAL_UPLOAD_MB: ${MAX_TOTAL_UPLOAD_MB:-500}
@@ -36,6 +37,33 @@ services:
       retries: 3
       start_period: 15s
 
+  gateway:
+    # Pinned multi-architecture index. This container forwards only to web.
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    user: "101:101"
+    entrypoint: [nginx, -g, "daemon off;"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    tmpfs: ["/tmp:size=16m,uid=101,gid=101,mode=0700"]
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    volumes:
+      - ./docker/local-gateway.conf:/etc/nginx/nginx.conf:ro
+    networks: [private, ingress]
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+
   worker:
     image: ghcr.io/paladini/i-love-open-converter:${IMAGE_TAG:-1.9.1}
     init: true
@@ -51,6 +79,8 @@ services:
       - i_love_open_converter.worker
     environment:
       <<: *app-environment
+      # The worker never fetches URLs and remains network_mode: none.
+      ILOC_COMPOSE_ISOLATED_WEB: "0"
       OFFICE_NETWORK_ISOLATED: "1"
     volumes:
       - ./data:/data
@@ -73,6 +103,11 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+networks:
+  private:
+    internal: true
+  ingress: {}
 
 volumes:
   pdf_credential_ipc:
