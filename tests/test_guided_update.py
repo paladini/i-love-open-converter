@@ -181,6 +181,7 @@ def test_guided_flow_preserves_old_copy(setup, mode):
     command = r"""
 $script:prompt = 0
 function Read-Host { param($Prompt)
+    Write-Host $Prompt
     $script:prompt++
     switch ($script:prompt) {
       1 { return $env:TEST_SOURCE }
@@ -218,6 +219,7 @@ function docker {
     assert "IMAGE_TAG=1.9.1-essentials" in (source / ".env").read_text()
     assert "cannot prevent a new writer" in result.stdout
     assert "nao impede novas escritas" in result.stdout
+    assert "Type YES / Digite YES para continuar" in result.stdout
     if mode in {"success", "concurrent"}:
         assert result.returncode == 0, result.stderr
         if mode == "concurrent":
@@ -231,6 +233,9 @@ function docker {
     else:
         assert not destination.exists()
         assert result.returncode == (0 if mode == "cancel" else 1), result.stderr
+        if mode != "cancel":
+            assert "run Start.cmd in the old folder" in result.stderr
+            assert "execute Start.cmd na pasta antiga" in result.stderr
 
 
 @pytest.mark.skipif(not os.getenv("ILOC_UPDATE_TEST_IMAGE"), reason="Docker integration is opt-in")

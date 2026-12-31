@@ -161,7 +161,7 @@ try {
     $destination = Read-Host 'New destination folder / Caminho da nova pasta'
     if ([string]::IsNullOrWhiteSpace($destination)) { throw 'No destination supplied.' }
     $source = (Resolve-Path -LiteralPath $source).Path
-    $answer = Read-Host 'Have you stopped all other writers and will you keep them stopped until copying finishes? Type YES to stop these services and continue'
+    $answer = Read-Host 'Are all other writers stopped until copying ends? / Os outros processos ficarao parados ate o fim da copia? Type YES / Digite YES para continuar'
     if ($answer -cne 'YES') { Write-Host 'Cancelled / Cancelado. Nenhum servico ou arquivo foi alterado.'; exit 0 }
     & docker --context desktop-linux info *> $null
     if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop in Linux containers mode and retry.' }
@@ -203,7 +203,7 @@ try {
     Write-Host 'Changes made in the new copy after updating are not included in the old copy.'
     Write-Host 'Se falhar, pare a copia nova e inicie a pasta antiga. Resultados novos nao estarao na pasta antiga.'
 } catch {
-    Write-Error "Update stopped / Atualizacao interrompida: $($_.Exception.Message). O atualizador nao removeu a pasta antiga. Se os servicos pararam, execute Start.cmd na pasta antiga. A nova pasta parcial pode exigir remocao manual."
+    Write-Error "Update stopped / Atualizacao interrompida: $($_.Exception.Message). The updater did not remove the old folder. If services stopped, run Start.cmd in the old folder. A partial new folder may need manual removal. / O atualizador nao removeu a pasta antiga. Se os servicos pararam, execute Start.cmd na pasta antiga. A nova pasta parcial pode exigir remocao manual."
     exit 1
 } finally {
     foreach ($lock in $copyLocks) { $lock.Dispose() }
