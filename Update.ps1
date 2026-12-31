@@ -145,7 +145,7 @@ $copyLocks = [Collections.Generic.List[IO.FileStream]]::new()
 try {
     $source = $PSScriptRoot
     Write-Host "Default installation folder: $source"
-    $chosenSource = Read-Host 'Existing installation folder (press Enter to use the default)'
+    $chosenSource = Read-Host 'Existing folder / Pasta atual (Enter = padrao)'
     if (![string]::IsNullOrWhiteSpace($chosenSource)) { $source = $chosenSource }
     Write-Host 'This creates a separate updated copy. Finish queued jobs and downloads first.'
     Write-Host 'Choose a private folder outside cloud sync with enough free disk space for a full copy.'
@@ -153,13 +153,13 @@ try {
     Write-Host 'Before continuing, stop all other containers, WSL processes, sync tools and programs that can write to the old folder.'
     Write-Host 'Keep them stopped until copying finishes. The updater cannot prevent a new writer from starting.'
     Write-Host 'If anything writes during the copy, discard the new copy and retry after stopping all writers.'
-    $version = Read-Host 'New release version (for example 1.9.1)'
+    $version = Read-Host 'New version / Nova versao (exemplo 1.9.1)'
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
-    $destination = Read-Host 'Full path for a new, empty destination folder'
+    $destination = Read-Host 'New destination folder / Caminho da nova pasta'
     if ([string]::IsNullOrWhiteSpace($destination)) { throw 'No destination supplied.' }
     $source = (Resolve-Path -LiteralPath $source).Path
     $answer = Read-Host 'Have you stopped all other writers and will you keep them stopped until copying finishes? Type YES to stop these services and continue'
-    if ($answer -cne 'YES') { Write-Host 'Cancelled. No services or files were changed.'; exit 0 }
+    if ($answer -cne 'YES') { Write-Host 'Cancelled / Cancelado. Nenhum servico ou arquivo foi alterado.'; exit 0 }
     & docker --context desktop-linux info *> $null
     if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop in Linux containers mode and retry.' }
     $temp = Join-Path ([IO.Path]::GetTempPath()) ('iloc-update-' + [guid]::NewGuid().ToString('N'))
@@ -167,7 +167,8 @@ try {
     $package = Join-Path $temp "i-love-open-converter-$version-quick-start.zip"
     $checksums = Join-Path $temp 'SHA256SUMS'
     $base = "https://github.com/paladini/i-love-open-converter/releases/download/v$version"
-    Write-Host 'Downloading the package and checksums from GitHub. Both use the same source and do not provide independent signature verification.'
+    Write-Host 'Downloading ZIP and checksums from GitHub. They do not provide an independent signature.'
+    Write-Host 'Baixando ZIP e checksums do GitHub. Eles nao fornecem assinatura independente.'
     Invoke-WebRequest -UseBasicParsing -Uri "$base/$(Split-Path $package -Leaf)" -OutFile $package
     Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $checksums
     Push-Location $source
@@ -197,8 +198,9 @@ try {
     Write-Host "Updated copy ready at $result. Open Start.cmd there."
     Write-Host 'If startup fails, stop the new copy, then start the old folder. The old files, configuration and data remain unchanged.'
     Write-Host 'Changes made in the new copy after updating are not included in the old copy.'
+    Write-Host 'Se falhar, pare a copia nova e inicie a pasta antiga. Resultados novos nao estarao na pasta antiga.'
 } catch {
-    Write-Error "Update stopped: $($_.Exception.Message) Existing files and data were not removed. If services were stopped, run Start.cmd in the old folder. A partial new folder may require manual removal."
+    Write-Error "Update stopped / Atualizacao interrompida: $($_.Exception.Message). O atualizador nao removeu a pasta antiga. Se os servicos pararam, execute Start.cmd na pasta antiga. A nova pasta parcial pode exigir remocao manual."
     exit 1
 } finally {
     foreach ($lock in $copyLocks) { $lock.Dispose() }
