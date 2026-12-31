@@ -7,6 +7,7 @@ This changelog records user-facing changes included in each release.
 ### Added
 
 - Prepare a separate Windows quick-start update with verified download and a preserved prior installation. (#188, @paladini)
+- Allow custom PDF form editing without installing OCR or trained language data. (#203, @paladini)
 
 ### Changed
 
