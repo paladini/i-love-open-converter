@@ -17,6 +17,10 @@ if not exist ".env" (
     ) else (
         echo New installation. Using Essentials without AI models or URL capture.
         copy /-y ".env.essentials" ".env" >nul
+        if exist ".git" if exist "Dockerfile" (
+            powershell -NoProfile -Command "$p='.env'; $s=[IO.File]::ReadAllText($p); if ($s -notmatch '(?m)^IMAGE_TAG=.+$') { exit 1 }; $s=[regex]::Replace($s,'(?m)^IMAGE_TAG=.+$','IMAGE_TAG=local-essentials'); [IO.File]::WriteAllText($p,$s)"
+            if errorlevel 1 goto failed
+        )
     )
 )
 if not exist ".env" goto failed
@@ -37,12 +41,13 @@ set "local_image=ghcr.io/paladini/i-love-open-converter:local-essentials"
 set "pull=missing"
 %compose% config --images | findstr /l /c:"%local_image%" >nul
 if not errorlevel 1 (
-    docker --context desktop-linux image inspect "%local_image%" >nul 2>&1
-    if errorlevel 1 (
-        echo Building Essentials locally. Docker will download base images and dependencies.
-        docker --context desktop-linux build --build-arg PROFILE=essentials -t "%local_image%" .
-        if errorlevel 1 goto failed
+    if not exist "Dockerfile" (
+        echo A local Essentials tag needs a source checkout with Dockerfile.
+        goto failed
     )
+    echo Building Essentials from this checkout. Docker reuses cached layers.
+    docker --context desktop-linux build --build-arg PROFILE=essentials -t "%local_image%" .
+    if errorlevel 1 goto failed
 )
 echo Waiting for the web app and worker. The first download can take several minutes.
 %compose% up -d --pull %pull% --wait --wait-timeout 180

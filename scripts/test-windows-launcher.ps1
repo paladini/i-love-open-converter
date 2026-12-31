@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Path (Join-Path $folder 'docker') | Out-Null
 Copy-Item (Join-Path $root 'docker/local-gateway.conf') (Join-Path $folder 'docker')
 $previous = $env:COMPOSE_PROJECT_NAME, $env:IMAGE_TAG, $env:APP_PORT, $env:APP_BIND_ADDRESS
 $env:COMPOSE_PROJECT_NAME = $project
-$env:IMAGE_TAG = $null
+$env:IMAGE_TAG = 'ci-gateway-current'
 $template = '.env.essentials'
 if ($ExistingInstall) {
     New-Item -ItemType Directory -Path "$folder\data" | Out-Null

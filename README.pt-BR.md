@@ -152,6 +152,8 @@ Requisitos: Docker Engine e Docker Compose v2.
 git clone https://github.com/paladini/i-love-open-converter.git &&
 cd i-love-open-converter &&
 cp .env.essentials .env &&
+sed -i.bak "s/^IMAGE_TAG=.*/IMAGE_TAG=local-essentials/" .env &&
+docker build --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:local-essentials . &&
 mkdir -p data &&
 docker compose up -d --wait
 ```

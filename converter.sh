@@ -49,7 +49,12 @@ if [ ! -e .env ]; then
     fail "Missing or incomplete $template. Extract all release files, including hidden files."
   temp=$(mktemp ./.env.XXXXXXXX)
   trap 'rm -f "$temp"' EXIT
-  sed -e "s/^PUID=.*/PUID=$uid/" -e "s/^PGID=.*/PGID=$gid/" "$template" > "$temp"
+  if [ "$template" = .env.essentials ] && [ -e .git ] && [ -f Dockerfile ]; then
+    sed -e "s/^PUID=.*/PUID=$uid/" -e "s/^PGID=.*/PGID=$gid/" \
+      -e 's/^IMAGE_TAG=.*/IMAGE_TAG=local-essentials/' "$template" > "$temp"
+  else
+    sed -e "s/^PUID=.*/PUID=$uid/" -e "s/^PGID=.*/PGID=$gid/" "$template" > "$temp"
+  fi
   mv -n "$temp" .env
   [ ! -e "$temp" ] || fail 'Another installation is configuring this folder. Try again.'
   trap - EXIT
@@ -64,10 +69,9 @@ images=$(compose config --images)
 pull=missing
 local_image=ghcr.io/paladini/i-love-open-converter:local-essentials
 if printf '%s\n' "$images" | grep -Fxq "$local_image"; then
-  if ! docker image inspect "$local_image" >/dev/null 2>&1; then
-    echo 'Building Essentials locally. Docker will download base images and dependencies.'
-    docker build --build-arg PROFILE=essentials -t "$local_image" .
-  fi
+  [ -f Dockerfile ] || fail 'A local Essentials tag needs a source checkout with Dockerfile.'
+  echo 'Building Essentials from this checkout. Docker reuses cached layers.'
+  docker build --build-arg PROFILE=essentials -t "$local_image" .
 fi
 echo 'Waiting for the web app and worker. The first download may take several minutes.'
 compose up -d --pull "$pull" --wait --wait-timeout 180 ||
