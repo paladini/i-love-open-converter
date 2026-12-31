@@ -162,11 +162,12 @@ def test_queue_guard_in_real_isolated_container(tmp_path: Path):
 
 
 @pytest.mark.parametrize(
-    "mode", ["success", "cancel", "download_error", "queued", "docker_missing"]
+    "mode", ["success", "cancel", "download_error", "queued", "docker_missing", "concurrent"]
 )
 def test_guided_flow_preserves_old_copy(setup, mode):
     source, destination, package, checksum = setup
     (source / "data/i-love-open-converter.sqlite3").write_bytes(b"synthetic database")
+    (source / "data/artifact.bin").write_bytes(b"before")
     shell = SHELL
     assert shell is not None
     env = os.environ | {
@@ -200,6 +201,9 @@ function docker {
     }
     if ($args -contains 'config') { return 'fake-local-image' }
     if (($args -contains 'run') -and $env:TEST_MODE -eq 'queued') { $global:LASTEXITCODE = 3 }
+    if (($args -contains 'run') -and $env:TEST_MODE -eq 'concurrent') {
+        [IO.File]::WriteAllText((Join-Path $env:TEST_SOURCE 'data/artifact.bin'), 'during')
+    }
 }
 & $env:TEST_SCRIPT
 """
@@ -212,8 +216,14 @@ function docker {
     )
     assert (source / "data/i-love-open-converter.sqlite3").read_bytes() == b"synthetic database"
     assert "IMAGE_TAG=1.9.1-essentials" in (source / ".env").read_text()
-    if mode == "success":
+    assert "cannot prevent a new writer" in result.stdout
+    assert "nao impede novas escritas" in result.stdout
+    if mode in {"success", "concurrent"}:
         assert result.returncode == 0, result.stderr
+        if mode == "concurrent":
+            # A writer starting after inspection is outside the updater's exclusion.
+            assert (source / "data/artifact.bin").read_bytes() == b"during"
+            assert (destination / "data/artifact.bin").read_bytes() == b"during"
         assert (
             destination / "data/i-love-open-converter.sqlite3"
         ).read_bytes() == b"synthetic database"

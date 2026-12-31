@@ -153,6 +153,9 @@ try {
     Write-Host 'Before continuing, stop all other containers, WSL processes, sync tools and programs that can write to the old folder.'
     Write-Host 'Keep them stopped until copying finishes. The updater cannot prevent a new writer from starting.'
     Write-Host 'If anything writes during the copy, discard the new copy and retry after stopping all writers.'
+    Write-Host 'Pare outros conteineres, processos WSL, sincronizadores e programas que possam escrever na pasta antiga.'
+    Write-Host 'Mantenha-os parados ate o fim da copia. O atualizador nao impede novas escritas.'
+    Write-Host 'Se houver escrita durante a copia, descarte a nova copia e tente novamente.'
     $version = Read-Host 'New version / Nova versao (exemplo 1.9.1)'
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
     $destination = Read-Host 'New destination folder / Caminho da nova pasta'
