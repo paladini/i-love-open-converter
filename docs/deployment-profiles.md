@@ -65,9 +65,7 @@ selects `pdf-forms` and installs OCR. Select `pdf-forms` directly in a custom bu
 build-time composition; it does not create a separate service or queue. A
 dependency pack is installed when required, but that dependency does not
 automatically expose its own operations. For example, selecting
-`pdf-office-export` includes `document-runtime`, `pdf-core`, and `pdf-ocr` as
-dependencies while enabling the PDF-to-Word, PDF-to-PowerPoint, and
-PDF-to-Excel operations only.
+`pdf-office-export` includes `document-runtime` and `pdf-core` as dependencies while enabling PDF-to-Word, PDF-to-PowerPoint, and PDF-to-Excel. `pdf-markdown` and `pdf-office-export` do not install OCR by default. To keep OCR-assisted export after rebuilding, explicitly select `pdf-ocr` as well. Finish queued OCR jobs and keep their inputs before upgrading. This office pack still includes OpenCV and its bundled classifier assets.
 
 Operations omitted from a profile are omitted from its catalog and are not
 accepted by its API. A runtime environment variable cannot add a missing
@@ -231,8 +229,7 @@ groups against the project configuration. The image build installs the chosen
 groups from the frozen `uv.lock`.
 
 First inspect the plan, then build the same selection. This example enables PDF
-export to Word, PowerPoint, and Excel; the `pdf-core` and `pdf-ocr` packs are
-dependencies, but their other operations are not enabled by this custom image.
+export to Word, PowerPoint, and Excel; `pdf-core` is a dependency, but its other operations are not enabled. OCR is not included unless explicitly selected.
 
 ```sh
 uv run python scripts/feature_profiles.py plan \

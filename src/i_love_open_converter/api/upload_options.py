@@ -589,6 +589,19 @@ async def validate_upload_options(
                 },
             )
         if use_ocr:
+            if "pdf-ocr" not in request.app.state.capability_manifest.included_pack_ids:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "error": {
+                            "code": "ocr_unavailable",
+                            "message": (
+                                "OCR não está instalado neste perfil. / "
+                                "OCR is not installed in this profile."
+                            ),
+                        }
+                    },
+                )
             validated_options.update(ocr=True, language=language)
     if operation == "pdf.summary" and set(parsed_options) - {"ocr", "language"}:
         raise HTTPException(

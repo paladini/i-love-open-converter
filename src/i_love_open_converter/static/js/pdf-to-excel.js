@@ -81,14 +81,14 @@ file.addEventListener('change', () => {
   download.hidden = true;
 });
 
-ocrRecommendation = window.attachPdfOcrRecommendation({
+ocrRecommendation = document.body.dataset.ocrAvailable === 'true' ? window.attachPdfOcrRecommendation({
   file,
   ocr,
   ocrLanguage,
   language,
   submit,
   setStatus,
-});
+}) : { refreshLimitText() {} };
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
