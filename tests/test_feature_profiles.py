@@ -808,3 +808,35 @@ def test_custom_export_can_explicitly_add_ocr(source_manifest, pack):
         if op["id"] == ("pdf.to_markdown" if pack == "pdf-markdown" else "pdf.to_word")
     )
     assert "ocr" in operation["modules"]
+
+
+@pytest.mark.parametrize(
+    "pack,route",
+    [
+        ("pdf-markdown", "/tools/pdf-to-markdown"),
+        ("pdf-office-export", "/tools/pdf-to-word"),
+        ("pdf-office-export", "/tools/pdf-to-excel"),
+    ],
+)
+@pytest.mark.parametrize("with_ocr", [False, True])
+def test_export_heading_matches_ocr_availability(
+    source_manifest, settings, tmp_path, pack, route, with_ocr
+):
+    import re
+
+    packs = (pack, "pdf-ocr") if with_ocr else (pack,)
+    selection = resolve_profile(source_manifest, "custom", packs)
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
+    manifest = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+    with TestClient(create_app(settings, capability_manifest=manifest)) as client:
+        response = client.get(route)
+        assert response.status_code == 200
+        heading = re.search(
+            r'<section class="pdf-tool-heading">(.*?)</section>', response.text, re.S
+        )
+        assert heading is not None
+        paragraph = re.search(r'<p data-pt="([^"]+)" data-en="([^"]+)">', heading.group(1))
+        assert paragraph is not None
+        for text in paragraph.groups():
+            assert ("OCR" in text) is with_ocr
