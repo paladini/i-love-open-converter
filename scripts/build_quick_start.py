@@ -51,8 +51,11 @@ def release_files(version: str) -> tuple[date, dict[str, bytes]]:
     )
     if not heading:
         raise ValueError("Missing dated changelog entry")
-    files = {name: blob(ref, name) for name in FILES}
-    for name in ("Start.cmd", "Stop.cmd"):
+    names = FILES + (
+        ("Update.cmd", "Update.ps1") if tuple(map(int, version.split("."))) >= (1, 9, 2) else ()
+    )
+    files = {name: blob(ref, name) for name in names}
+    for name in ("Start.cmd", "Stop.cmd", *(["Update.cmd"] if "Update.cmd" in files else [])):
         files[name] = files[name].replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     for name, suffix in ((".env.essentials", "-essentials"), (".env.example", "")):
         lines = files[name].decode().splitlines()
