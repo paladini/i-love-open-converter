@@ -101,7 +101,7 @@ jobs:
           else
             base="$(git rev-parse HEAD~1)"
           fi
-          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile .dockerignore compose.yaml compose.url-access.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
+          if git diff --name-only "$base...HEAD" -- src tests scripts Dockerfile .dockerignore compose.yaml compose.url-access.yaml compose.https-proxy.yaml docker-bake.hcl pyproject.toml uv.lock docker THIRD_PARTY_NOTICES.md .github/workflows/ci.yml .github/workflows/publish-image.yml | grep -q .; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -163,3 +163,4 @@ jobs:
         run: |
           docker buildx build --load --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:ci-gateway .
           python3 scripts/check_compose_gateway.py --image-tag ci-gateway
+          python3 scripts/check_gateway_tls.py --image-tag ci-gateway

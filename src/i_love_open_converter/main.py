@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -15,6 +16,7 @@ from .capabilities import CapabilityManifest, CapabilityManifestError
 from .config import Settings, get_settings
 from .database import initialize, publish_operation_policy
 from .feature_runtime import load_feature_symbols
+from .gateway_scheme import GatewaySchemeMiddleware
 from .http_runtime import (
     BASE_DIR,
     DEFAULT_CAPABILITY_MANIFEST,
@@ -63,6 +65,8 @@ def create_app(
             credential_broker.close()
 
     app = FastAPI(title="I Love Open Converter", docs_url=None, redoc_url=None, lifespan=lifespan)
+    if os.environ.get("ILOC_TRUST_GATEWAY") == "1":
+        app.add_middleware(GatewaySchemeMiddleware)
     app.state.settings = settings
     app.state.enabled_operations = ",".join(sorted(enabled_operations))
     app.state.capability_manifest = manifest
