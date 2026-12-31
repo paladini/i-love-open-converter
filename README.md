@@ -123,6 +123,8 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 ## Quick start with Docker
 
+For quick-start releases that include `Update.cmd`, Windows users can prepare an updated copy in a new folder. Finish queued work and keep the old folder as a backup. The updater downloads the requested release and its checksums from GitHub, stops the old services, copies `.env` and `data/` and changes only the pinned image version in the new copy. The checksum detects an altered download but is delivered by the same source as the ZIP. Do not run both copies at the same time. If the new copy fails, stop it and start the old folder. Results created after the copy are not present in the old folder. Linux and macOS users can follow the manual upgrade and rollback guidance in the deployment guide.
+
 **Start with Essentials** for everyday image conversion and compression, photo-to-PDF export, manual region blur, and PDF merging, splitting and editing. It includes no AI models, OCR, scanner or URL capture. The optional `images` profile includes a background removal model. Both `pdf` and `full` include OCR, summary and translation models. Public URL capture is disabled by default and can be enabled explicitly with `ALLOW_URL_CAPTURE=1`. `full` also includes background removal. [Compare profiles and plan upgrades](docs/deployment-profiles.md).
 
 Fresh installations use `.env.essentials`. First use needs internet access to download the image or, for a checkout marked `local-essentials`, build it with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.

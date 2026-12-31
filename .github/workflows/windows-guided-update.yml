@@ -1,0 +1,22 @@
+name: Windows guided update
+on:
+  pull_request:
+    paths:
+      - Update.cmd
+      - Update.ps1
+      - scripts/build_quick_start.py
+      - tests/test_guided_update.py
+      - tests/test_quick_start.py
+      - .github/workflows/windows-guided-update.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.13'
+      - run: uv sync --all-groups --locked
+      - run: uv run pytest -q -rs tests/test_guided_update.py tests/test_quick_start.py

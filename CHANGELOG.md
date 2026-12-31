@@ -4,6 +4,10 @@ This changelog records user-facing changes included in each release.
 
 ## [Unreleased]
 
+### Added
+
+- Prepare a separate Windows quick-start update with verified download and a preserved prior installation. (#188, @paladini)
+
 ### Changed
 
 - Disable public URL capture by default. Administrators may explicitly enable it with `ALLOW_URL_CAPTURE=1`. (#192, @paladini)

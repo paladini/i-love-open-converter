@@ -15,7 +15,7 @@ FOLDER = f"i-love-open-converter-{VERSION}"
 
 @pytest.fixture
 def blobs(monkeypatch):
-    data = {name: b"tracked\n" for name in bundle.FILES}
+    data = {name: b"tracked\n" for name in (*bundle.FILES, "Update.cmd", "Update.ps1")}
     data["pyproject.toml"] = f'[project]\nversion = "{VERSION}"'.encode()
     data["CHANGELOG.md"] = f"## [{VERSION}] - 2027-01-02\n".encode()
     data["scripts/quick-start-guide.txt"] = b"Version {version}\n"
@@ -46,7 +46,8 @@ def test_rebuild_and_verify_allowlisted_blobs(blobs, tmp_path):
         bundle.build(VERSION, tmp_path)
     with ZipFile(first) as archive:
         assert archive.namelist() == [
-            f"{FOLDER}/{name}" for name in (*bundle.FILES, "START-HERE.txt")
+            f"{FOLDER}/{name}"
+            for name in (*bundle.FILES, "Update.cmd", "Update.ps1", "START-HERE.txt")
         ]
         assert archive.read(f"{FOLDER}/Start.cmd") == b"tracked\r\n"
         assert archive.read(f"{FOLDER}/converter.sh") == b"tracked\n"

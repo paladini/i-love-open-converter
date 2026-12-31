@@ -1,0 +1,289 @@
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import sqlite3
+import subprocess
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "Update.ps1"
+SHELL = shutil.which("pwsh") or shutil.which("powershell")
+pytestmark = pytest.mark.skipif(os.name != "nt" or not SHELL, reason="Windows PowerShell required")
+FILES = (
+    "Start.cmd",
+    "Stop.cmd",
+    "converter.sh",
+    "compose.yaml",
+    ".env.essentials",
+    ".env.example",
+    "LICENSE",
+    "SECURITY.md",
+    "START-HERE.txt",
+)
+
+
+def invoke(
+    source: Path, destination: Path, package: Path, checksum: Path
+) -> subprocess.CompletedProcess:
+    env = os.environ | {
+        "TEST_SCRIPT": str(SCRIPT),
+        "TEST_SOURCE": str(source),
+        "TEST_DEST": str(destination),
+        "TEST_ZIP": str(package),
+        "TEST_SUM": str(checksum),
+    }
+    command = (
+        "$ErrorActionPreference='Stop'; . $env:TEST_SCRIPT -LibraryOnly; "
+        "New-UpdatedInstallation -Source $env:TEST_SOURCE -Destination $env:TEST_DEST "
+        "-Version 1.9.2 -Package $env:TEST_ZIP -Checksums $env:TEST_SUM"
+    )
+    assert SHELL is not None
+    return subprocess.run(
+        [SHELL, "-NoProfile", "-Command", command],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+@pytest.fixture
+def setup(tmp_path: Path):
+    source = tmp_path / "old folder"
+    source.mkdir()
+    (source / ".env").write_text(
+        "IMAGE_TAG=1.9.1-essentials\nAPP_PORT=8123\nALLOWED_OPERATIONS=image.resize\n",
+        encoding="utf-8",
+    )
+    (source / "data").mkdir()
+    (source / "data" / "db.sqlite3").write_bytes(b"private synthetic data")
+    package = tmp_path / "i-love-open-converter-1.9.2-quick-start.zip"
+    with ZipFile(package, "w") as archive:
+        for name in FILES:
+            content = {
+                ".env.essentials": "IMAGE_TAG=1.9.2-essentials\n",
+                ".env.example": "IMAGE_TAG=1.9.2\n",
+                "compose.yaml": "image: ${IMAGE_TAG:-1.9.2}\n",
+            }.get(name, f"new {name}")
+            archive.writestr(f"i-love-open-converter-1.9.2/{name}", content)
+    checksum = tmp_path / "SHA256SUMS"
+    checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    return source, tmp_path / "new folder", package, checksum
+
+
+def test_copies_configuration_and_data_and_keeps_original(setup):
+    source, destination, package, checksum = setup
+    result = invoke(source, destination, package, checksum)
+    assert result.returncode == 0, result.stderr
+    assert (destination / "data/db.sqlite3").read_bytes() == b"private synthetic data"
+    assert "IMAGE_TAG=1.9.2-essentials" in (destination / ".env").read_text()
+    assert "ALLOWED_OPERATIONS=image.resize" in (destination / ".env").read_text()
+    assert "IMAGE_TAG=1.9.1-essentials" in (source / ".env").read_text()
+    assert (source / "data/db.sqlite3").read_bytes() == b"private synthetic data"
+    assert invoke(source, destination, package, checksum).returncode != 0
+
+
+def test_rejects_bad_checksum_before_creating_destination(setup):
+    source, destination, package, checksum = setup
+    checksum.write_text("0" * 64 + "  " + package.name + "\n")
+    assert invoke(source, destination, package, checksum).returncode != 0
+    assert not destination.exists()
+    assert (source / "data/db.sqlite3").exists()
+
+
+def test_rejects_unsafe_archive_before_creating_destination(setup):
+    source, destination, package, checksum = setup
+    with ZipFile(package, "a") as archive:
+        archive.writestr("i-love-open-converter-1.9.2/../../escape", "bad")
+    checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    assert invoke(source, destination, package, checksum).returncode != 0
+    assert not destination.exists()
+    assert not (source.parent / "escape").exists()
+
+
+def test_rejects_package_with_wrong_embedded_version(setup):
+    source, destination, package, checksum = setup
+    with ZipFile(package, "w") as archive:
+        for name in FILES:
+            content = {
+                ".env.essentials": "IMAGE_TAG=1.9.1-essentials\n",
+                ".env.example": "IMAGE_TAG=1.9.2\n",
+                "compose.yaml": "image: ${IMAGE_TAG:-1.9.2}\n",
+            }.get(name, f"new {name}")
+            archive.writestr(f"i-love-open-converter-1.9.2/{name}", content)
+    checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    assert invoke(source, destination, package, checksum).returncode != 0
+    assert not destination.exists()
+
+
+def test_rejects_destination_inside_old_installation(setup):
+    source, _, package, checksum = setup
+    destination = source / "nested"
+    assert invoke(source, destination, package, checksum).returncode != 0
+    assert not destination.exists()
+    assert (source / "data/db.sqlite3").exists()
+
+
+@pytest.mark.skipif(not os.getenv("ILOC_UPDATE_TEST_IMAGE"), reason="Docker integration is opt-in")
+def test_queue_guard_in_real_isolated_container(tmp_path: Path):
+    data = tmp_path / "data with spaces"
+    data.mkdir()
+    db = data / "i-love-open-converter.sqlite3"
+    with sqlite3.connect(db) as connection:
+        connection.execute("CREATE TABLE conversion_jobs (state TEXT)")
+        connection.execute("INSERT INTO conversion_jobs VALUES ('queued')")
+    shell = SHELL
+    assert shell is not None
+    env = os.environ | {"TEST_SCRIPT": str(SCRIPT), "TEST_DATA": str(data)}
+    command = (
+        "$ErrorActionPreference='Stop'; . $env:TEST_SCRIPT -LibraryOnly; "
+        "Assert-DrainedQueue -DataPath $env:TEST_DATA -Image $env:ILOC_UPDATE_TEST_IMAGE"
+    )
+
+    def check():
+        return subprocess.run(
+            [shell, "-NoProfile", "-Command", command],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    assert check().returncode != 0
+    with sqlite3.connect(db) as connection:
+        connection.execute("UPDATE conversion_jobs SET state='succeeded'")
+    result = check()
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "mode", ["success", "cancel", "download_error", "queued", "docker_missing"]
+)
+def test_guided_flow_preserves_old_copy(setup, mode):
+    source, destination, package, checksum = setup
+    (source / "data/i-love-open-converter.sqlite3").write_bytes(b"synthetic database")
+    shell = SHELL
+    assert shell is not None
+    env = os.environ | {
+        "TEST_SCRIPT": str(SCRIPT),
+        "TEST_SOURCE": str(source),
+        "TEST_DEST": str(destination),
+        "TEST_ZIP": str(package),
+        "TEST_SUM": str(checksum),
+        "TEST_MODE": mode,
+    }
+    command = r"""
+$script:prompt = 0
+function Read-Host { param($Prompt)
+    $script:prompt++
+    switch ($script:prompt) {
+      1 { return $env:TEST_SOURCE }
+      2 { return '1.9.2' }
+      3 { return $env:TEST_DEST }
+      4 { if ($env:TEST_MODE -eq 'cancel') { return 'NO' }; return 'YES' }
+    }
+}
+function Invoke-WebRequest { param([switch]$UseBasicParsing, $Uri, $OutFile)
+    if ($env:TEST_MODE -eq 'download_error') { throw 'interrupted download' }
+    if ($Uri -like '*SHA256SUMS') { Copy-Item -LiteralPath $env:TEST_SUM -Destination $OutFile }
+    else { Copy-Item -LiteralPath $env:TEST_ZIP -Destination $OutFile }
+}
+function docker {
+    $global:LASTEXITCODE = 0
+    if (($args -contains 'info') -and $env:TEST_MODE -eq 'docker_missing') { $global:LASTEXITCODE = 1 }
+    if ($args -contains 'config') { return 'fake-local-image' }
+    if (($args -contains 'run') -and $env:TEST_MODE -eq 'queued') { $global:LASTEXITCODE = 3 }
+}
+& $env:TEST_SCRIPT
+"""
+    result = subprocess.run(
+        [shell, "-NoProfile", "-Command", command],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert (source / "data/i-love-open-converter.sqlite3").read_bytes() == b"synthetic database"
+    assert "IMAGE_TAG=1.9.1-essentials" in (source / ".env").read_text()
+    if mode == "success":
+        assert result.returncode == 0, result.stderr
+        assert (
+            destination / "data/i-love-open-converter.sqlite3"
+        ).read_bytes() == b"synthetic database"
+        assert "IMAGE_TAG=1.9.2-essentials" in (destination / ".env").read_text()
+    else:
+        assert not destination.exists()
+        assert result.returncode == (0 if mode == "cancel" else 1), result.stderr
+
+
+@pytest.mark.skipif(not os.getenv("ILOC_UPDATE_TEST_IMAGE"), reason="Docker integration is opt-in")
+def test_running_container_with_data_mount_is_rejected(tmp_path: Path):
+    data = tmp_path / "data with spaces"
+    data.mkdir()
+    image = os.environ["ILOC_UPDATE_TEST_IMAGE"]
+    container = subprocess.check_output(
+        [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "run",
+            "-d",
+            "--rm",
+            "--network",
+            "none",
+            "--mount",
+            f"type=bind,src={data},dst=/data,readonly",
+            "--entrypoint",
+            "sleep",
+            image,
+            "60",
+        ],
+        text=True,
+        timeout=30,
+    ).strip()
+    shell = SHELL
+    assert shell is not None
+    env = os.environ | {"TEST_SCRIPT": str(SCRIPT), "TEST_DATA": str(data)}
+    command = (
+        "$ErrorActionPreference='Stop'; . $env:TEST_SCRIPT -LibraryOnly; "
+        "Assert-NoRunningDataMounts -DataPath $env:TEST_DATA"
+    )
+
+    def check():
+        return subprocess.run(
+            [shell, "-NoProfile", "-Command", command],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    try:
+        result = check()
+        assert result.returncode != 0
+        assert "Another running container" in result.stderr
+    finally:
+        subprocess.run(
+            ["docker", "--context", "desktop-linux", "stop", container],
+            capture_output=True,
+            check=True,
+            timeout=30,
+        )
+    result = check()
+    assert result.returncode == 0, result.stderr
+
+
+def test_rejects_archive_symlink_before_extracting(setup):
+    source, destination, package, checksum = setup
+    with ZipFile(package, "a") as archive:
+        info = ZipInfo("i-love-open-converter-1.9.2/Update.ps1")
+        info.create_system = 3
+        info.external_attr = 0o120777 << 16
+        archive.writestr(info, "target")
+    checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    assert invoke(source, destination, package, checksum).returncode != 0
+    assert not destination.exists()
