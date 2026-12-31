@@ -2,6 +2,17 @@
 param([switch]$LibraryOnly)
 $ErrorActionPreference = 'Stop'
 
+function Assert-NoReparseAncestors {
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    while ($null -ne $item) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Links or junctions in the source or destination ancestry are not supported.'
+        }
+        $item = $item.Parent
+    }
+}
+
 function New-UpdatedInstallation {
     param([string]$Source, [string]$Destination, [string]$Version, [string]$Package, [string]$Checksums)
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use a version such as 1.9.1.' }
@@ -10,6 +21,8 @@ function New-UpdatedInstallation {
     if (Test-Path -LiteralPath $destPath) { throw 'Destination already exists. Choose a new folder.' }
     $parent = Split-Path -Parent $destPath
     if (!(Test-Path -LiteralPath $parent -PathType Container)) { throw 'The destination parent folder must already exist.' }
+    Assert-NoReparseAncestors -Path $sourcePath
+    Assert-NoReparseAncestors -Path $parent
     if ($destPath.StartsWith($sourcePath.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Choose a destination outside the existing installation.' }
     $envFile = Join-Path $sourcePath '.env'
     $data = Join-Path $sourcePath 'data'
@@ -93,7 +106,7 @@ sys.exit(0 if n==0 else 3)
 }
 
 function Assert-NoRunningDataMounts {
-    param([string]$DataPath)
+    param([string]$DataPath, [string]$Image)
     $actualData = (Get-Item -LiteralPath $DataPath -Force).FullName.TrimEnd('\')
     $containerIds = @(& docker --context desktop-linux ps -q)
     if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect running containers. No backup was made.' }
@@ -105,6 +118,16 @@ function Assert-NoRunningDataMounts {
             $mountSource = [string]$mount.Source
             if ($mountSource -match '^/(?:run/desktop/mnt/host|host_mnt|mnt)/([a-zA-Z])/(.*)$') {
                 $mountSource = $Matches[1] + ':\' + $Matches[2].Replace('/', '\')
+            }
+            if ($mountSource -eq '/var/run/docker.sock') {
+                # Confirm this exact Linux-only bind is a Unix socket, not a directory
+                # that could contain the Windows data folder.
+                if (!$Image) { throw 'Cannot verify Docker socket without a cached application image.' }
+                & docker --context desktop-linux run --rm --pull never --network none --read-only `
+                    --mount 'type=bind,src=/var/run/docker.sock,dst=/probe,readonly' `
+                    --entrypoint python $Image -c 'import os,stat,sys; sys.exit(0 if stat.S_ISSOCK(os.stat("/probe").st_mode) else 1)'
+                if ($LASTEXITCODE -ne 0) { throw 'Cannot verify Docker socket. Stop the container and retry.' }
+                continue
             }
             $item = Get-Item -LiteralPath $mountSource -Force -ErrorAction Stop
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Cannot verify a running container bind through a link. Stop it before retrying.' }
@@ -150,7 +173,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Could not stop services. Check Docker and retry.' }
         $running = & docker --context desktop-linux compose -f compose.yaml ps --status running -q
         if ($LASTEXITCODE -ne 0 -or $running) { throw 'Services are still running. Stop them before copying.' }
-        Assert-NoRunningDataMounts -DataPath (Join-Path $source 'data')
+        $images = @(& docker --context desktop-linux compose -f compose.yaml config --images | Select-Object -Unique)
+        if ($LASTEXITCODE -ne 0 -or $images.Count -ne 1) { throw 'Cannot identify the existing image to inspect queued work.' }
+        Assert-NoRunningDataMounts -DataPath (Join-Path $source 'data') -Image $images[0]
         $database = Join-Path $source 'data/i-love-open-converter.sqlite3'
         # Hold read-only Windows sharing locks throughout the copy. A process that
         # already has one of these files open for writing makes the update fail.
@@ -160,8 +185,6 @@ try {
             }
         }
         if (Test-Path -LiteralPath $database -PathType Leaf) {
-            $images = @(& docker --context desktop-linux compose -f compose.yaml config --images | Select-Object -Unique)
-            if ($LASTEXITCODE -ne 0 -or $images.Count -ne 1) { throw 'Cannot identify the existing image to inspect queued work.' }
             & docker --context desktop-linux image inspect $images[0] *> $null
             if ($LASTEXITCODE -ne 0) { throw 'The existing image is not cached. Restart it and finish queued jobs before updating.' }
             Assert-DrainedQueue -DataPath (Join-Path $source 'data') -Image $images[0]

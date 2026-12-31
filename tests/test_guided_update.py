@@ -323,3 +323,61 @@ def test_queue_guard_reads_uncheckpointed_wal(tmp_path: Path):
     assert result.returncode != 0
     assert result.stdout.strip() == "1"
     assert Path(str(db) + "-wal").exists()
+
+
+def test_rejects_destination_under_junction_into_source(setup):
+    source, _, package, checksum = setup
+    junction = source.parent / "shortcut"
+    result = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(junction), str(source)],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    try:
+        result = invoke(source, junction / "nested", package, checksum)
+        assert result.returncode != 0
+        assert not (source / "nested").exists()
+        assert (source / "data/db.sqlite3").read_bytes() == b"private synthetic data"
+    finally:
+        junction.rmdir()
+
+
+def test_linux_socket_is_verified_and_unknown_linux_bind_fails_closed(tmp_path: Path):
+    data = tmp_path / "data"
+    data.mkdir()
+    assert SHELL is not None
+    env = os.environ | {"TEST_SCRIPT": str(SCRIPT), "TEST_DATA": str(data)}
+    command = r"""
+$global:LASTEXITCODE=0
+function docker {
+    $global:LASTEXITCODE=0
+    if ($args -contains 'ps') { return 'example' }
+    if ($args -contains 'inspect') {
+        return ('[{"Type":"bind","Source":"' + $env:TEST_BIND + '"}]')
+    }
+    if ($args -contains 'run') {
+        if ($env:TEST_SOCKET_BAD -eq '1') { $global:LASTEXITCODE=1 }
+        return
+    }
+}
+. $env:TEST_SCRIPT -LibraryOnly
+Assert-NoRunningDataMounts -DataPath $env:TEST_DATA -Image 'test-image'
+"""
+
+    shell = SHELL
+    assert shell is not None
+
+    def check(bind: str, bad: bool = False):
+        return subprocess.run(
+            [shell, "-NoProfile", "-Command", command],
+            env=env | {"TEST_BIND": bind, "TEST_SOCKET_BAD": str(int(bad))},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    assert check("/var/run/docker.sock").returncode == 0
+    assert check("/var/run/docker.sock", bad=True).returncode != 0
+    assert check("/unmapped/linux/path").returncode != 0
