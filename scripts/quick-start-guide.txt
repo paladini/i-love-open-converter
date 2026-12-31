@@ -8,6 +8,8 @@ and Compose v2 on Linux). The first run downloads the Essentials image.
 Windows: double-click Start.cmd. When done, double-click Stop.cmd.
 macOS / Linux: open a terminal here and run sh converter.sh.
 To stop, run sh converter.sh stop. Close any active download first.
+Windows: for later versions, open Update.cmd and follow the prompts.
+For Linux and macOS updates, see the deployment guide linked below.
 
 Your browser opens at http://127.0.0.1:8080/ by default. If busy, change
 APP_PORT in .env and start again. Stopping preserves .env and data/.
@@ -23,6 +25,8 @@ A primeira execução baixa a imagem do Essentials.
 Windows: abra Start.cmd com dois cliques. Para parar, abra Stop.cmd.
 macOS / Linux: abra um terminal aqui e execute sh converter.sh.
 Para parar, execute sh converter.sh stop após concluir os downloads.
+Windows: para novas versões, abra Update.cmd e siga as instruções.
+No Linux e macOS, consulte o guia de implantação abaixo.
 
 O navegador abre em http://127.0.0.1:8080/ por padrão. Se a porta estiver
 ocupada, altere APP_PORT em .env e inicie de novo. Parar preserva .env e
