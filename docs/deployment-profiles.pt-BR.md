@@ -48,7 +48,7 @@ O Essentials exclui o digitalizador, captura de HTML
 e URLs, remoção de fundo, formulários, OCR, resumos e tradução.
 
 Por compatibilidade, selecionar `pdf-core` explicitamente no perfil `custom`
-também ativa `pdf-forms` e instala OCR. O Essentials usa o núcleo sem formulários.
+também ativa `pdf-forms` e instala OCR. Para editar formulários manualmente sem sugestões nem dependências de OCR, selecione `pdf-forms` diretamente no perfil personalizado. O Essentials usa o núcleo sem formulários.
 
 ## Escolha um perfil
 

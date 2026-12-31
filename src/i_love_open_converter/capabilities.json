@@ -207,8 +207,7 @@
       ],
       "worker_network": "none",
       "requires": [
-        "pdf-core",
-        "pdf-ocr"
+        "pdf-core"
       ],
       "apt_packages": [],
       "included": true

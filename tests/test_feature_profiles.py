@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageOps
 
+from i_love_open_converter import pdf_constants
 from i_love_open_converter.capabilities import load_capability_manifest
 from i_love_open_converter.main import create_app
 from i_love_open_converter.worker import process_one_job
@@ -525,6 +526,52 @@ def test_custom_pdf_core_preserves_form_suggestions(source_manifest):
     assert "pdf.forms" in selection["operations"]
     assert "pdf-ocr" in selection["included_packs"]
     assert "pdf.ocr" not in selection["operations"]
+
+
+@pytest.mark.parametrize("architecture", ["linux/amd64", "linux/arm64"])
+def test_custom_pdf_forms_without_ocr_remains_usable(
+    source_manifest, settings, tmp_path, architecture
+):
+    selection = resolve_profile(
+        source_manifest, "custom", ("pdf-forms",), architecture=architecture
+    )
+    assert set(selection["included_packs"]) == {"pdf-core", "pdf-forms", "document-runtime"}
+    assert "pdf-ocr" not in selection["python_groups"]
+    assert not selection["models"]
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(profile_manifest(source_manifest, selection)), encoding="utf-8")
+    manifest = load_capability_manifest(path, asset_root=ROOT / "src/i_love_open_converter")
+    doc = pymupdf.open()
+    page = doc.new_page()
+    field = pymupdf.Widget()
+    field.field_type = pdf_constants.PDF_WIDGET_TYPE_TEXT
+    field.field_name = "name"
+    field.rect = pymupdf.Rect(20, 20, 200, 50)
+    field.field_value = "before"
+    page.add_widget(field)
+    payload = doc.tobytes()
+    doc.close()
+    files = {"files": ("form.pdf", payload, "application/pdf")}
+    with TestClient(create_app(settings, capability_manifest=manifest)) as client:
+        page_html = client.get("/tools/pdf-forms")
+        assert page_html.status_code == 200
+        assert 'id="suggest"' not in page_html.text
+        assert client.post("/api/pdf/form-fields/suggest", files=files).status_code == 404
+        fields = client.post("/api/pdf/fields", files=files).json()["fields"]
+        job = client.post(
+            "/api/jobs",
+            files=files,
+            data={
+                "operation": "pdf.forms",
+                "options": json.dumps({"updates": [{"id": fields[0]["id"], "value": "after"}]}),
+            },
+        )
+        assert job.status_code == 202, job.text
+        assert process_one_job(settings, manifest)
+        output = client.get(job.json()["status_url"] + "/download")
+        assert output.status_code == 200
+        with pymupdf.open(stream=output.content, filetype="pdf") as result:
+            assert next(result[0].widgets()).field_value == "after"
 
 
 @pytest.mark.parametrize("architecture", ["linux/amd64", "linux/arm64"])

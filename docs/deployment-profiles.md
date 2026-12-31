@@ -49,7 +49,7 @@ background removal, form suggestions and filling, OCR, summaries and translation
 It does not impose a firewall on the web service.
 
 For compatibility, explicitly selecting `pdf-core` in a **custom** build still
-selects `pdf-forms` and installs OCR. Essentials selects the core tools alone.
+selects `pdf-forms` and installs OCR. Select `pdf-forms` directly in a custom build for manual form editing without OCR suggestions or OCR dependencies. Essentials selects the core tools alone.
 
 ## Choose a profile
 
