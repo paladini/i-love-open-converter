@@ -150,13 +150,15 @@ try {
     Write-Host 'This creates a separate updated copy. Finish queued jobs and downloads first.'
     Write-Host 'Choose a private folder outside cloud sync with enough free disk space for a full copy.'
     Write-Host 'The old installation is stopped and kept intact. Never run both copies together.'
-    Write-Host 'Close other programs that can modify the old folder until the copy finishes.'
+    Write-Host 'Before continuing, stop all other containers, WSL processes, sync tools and programs that can write to the old folder.'
+    Write-Host 'Keep them stopped until copying finishes. The updater cannot prevent a new writer from starting.'
+    Write-Host 'If anything writes during the copy, discard the new copy and retry after stopping all writers.'
     $version = Read-Host 'New release version (for example 1.9.1)'
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
     $destination = Read-Host 'Full path for a new, empty destination folder'
     if ([string]::IsNullOrWhiteSpace($destination)) { throw 'No destination supplied.' }
     $source = (Resolve-Path -LiteralPath $source).Path
-    $answer = Read-Host 'Stop the current services and copy configuration and data? Type YES to continue'
+    $answer = Read-Host 'Have you stopped all other writers and will you keep them stopped until copying finishes? Type YES to stop these services and continue'
     if ($answer -cne 'YES') { Write-Host 'Cancelled. No services or files were changed.'; exit 0 }
     & docker --context desktop-linux info *> $null
     if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop in Linux containers mode and retry.' }
