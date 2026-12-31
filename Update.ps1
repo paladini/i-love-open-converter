@@ -50,13 +50,16 @@ function New-UpdatedInstallation {
     try {
         $prefix = "i-love-open-converter-$Version/"
         $required = @('Start.cmd','Stop.cmd','converter.sh','compose.yaml','.env.essentials','.env.example','LICENSE','SECURITY.md','START-HERE.txt')
-        $optional = @('Update.cmd','Update.ps1')
+        $optional = @('Update.cmd','Update.ps1','compose.url-access.yaml','compose.https-proxy.yaml','docker/local-gateway.conf','docker/local-gateway-https.conf')
+        $gatewayFiles = @('compose.url-access.yaml','compose.https-proxy.yaml','docker/local-gateway.conf','docker/local-gateway-https.conf')
         $names = @($archive.Entries | ForEach-Object { $_.FullName })
         if (@($archive.Entries | Where-Object { (($_.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000 }).Count) { throw 'ZIP links are not supported.' }
         foreach ($name in $names) {
             if (!$name.StartsWith($prefix, [StringComparison]::Ordinal) -or ($required + $optional) -cnotcontains $name.Substring($prefix.Length)) { throw 'Unexpected ZIP entry.' }
         }
         foreach ($name in $required) { if (@($names | Where-Object { $_ -ceq ($prefix + $name) }).Count -ne 1) { throw "Missing or duplicate ZIP entry: $name" } }
+        $gatewayCount = @($gatewayFiles | Where-Object { $names -ccontains ($prefix + $_) }).Count
+        if ($gatewayCount -ne 0 -and $gatewayCount -ne $gatewayFiles.Count) { throw 'Incomplete gateway files in package.' }
         if (@($names | Select-Object -Unique).Count -ne $names.Count -or ($archive.Entries | Measure-Object -Property Length -Sum).Sum -gt 1048576) { throw 'Invalid package contents.' }
         foreach ($name in @('.env.essentials', '.env.example', 'compose.yaml')) {
             $reader = [IO.StreamReader]::new($archive.GetEntry($prefix + $name).Open())
@@ -64,10 +67,13 @@ function New-UpdatedInstallation {
             if ($name -eq '.env.essentials' -and $content -notmatch ('(?m)^IMAGE_TAG=' + [regex]::Escape($Version) + '-essentials\r?$')) { throw 'Package Essentials version mismatch.' }
             if ($name -eq '.env.example' -and $content -notmatch ('(?m)^IMAGE_TAG=' + [regex]::Escape($Version) + '\r?$')) { throw 'Package Full version mismatch.' }
             if ($name -eq 'compose.yaml' -and $content -notmatch ('IMAGE_TAG:-' + [regex]::Escape($Version) + '\}')) { throw 'Package Compose version mismatch.' }
+            if ($name -eq 'compose.yaml' -and $content -match '(?m)^  gateway:\s*\r?$' -and $gatewayCount -ne $gatewayFiles.Count) { throw 'Gateway configuration requires all gateway files.' }
         }
         New-Item -ItemType Directory -Path $destPath | Out-Null
         foreach ($entry in $archive.Entries) {
             $file = Join-Path $destPath $entry.FullName.Substring($prefix.Length)
+            $directory = Split-Path -Parent $file
+            if (!(Test-Path -LiteralPath $directory)) { New-Item -ItemType Directory -Path $directory | Out-Null }
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file, $false)
         }
     } finally { $archive.Dispose() }
@@ -180,7 +186,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Could not stop services. Check Docker and retry.' }
         $running = & docker --context desktop-linux compose -f compose.yaml ps --status running -q
         if ($LASTEXITCODE -ne 0 -or $running) { throw 'Services are still running. Stop them before copying.' }
-        $images = @(& docker --context desktop-linux compose -f compose.yaml config --images | Select-Object -Unique)
+        $images = @(& docker --context desktop-linux compose -f compose.yaml config --images web | Select-Object -Unique)
         if ($LASTEXITCODE -ne 0 -or $images.Count -ne 1) { throw 'Cannot identify the existing image to inspect queued work.' }
         Assert-NoRunningDataMounts -DataPath (Join-Path $source 'data') -Image $images[0]
         $database = Join-Path $source 'data/i-love-open-converter.sqlite3'

@@ -307,6 +307,28 @@ def test_rejects_archive_symlink_before_extracting(setup):
     assert not destination.exists()
 
 
+@pytest.mark.parametrize("complete", [True, False])
+def test_gateway_package_requires_all_gateway_files(setup, complete):
+    source, destination, package, checksum = setup
+    gateway_files = (
+        "compose.url-access.yaml",
+        "compose.https-proxy.yaml",
+        "docker/local-gateway.conf",
+        "docker/local-gateway-https.conf",
+    )
+    with ZipFile(package, "a") as archive:
+        for name in gateway_files if complete else gateway_files[:1]:
+            archive.writestr(f"i-love-open-converter-1.9.2/{name}", "test gateway")
+    checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    result = invoke(source, destination, package, checksum)
+    if complete:
+        assert result.returncode == 0, result.stderr
+        assert (destination / "docker/local-gateway.conf").read_text() == "test gateway"
+    else:
+        assert result.returncode != 0
+        assert not destination.exists()
+
+
 @pytest.mark.skipif(not os.getenv("ILOC_UPDATE_TEST_IMAGE"), reason="Docker integration is opt-in")
 def test_queue_guard_reads_uncheckpointed_wal(tmp_path: Path):
     data = tmp_path / "wal with spaces"
