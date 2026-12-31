@@ -171,7 +171,7 @@ O app avisa quando o worker de conversão está indisponível; os jobs que aguar
 - O PDF oferece marcas visuais e assinaturas digitais com certificado PKCS#12. O verificador informa integridade criptográfica, alterações detectáveis e uma análise local da política de certificação, que pode divergir entre validadores. Ele não avalia confiança do certificado, revogação ou horário confiável. Marcas visuais são apenas aparência. Confira ocultações e resumos antes de compartilhar.
 - O app não inclui contas, analytics ou telemetria. Mantenha-o em rede confiável ou atrás de um proxy autenticado.
 
-Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose down` para conferir, investigar e parar os serviços sem apagar os arquivos.
+Use `docker compose ps`, `docker compose logs -f web worker` e `docker compose down` para conferir, investigar e parar os serviços sem apagar os arquivos. Os logs de acesso e erro do gateway ficam desativados para não guardar links dos jobs. Use `docker compose ps gateway` para verificar sua saúde e consulte os logs de web e worker para erros da aplicação.
 
 <details>
 <summary>Padrões de configuração</summary>
