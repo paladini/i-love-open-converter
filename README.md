@@ -166,7 +166,7 @@ The app reports when the conversion worker is unavailable; jobs waiting in the q
 - PDF signing includes visual marks and PKCS#12 certificate-backed digital signatures. The checker reports cryptographic integrity, detectable changes, and local certification-policy analysis, which can differ between validators. It does not evaluate certificate trust, revocation, or trusted time. Visual marks are appearances only. Review redactions and generated summaries before sharing.
 - No accounts, third-party analytics, or telemetry are built in. Keep the app on a trusted network or behind an authenticated proxy.
 
-Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compose down` to inspect, troubleshoot, and stop the services without deleting its files.
+Use `docker compose ps`, `docker compose logs -f web worker`, and `docker compose down` to inspect, troubleshoot, and stop the services without deleting its files. Gateway access and error logs are disabled to avoid retaining job links. Use `docker compose ps gateway` to check its health, and inspect web and worker logs for application errors.
 
 <details>
 <summary>Configuration defaults</summary>

@@ -187,7 +187,22 @@ def main() -> None:
             run("up", "-d", "--pull", "never", "--wait", "--wait-timeout", "180")
             with opener.open(url + "/download", timeout=10) as response:
                 assert response.read(8) == b"\x89PNG\r\n\x1a\n"
-            print("Gateway, offline routes, conversion, download and cached restart passed")
+            # Compose assigns the recreated web a new address. Gateway DNS must recover.
+            run("up", "-d", "--no-deps", "--force-recreate", "web")
+            for _ in range(45):
+                try:
+                    with opener.open(base + "/healthz", timeout=2) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    pass
+                time.sleep(1)
+            else:
+                raise TimeoutError("Gateway did not recover after web replacement")
+            check_no_route("web")
+            with opener.open(url + "/download", timeout=10) as response:
+                assert response.read(8) == b"\x89PNG\r\n\x1a\n"
+            print("Gateway, offline routes, conversion, restart and web replacement passed")
         finally:
             subprocess.run(
                 compose + ["down", "-v", "--remove-orphans"], cwd=folder, env=env, check=True
