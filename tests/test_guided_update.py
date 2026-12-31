@@ -381,3 +381,66 @@ Assert-NoRunningDataMounts -DataPath $env:TEST_DATA -Image 'test-image'
     assert check("/var/run/docker.sock").returncode == 0
     assert check("/var/run/docker.sock", bad=True).returncode != 0
     assert check("/unmapped/linux/path").returncode != 0
+
+
+@pytest.mark.skipif(not os.getenv("ILOC_UPDATE_TEST_IMAGE"), reason="Docker integration is opt-in")
+def test_running_container_bind_through_junction_is_rejected(tmp_path: Path):
+    data = tmp_path / "old" / "data"
+    jobs = data / "jobs"
+    jobs.mkdir(parents=True)
+    junction = tmp_path / "alias"
+    created = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(junction), str(data)],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert created.returncode == 0, created.stderr
+    image = os.environ["ILOC_UPDATE_TEST_IMAGE"]
+    container = ""
+    try:
+        container = subprocess.check_output(
+            [
+                "docker",
+                "--context",
+                "desktop-linux",
+                "run",
+                "-d",
+                "--rm",
+                "--network",
+                "none",
+                "--mount",
+                f"type=bind,src={junction / 'jobs'},dst=/data,readonly",
+                "--entrypoint",
+                "sleep",
+                image,
+                "120",
+            ],
+            text=True,
+            timeout=30,
+        ).strip()
+        shell = SHELL
+        assert shell is not None
+        env = os.environ | {"TEST_SCRIPT": str(SCRIPT), "TEST_DATA": str(data)}
+        command = (
+            "$ErrorActionPreference='Stop'; . $env:TEST_SCRIPT -LibraryOnly; "
+            "Assert-NoRunningDataMounts -DataPath $env:TEST_DATA -Image $env:ILOC_UPDATE_TEST_IMAGE"
+        )
+        result = subprocess.run(
+            [shell, "-NoProfile", "-Command", command],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode != 0
+        assert "junction" in result.stderr.lower() or "running container" in result.stderr.lower()
+    finally:
+        if container:
+            subprocess.run(
+                ["docker", "--context", "desktop-linux", "stop", container],
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+        junction.rmdir()

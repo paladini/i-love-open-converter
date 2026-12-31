@@ -9,7 +9,7 @@ function Assert-NoReparseAncestors {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             throw 'Links or junctions in the source or destination ancestry are not supported.'
         }
-        $item = $item.Parent
+        if ($item.PSIsContainer) { $item = $item.Parent } else { $item = $item.Directory }
     }
 }
 
@@ -107,6 +107,7 @@ sys.exit(0 if n==0 else 3)
 
 function Assert-NoRunningDataMounts {
     param([string]$DataPath, [string]$Image)
+    Assert-NoReparseAncestors -Path $DataPath
     $actualData = (Get-Item -LiteralPath $DataPath -Force).FullName.TrimEnd('\')
     $containerIds = @(& docker --context desktop-linux ps -q)
     if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect running containers. No backup was made.' }
@@ -129,8 +130,8 @@ function Assert-NoRunningDataMounts {
                 if ($LASTEXITCODE -ne 0) { throw 'Cannot verify Docker socket. Stop the container and retry.' }
                 continue
             }
+            Assert-NoReparseAncestors -Path $mountSource
             $item = Get-Item -LiteralPath $mountSource -Force -ErrorAction Stop
-            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Cannot verify a running container bind through a link. Stop it before retrying.' }
             $path = $item.FullName.TrimEnd('\')
             if ($path -ieq $actualData -or $path.StartsWith($actualData + '\', [StringComparison]::OrdinalIgnoreCase) -or $actualData.StartsWith($path + '\', [StringComparison]::OrdinalIgnoreCase)) {
                 throw 'Another running container can access the data folder. Stop it before retrying.'
