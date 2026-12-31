@@ -307,6 +307,43 @@ def test_rejects_archive_symlink_before_extracting(setup):
     assert not destination.exists()
 
 
+def test_real_gateway_package_preserves_data_and_configuration(setup):
+    source, destination, package, checksum = setup
+    root = SCRIPT.parent
+    names = (
+        "Start.cmd",
+        "Stop.cmd",
+        "converter.sh",
+        "compose.yaml",
+        ".env.essentials",
+        ".env.example",
+        "LICENSE",
+        "SECURITY.md",
+        "Update.cmd",
+        "Update.ps1",
+        "compose.url-access.yaml",
+        "compose.https-proxy.yaml",
+        "docker/local-gateway.conf",
+        "docker/local-gateway-https.conf",
+    )
+    with ZipFile(package, "w") as archive:
+        for name in names:
+            data = (root / name).read_bytes()
+            if name in {"compose.yaml", ".env.essentials", ".env.example"}:
+                data = data.replace(b"1.9.1", b"1.9.2")
+            archive.writestr(f"i-love-open-converter-1.9.2/{name}", data)
+        archive.writestr("i-love-open-converter-1.9.2/START-HERE.txt", "synthetic")
+    checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    result = invoke(source, destination, package, checksum)
+    assert result.returncode == 0, result.stderr
+    assert (destination / "docker/local-gateway.conf").read_bytes() == (
+        root / "docker/local-gateway.conf"
+    ).read_bytes()
+    assert (destination / "data/db.sqlite3").read_bytes() == b"private synthetic data"
+    assert "ALLOWED_OPERATIONS=image.resize" in (destination / ".env").read_text()
+    assert "IMAGE_TAG=1.9.1-essentials" in (source / ".env").read_text()
+
+
 @pytest.mark.parametrize("complete", [True, False])
 def test_gateway_package_requires_all_gateway_files(setup, complete):
     source, destination, package, checksum = setup

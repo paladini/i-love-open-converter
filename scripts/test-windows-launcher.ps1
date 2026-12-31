@@ -8,9 +8,11 @@ New-Item -ItemType Directory -Path $folder | Out-Null
 foreach ($file in 'Start.cmd', 'Stop.cmd', 'compose.yaml', '.env.example', '.env.essentials') {
     Copy-Item (Join-Path $root $file) $folder
 }
+New-Item -ItemType Directory -Path (Join-Path $folder 'docker') | Out-Null
+Copy-Item (Join-Path $root 'docker/local-gateway.conf') (Join-Path $folder 'docker')
 $previous = $env:COMPOSE_PROJECT_NAME, $env:IMAGE_TAG, $env:APP_PORT, $env:APP_BIND_ADDRESS
 $env:COMPOSE_PROJECT_NAME = $project
-$env:IMAGE_TAG = $null
+$env:IMAGE_TAG = 'ci-gateway-current'
 $template = '.env.essentials'
 if ($ExistingInstall) {
     New-Item -ItemType Directory -Path "$folder\data" | Out-Null
@@ -31,7 +33,7 @@ try {
     Set-Content "$folder\data\example.txt" 'keep'
     & "$folder\Start.cmd" --no-browser
     if ($LASTEXITCODE -ne 0) { throw 'Restart failed' }
-    $endpoint = docker --context desktop-linux compose -f "$folder\compose.yaml" port web 8080
+    $endpoint = docker --context desktop-linux compose -f "$folder\compose.yaml" port gateway 8080
     if ($endpoint -ne '127.0.0.1:18083') { throw "Unexpected endpoint $endpoint" }
     Invoke-RestMethod "http://$endpoint/healthz"
     & "$folder\Stop.cmd" --no-pause

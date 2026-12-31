@@ -12,7 +12,8 @@ This changelog records user-facing changes included in each release.
 ### Changed
 
 - Custom Markdown and Office export builds no longer include OCR automatically. Select `pdf-ocr` explicitly to retain OCR-assisted export and drain existing OCR jobs before upgrading. (#191, @paladini)
-- Disable public URL capture by default. Administrators may explicitly enable it with `ALLOW_URL_CAPTURE=1`. (#192, @paladini)
+- Disable public URL capture by default. Administrators may explicitly enable it with `ALLOW_URL_CAPTURE=1` and the URL-access network overlay. (#192, @paladini)
+- Place web on an internal Docker network by default, with a loopback gateway. The worker remains network-isolated. (#192, @paladini)
 
 ### Removed
 

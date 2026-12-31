@@ -20,6 +20,11 @@ def _allow_url_capture() -> bool:
     value = os.getenv("ALLOW_URL_CAPTURE", "0")
     if value not in {"0", "1"}:
         raise ValueError("ALLOW_URL_CAPTURE must be 0 or 1")
+    if value == "1" and os.getenv("ILOC_COMPOSE_ISOLATED_WEB") == "1":
+        raise ValueError(
+            "ALLOW_URL_CAPTURE=1 needs compose.url-access.yaml to give the web service "
+            "outbound access. Use both Compose files or set ALLOW_URL_CAPTURE=0."
+        )
     return value == "1"
 
 

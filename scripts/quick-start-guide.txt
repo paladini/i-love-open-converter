@@ -4,7 +4,7 @@ https://paladini.io/i-love-open-converter/
 English
 Extract the whole folder, including the hidden .env files, outside cloud sync.
 Install and start Docker Desktop with Linux containers (or Docker Engine
-and Compose v2 on Linux). The first run downloads the Essentials image.
+and Compose v2 on Linux). The first run downloads the Essentials and gateway images.
 Windows: double-click Start.cmd. When done, double-click Stop.cmd.
 macOS / Linux: open a terminal here and run sh converter.sh.
 To stop, run sh converter.sh stop. Close any active download first.
@@ -21,7 +21,7 @@ Português do Brasil
 Extraia a pasta completa, inclusive os arquivos ocultos .env, em um local
 privado que não sincronize com a nuvem. Inicie o Docker Desktop com
 contêineres Linux ou use Docker Engine e Compose v2 no Linux.
-A primeira execução baixa a imagem do Essentials.
+A primeira execução baixa as imagens do Essentials e do gateway.
 Windows: abra Start.cmd com dois cliques. Para parar, abra Stop.cmd.
 macOS / Linux: abra um terminal aqui e execute sh converter.sh.
 Para parar, execute sh converter.sh stop após concluir os downloads.

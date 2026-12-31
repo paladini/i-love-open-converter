@@ -62,6 +62,23 @@ def test_rebuild_and_verify_allowlisted_blobs(blobs, tmp_path):
         bundle.build(VERSION, tmp_path, verify=True)
 
 
+def test_quick_start_includes_gateway_configuration_only_when_compose_needs_it(blobs, tmp_path):
+    application_image = f"image: ghcr.io/paladini/i-love-open-converter:${{IMAGE_TAG:-{VERSION}}}"
+    blobs["compose.yaml"] = (
+        f"{application_image}\n{bundle.GATEWAY_IMAGE}\n{application_image}\n"
+    ).encode()
+    for name in bundle.GATEWAY_FILES:
+        blobs[name] = b"gateway config\n"
+    package = bundle.build(VERSION, tmp_path)
+    with ZipFile(package) as archive:
+        for name in bundle.GATEWAY_FILES:
+            assert archive.read(f"{FOLDER}/{name}") == b"gateway config\n"
+    assert bundle.build(VERSION, tmp_path, verify=True) == package
+    blobs[bundle.GATEWAY_FILES[0]] = b"changed\n"
+    with pytest.raises(ValueError, match="content mismatch"):
+        bundle.build(VERSION, tmp_path, verify=True)
+
+
 @pytest.mark.parametrize(
     ("file", "bad_value"),
     [

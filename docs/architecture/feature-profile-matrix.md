@@ -152,8 +152,10 @@ transitive package can be removed independently of its tested pack boundary.
   public canonical release profiles and does not have a shared public tag.
 - Compose supplies the same image tag to `web` and `worker`; both mount the
   same data directory and SQLite queue. The worker uses `network_mode: none`
-  and bounded memory, PID, and temporary storage. Only the web process handles
-  the supported public-URL fetch path, which is disabled unless explicitly enabled with `ALLOW_URL_CAPTURE=1`.
+  and bounded memory, PID, and temporary storage. Web uses an internal network
+  by default, reached through a fixed upstream gateway. Only web handles the
+  public-URL fetch path, disabled unless `ALLOW_URL_CAPTURE=1` and the explicit
+  URL-access network overlay are both enabled.
 - The packaged manifest filters catalog/API operations and worker dispatch as
   one contract. An operation omitted from the chosen image is absent from the
   catalog and rejected by the API. Selecting a dependency pack does not expose

@@ -65,9 +65,11 @@ jobs:
           trap 'docker compose -f compose.yaml down' EXIT
           start=$SECONDS
           sh converter.sh
-          test "$(docker compose port web 8080)" = "127.0.0.1:8080"
+          service=web
+          if docker compose config --services | grep -qx gateway; then service=gateway; fi
+          test "$(docker compose port "$service" 8080)" = "127.0.0.1:8080"
           image="ghcr.io/paladini/i-love-open-converter:$VERSION-essentials"
-          test "$(docker compose config --images | sort -u)" = "$image"
+          docker compose config --images | grep -Fxq "$image"
           test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$ARCH"
           test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$(docker compose ps -q worker)")" = none
           python3 "$GITHUB_WORKSPACE/scripts/check-local-conversion.py"
