@@ -392,6 +392,8 @@ def register_previews(
 
     @app.post("/api/pdf/form-fields/suggest")
     async def suggest_pdf_fields(request: Request):
+        if "pdf-ocr" not in request.app.state.capability_manifest.included_pack_ids:
+            raise HTTPException(status_code=404, detail={"error": {"code": "ocr_unavailable"}})
         form = await parse_limited_upload_form(request, settings)
         try:
             files = form.getlist("files")

@@ -239,6 +239,9 @@ def resolve_profile(
     if missing:
         raise ProfileError(f"Profile {profile!r} references unknown packs: {', '.join(missing)}.")
     included = _dependency_closure(selected, packs_by_id)
+    # Preserve OCR suggestions for existing custom pdf-core builds without exposing pdf.ocr.
+    if profile == "custom" and "pdf-core" in custom_packs:
+        included.update(_dependency_closure({"pdf-ocr"}, packs_by_id))
 
     if require_model_free:
         unreviewed = sorted(included - MODEL_FREE_REVIEWED_PACKS)
