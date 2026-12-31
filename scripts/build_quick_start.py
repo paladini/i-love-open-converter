@@ -21,7 +21,12 @@ FILES = (
     "LICENSE",
     "SECURITY.md",
 )
-GATEWAY_FILES = ("compose.url-access.yaml", "docker/local-gateway.conf")
+GATEWAY_FILES = (
+    "compose.url-access.yaml",
+    "compose.https-proxy.yaml",
+    "docker/local-gateway.conf",
+    "docker/local-gateway-https.conf",
+)
 GATEWAY_IMAGE = (
     "image: nginx:1.29-alpine@sha256:"
     "5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de"

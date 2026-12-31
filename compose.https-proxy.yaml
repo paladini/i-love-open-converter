@@ -1,0 +1,5 @@
+# Only use when the gateway is reachable exclusively through a trusted TLS proxy.
+services:
+  gateway:
+    volumes:
+      - ./docker/local-gateway-https.conf:/etc/nginx/nginx.conf:ro

@@ -116,3 +116,15 @@ def test_url_access_overlay_explicitly_attaches_web_to_ingress():
     config = json.loads(result.stdout)
     assert set(config["services"]["web"]["networks"]) == {"private", "ingress"}
     assert config["services"]["worker"]["network_mode"] == "none"
+
+
+def test_gateway_forwarded_scheme_has_explicit_tls_overlay():
+    base = (ROOT / "docker/local-gateway.conf").read_text(encoding="utf-8")
+    tls = (ROOT / "docker/local-gateway-https.conf").read_text(encoding="utf-8")
+    assert "proxy_set_header X-Forwarded-Proto $scheme;" in base
+    assert tls == base.replace(
+        "proxy_set_header X-Forwarded-Proto $scheme;",
+        "proxy_set_header X-Forwarded-Proto https;",
+    )
+    overlay = (ROOT / "compose.https-proxy.yaml").read_text(encoding="utf-8")
+    assert "docker/local-gateway-https.conf:/etc/nginx/nginx.conf:ro" in overlay

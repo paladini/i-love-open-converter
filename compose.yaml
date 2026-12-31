@@ -6,6 +6,8 @@ services:
     networks: [private]
     environment: &app-environment
       DATA_DIR: /data
+      # Trust only containers explicitly attached to the web networks.
+      FORWARDED_ALLOW_IPS: "*"
       ALLOWED_OPERATIONS: "${ALLOWED_OPERATIONS:-}"
       ALLOW_URL_CAPTURE: "${ALLOW_URL_CAPTURE:-0}"
       # The optional URL overlay changes this when it attaches web to ingress.
