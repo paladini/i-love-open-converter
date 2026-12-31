@@ -5,6 +5,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
@@ -194,7 +195,9 @@ function Invoke-WebRequest { param([switch]$UseBasicParsing, $Uri, $OutFile)
 }
 function docker {
     $global:LASTEXITCODE = 0
-    if (($args -contains 'info') -and $env:TEST_MODE -eq 'docker_missing') { $global:LASTEXITCODE = 1 }
+    if (($args -contains 'info') -and $env:TEST_MODE -eq 'docker_missing') {
+        $global:LASTEXITCODE = 1
+    }
     if ($args -contains 'config') { return 'fake-local-image' }
     if (($args -contains 'run') -and $env:TEST_MODE -eq 'queued') { $global:LASTEXITCODE = 3 }
 }
@@ -287,3 +290,36 @@ def test_rejects_archive_symlink_before_extracting(setup):
     checksum.write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
     assert invoke(source, destination, package, checksum).returncode != 0
     assert not destination.exists()
+
+
+@pytest.mark.skipif(not os.getenv("ILOC_UPDATE_TEST_IMAGE"), reason="Docker integration is opt-in")
+def test_queue_guard_reads_uncheckpointed_wal(tmp_path: Path):
+    data = tmp_path / "wal with spaces"
+    data.mkdir()
+    db = data / "i-love-open-converter.sqlite3"
+    with sqlite3.connect(db) as connection:
+        connection.execute("CREATE TABLE conversion_jobs (state TEXT)")
+    # Simulate an interrupted process after its committed change reached the WAL.
+    writer = (
+        "import os,sqlite3,sys; c=sqlite3.connect(sys.argv[1]); "
+        "c.execute('PRAGMA journal_mode=WAL'); c.execute('PRAGMA wal_autocheckpoint=0'); "
+        "c.execute(\"INSERT INTO conversion_jobs VALUES ('queued')\"); c.commit(); os._exit(0)"
+    )
+    subprocess.run([sys.executable, "-c", writer, str(db)], check=True, timeout=20)
+    assert Path(str(db) + "-wal").exists()
+    assert SHELL is not None
+    env = os.environ | {"TEST_SCRIPT": str(SCRIPT), "TEST_DATA": str(data)}
+    command = (
+        "$ErrorActionPreference='Stop'; . $env:TEST_SCRIPT -LibraryOnly; "
+        "Assert-DrainedQueue -DataPath $env:TEST_DATA -Image $env:ILOC_UPDATE_TEST_IMAGE"
+    )
+    result = subprocess.run(
+        [SHELL, "-NoProfile", "-Command", command],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode != 0
+    assert result.stdout.strip() == "1"
+    assert Path(str(db) + "-wal").exists()
