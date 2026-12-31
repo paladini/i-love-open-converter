@@ -127,7 +127,7 @@ Passwords for PDF merge, split, and organize are checked before queueing and sen
 
 Fresh installations use `.env.essentials`. First use needs internet access to download the application and gateway images or, for a checkout marked `local-essentials`, build the application with downloaded dependencies. Existing installations should finish queued work before changing profiles. Bare version tags, `latest` and `.env.example` still select `full`.
 
-The published 1.9.1 ZIP uses the earlier direct web port. The gateway and network instructions below apply to this checkout and future releases that include them.
+The published 1.9.1 ZIP uses the earlier direct web port. This Compose file requires an image with gateway support. Existing 1.9.1 IMAGE_TAG values will fail to start. For a source checkout set IMAGE_TAG=local-essentials to build the matching image, or choose a later release explicitly once available. The gateway and network instructions below apply to this checkout and future releases that include them.
 
 ### Windows without Git
 

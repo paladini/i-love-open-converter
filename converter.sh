@@ -71,7 +71,7 @@ if printf '%s\n' "$images" | grep -Fxq "$local_image"; then
 fi
 echo 'Waiting for the web app and worker. The first download may take several minutes.'
 compose up -d --pull "$pull" --wait --wait-timeout 180 ||
-  fail 'Check Docker, free space, data permissions and APP_PORT in .env. Run sh converter.sh stop to stop partial startup.'
+  fail 'Check Docker, free space, data permissions and APP_PORT in .env. This Compose requires an image with gateway support. IMAGE_TAG 1.9.1 or earlier is incompatible. In a source checkout use IMAGE_TAG=local-essentials to build Essentials. See README.md for upgrades. Run sh converter.sh stop to stop partial startup.'
 address=$(compose port gateway 8080)
 case "$address" in
   127.0.0.1:*) ;;

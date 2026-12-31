@@ -162,5 +162,5 @@ jobs:
         timeout-minutes: 12
         run: |
           docker buildx build --load --build-arg PROFILE=essentials -t ghcr.io/paladini/i-love-open-converter:ci-gateway .
-          python3 scripts/check_compose_gateway.py --image-tag ci-gateway
+          python3 scripts/check_compose_gateway.py --image-tag ci-gateway --check-legacy
           python3 scripts/check_gateway_tls.py --image-tag ci-gateway

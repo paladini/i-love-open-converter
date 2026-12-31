@@ -44,6 +44,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--image-tag", default="1.9.1-essentials")
     parser.add_argument("--docker-context")
+    parser.add_argument("--check-legacy", action="store_true")
     args = parser.parse_args()
     docker = ["docker"]
     if args.docker_context:
@@ -102,6 +103,22 @@ def main() -> None:
         opener = build_opener(ProxyHandler({}))
         base = f"http://127.0.0.1:{port}"
         try:
+            if args.check_legacy:
+                # Exercise a preserved .env, not an IMAGE_TAG process override.
+                (folder / ".env").write_text("IMAGE_TAG=1.9.1-essentials\n")
+                old_env = env.copy()
+                old_env.pop("IMAGE_TAG", None)
+                result = subprocess.run(
+                    compose + ["run", "--rm", "--no-deps", "--pull", "missing", "web"],
+                    cwd=folder,
+                    env=old_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=180,
+                )
+                assert result.returncode != 0, "Legacy image unexpectedly started"
+                assert "i_love_open_converter.gateway_entrypoint" in result.stderr, result.stderr
+                (folder / ".env").unlink()
             run("up", "-d", "--wait", "--wait-timeout", "180")
             check_no_route("web")
             check_no_route("worker")

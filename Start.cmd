@@ -48,6 +48,10 @@ echo Waiting for the web app and worker. The first download can take several min
 %compose% up -d --pull %pull% --wait --wait-timeout 180
 if errorlevel 1 (
     echo Check Docker Desktop, available disk space and APP_PORT in .env.
+    echo This Compose file requires an image with gateway support.
+    echo An IMAGE_TAG from 1.9.1 or earlier is incompatible. In a source checkout,
+    echo set IMAGE_TAG=local-essentials to build the matching Essentials image.
+    echo See README.md for upgrade and profile guidance.
     echo Run Stop.cmd to stop any services that started.
     goto failed
 )

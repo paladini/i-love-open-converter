@@ -132,7 +132,7 @@ As senhas para mesclar, dividir e organizar PDFs são verificadas antes do proce
 
 Novas instalações usam `.env.essentials`. O primeiro uso requer internet para baixar as imagens do aplicativo e do gateway ou, em cópias com `local-essentials`, baixar dependências e compilar o aplicativo. Em instalações existentes, aguarde o fim dos trabalhos na fila antes de trocar o perfil. As versões sem sufixo, `latest` e `.env.example` continuam usando `full`.
 
-O ZIP publicado da versão 1.9.1 usa a porta web direta da versão anterior. As instruções de gateway e rede abaixo valem para esta cópia do código e para versões futuras que as incluam.
+O ZIP publicado da versão 1.9.1 usa a porta web direta da versão anterior. Este Compose exige uma imagem com suporte ao gateway. Valores IMAGE_TAG da versão 1.9.1 não iniciarão. Em uma cópia do código, use IMAGE_TAG=local-essentials para compilar a imagem correspondente ou escolha uma versão posterior quando estiver disponível. As instruções de gateway e rede abaixo valem para esta cópia do código e para versões futuras que as incluam.
 
 ### Windows sem Git
 

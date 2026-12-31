@@ -2,6 +2,8 @@ services:
   web:
     image: ghcr.io/paladini/i-love-open-converter:${IMAGE_TAG:-1.9.1}
     init: true
+    entrypoint: ["/app/.venv/bin/python", "-m", "i_love_open_converter.gateway_entrypoint"]
+    command: ["web"]
     restart: unless-stopped
     networks: [private]
     environment: &app-environment
@@ -74,10 +76,8 @@ services:
     pids_limit: 256
     tmpfs:
       - /tmp:size=768m,mode=1777
-    command:
-      - /app/.venv/bin/python
-      - -m
-      - i_love_open_converter.worker
+    entrypoint: ["/app/.venv/bin/python", "-m", "i_love_open_converter.gateway_entrypoint"]
+    command: ["worker"]
     environment:
       <<: *app-environment
       # The worker never fetches URLs and remains network_mode: none.
